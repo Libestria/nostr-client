@@ -2,6 +2,7 @@ import { t } from '../i18n.js';
 import { state } from '../state.js';
 import { npubEncode } from '../nostr/nip19.js';
 import { getCached, requestProfile } from '../profiles.js';
+import { isDeletedAccount } from '../nostr/profile.js';
 import { getSigner } from '../auth.js';
 import { tokenizeContent, noteHref, quoteRefs } from '../nostr/content.js';
 import { replyInfo } from '../nostr/noteinfo.js';
@@ -31,6 +32,8 @@ export function fillAuthor(node) {
   const pk = node.dataset.pk;
   const p = getCached(pk);
   node.querySelector('.author-name').textContent = p?.displayName || p?.name || shortNpub(pk);
+  const flag = node.querySelector('.deleted-flag');
+  if (flag) flag.hidden = !isDeletedAccount(p);
   const av = node.querySelector('.avatar');
   if (av && !av.hidden && p?.picture && state.get('settings')?.loadMedia && !av.firstChild) {
     const img = el('img', { src: p.picture, alt: '', width: 32, height: 32, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
@@ -55,10 +58,15 @@ export function avatarNode(pk) {
   return av;
 }
 
+// Icône « compte supprimé » (fantôme gris) placée juste derrière le nom ; masquée tant que le profil n'est pas de ce type
+export function deletedFlag(hidden = false) {
+  return el('span', { class: 'deleted-flag', role: 'img', title: t('profile.deleted'), 'aria-label': t('profile.deleted'), ...(hidden ? { hidden: true } : {}) }, icon('ghost', 16));
+}
+
 export function authorLink(pk) {
   requestProfile(pk);
   const a = el('a', { class: 'author', href: `#/profile/${npubEncode(pk)}`, 'data-pk': pk },
-    el('span', { class: 'avatar', 'aria-hidden': 'true' }), el('span', { class: 'author-name' }, shortNpub(pk)));
+    el('span', { class: 'avatar', 'aria-hidden': 'true' }), el('span', { class: 'author-name' }, shortNpub(pk)), deletedFlag(true));
   fillAuthor(a);
   return a;
 }

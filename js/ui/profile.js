@@ -10,7 +10,8 @@ import { getCached, onProfiles, requestProfile, acceptProfileEvent } from '../pr
 import { lookupCount, lookupProfiles } from '../relays/lookup.js';
 import { getSigner } from '../auth.js';
 import { el, pageTitle, stateBlock, shortNpub, publishKind } from './common.js';
-import { authorLink, noteCard, updateAuthors, nip05Line } from './note.js';
+import { authorLink, noteCard, updateAuthors, nip05Line, deletedFlag, renderContent } from './note.js';
+import { isDeletedAccount } from '../nostr/profile.js';
 import { icon } from './icons.js';
 import { toast } from './toast.js';
 import { openSheet } from './listwindow.js';
@@ -102,7 +103,7 @@ function openRelays({ opener, pubkey, listOf }) {
     const list = listOf();
     if (!list) { body.replaceChildren(stateBlock('loading', 'state.loading')); return; }
     const open = new Set(pool.status().filter((r) => r.state === 'open').map((r) => r.url));
-    const section = (titleKey, rows) => el('section', { class: 'sheet-rsec' }, el('h3', { class: 'sheet-rtitle' }, t(titleKey)),
+    const section = (titleKey, rows) => el('section', { class: 'sheet-rsec' }, el('h3', { class: 'sheet-label' }, t(titleKey)),
       rows.length ? el('ul', { class: 'sheet-people sheet-relays' }, ...rows) : el('p', { class: 'sheet-note' }, t(titleKey === 'profile.relays.dm' && !dmDone ? 'state.loading' : 'profile.noRelays')));
     const row = (url, led) => el('li', {}, el('span', { class: `rl-led ${led}`, ...(led === 'rl-na' ? {} : { role: 'img', 'aria-label': t(led === 'rl-on' ? 'profile.relay.on' : 'profile.relay.off') }) }), el('span', { class: 'rl-url', title: url }, url));
     const led = (u) => (open.has(u) ? 'rl-on' : 'rl-off');
@@ -255,10 +256,10 @@ export function renderProfile(main, params) {
       }
       head.replaceChildren(
         ...(over ? [el('img', { class: 'p-banner', src: p.banner, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })] : []),
-        el('div', { class: `p-id${over ? ' p-id-over' : ''}` }, av, el('div', { class: 'p-who' }, el('h2', { class: 'p-name' }, name), followsMe ? el('p', { class: 'follows-you' }, t('profile.followsYou')) : null)),
+        el('div', { class: `p-id${over ? ' p-id-over' : ''}` }, av, el('div', { class: 'p-who' }, el('h2', { class: 'p-name' }, name, isDeletedAccount(p) ? deletedFlag() : null), followsMe ? el('p', { class: 'follows-you' }, t('profile.followsYou')) : null)),
         el('dl', { class: 'p-ids' }, ...rows),
         stats,
-        p?.about ? el('p', { class: 'p-about' }, p.about) : null);
+        p?.about ? el('div', { class: 'p-about' }, ...renderContent(p.about)) : null);
     };
     const onProfile = () => {
       const p = getCached(pubkey);
