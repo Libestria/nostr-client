@@ -9,7 +9,10 @@ import { parseContacts, buildContactsTemplate } from '../nostr/contacts.js';
 import { getCached, onProfiles, requestProfile, acceptProfileEvent } from '../profiles.js';
 import { lookupCount, lookupProfiles } from '../relays/lookup.js';
 import { getSigner } from '../auth.js';
-import { el, pageTitle, stateBlock, shortNpub, publishKind } from './common.js';
+import { el, pageTitle, stateBlock, shortNpub, publishKind, reconcile } from './common.js';
+import { ARTICLE_KIND, addressKey } from '../nostr/article.js';
+import { parseRepost } from '../nostr/noteinfo.js';
+import { verifyEvent } from '../nostr/verifier.js';
 import { authorLink, noteCard, updateAuthors, nip05Line, deletedFlag, renderContent } from './note.js';
 import { isDeletedAccount } from '../nostr/profile.js';
 import { icon } from './icons.js';
@@ -450,15 +453,54 @@ export function renderProfile(main, params) {
     // ---- panneaux
     const panels = {
       notes() {
-        const notes = new Map(); const subs = []; let oldest = Infinity, drawTimer = null, live = true;
+        // Même affichage que le flux : carte complète (auteur, contexte de réponse), notes, reposts et articles longs
+        const notes = new Map(), articles = new Map(), reposts = new Map(), cards = new Map(); const subs = [];
+        let oldest = Infinity, drawTimer = null, live = true, got = false;
         const list = el('div', { class: 'notes' });
         const holder = el('div', {}, stateBlock('loading', 'state.loading'));
         const more = el('button', { type: 'button', class: 'btn' }, t('feed.more')); more.hidden = true;
-        const draw = () => { drawTimer = null; list.replaceChildren(...[...notes.values()].sort((a, b) => b.created_at - a.created_at).map((ev) => noteCard(ev, { author: false }))); };
+        const draw = () => {
+          drawTimer = null;
+          if (!live) return;
+          const all = [...notes.values()].map((ev) => ({ ev, at: ev.created_at, by: null, key: ev.id }));
+          reposts.forEach((r, key) => { if (r) all.push({ ...r, key }); });
+          all.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
+          const nodes = all.map((e) => {
+            let card = cards.get(e.key);
+            if (!card) { card = noteCard(e.ev, { repostedBy: e.by, parent: true }); cards.set(e.key, card); }
+            return card;
+          });
+          const keep = new Set(all.map((e) => e.key));
+          for (const k of cards.keys()) if (!keep.has(k)) cards.delete(k);
+          reconcile(list, nodes);
+          updateAuthors(list);
+        };
+        const shown = () => { got = true; holder.replaceChildren(); more.hidden = false; drawTimer ||= setTimeout(draw, 150); };
         const add = (ev) => {
-          if (!live || ev.kind !== 1 || ev.pubkey !== pubkey || notes.has(ev.id)) return;
-          notes.set(ev.id, ev); oldest = Math.min(oldest, ev.created_at); holder.replaceChildren(); more.hidden = false;
-          drawTimer ||= setTimeout(draw, 150);
+          if (!live || ev.pubkey !== pubkey) return;
+          if (ev.kind === 6) {   // repost : la note d'origine est vérifiée avant d'être affichée
+            oldest = Math.min(oldest, ev.created_at);
+            if (reposts.has(ev.id)) return;
+            const inner = parseRepost(ev);
+            if (!inner) return;
+            reposts.set(ev.id, null);
+            verifyEvent(inner).catch(() => false).then((ok) => {
+              if (!live) return;
+              if (!ok) { reposts.delete(ev.id); return; }
+              reposts.set(ev.id, { ev: inner, by: ev.pubkey, at: ev.created_at });
+              shown();
+            });
+            return;
+          }
+          if ((ev.kind !== 1 && ev.kind !== ARTICLE_KIND) || notes.has(ev.id)) return;
+          if (ev.kind === ARTICLE_KIND) {   // version la plus récente d'un même article
+            const key = addressKey(ev), old = articles.get(key);
+            if (old && old.created_at >= ev.created_at) return;
+            if (old) notes.delete(old.id);
+            articles.set(key, ev);
+          }
+          notes.set(ev.id, ev); oldest = Math.min(oldest, ev.created_at);
+          shown();
         };
         // modèle outbox : les notes d'un compte sont lues sur ses relais d'écriture, en plus des relais du compte connecté
         const page = async (first) => {
@@ -467,15 +509,15 @@ export function renderProfile(main, params) {
           let urls = [];
           try { urls = [...(await planFor([pubkey], { mine })).byRelay.keys()]; } catch { /* repli : relais du compte */ }
           if (!live) return;
-          const filter = [{ kinds: [1], authors: [pubkey], limit: PAGE, ...(first ? {} : { until: oldest - 1 }) }];
+          const filter = [{ kinds: [1, 6, ARTICLE_KIND], authors: [pubkey], limit: PAGE, ...(first ? {} : { until: oldest - 1 }) }];
           const byRelay = new Map([...new Set([...urls, ...mine])].map((u) => [u, filter]));
           subs.push(pool.subscribe(filter, {
             closeOnEose: true, onevent: add, ...(byRelay.size ? { relayFilters: byRelay } : {}),
-            oneose: () => { if (!notes.size) holder.replaceChildren(stateBlock('empty', 'profile.noNotes')); more.disabled = false; },
+            oneose: () => { if (!got) holder.replaceChildren(stateBlock('empty', 'profile.noNotes')); more.disabled = false; },
           }));
         };
         more.addEventListener('click', () => page(false));
-        latest({ kinds: [1], limit: 300 }).then((evs) => evs.filter((e) => e.pubkey === pubkey).slice(0, PAGE).forEach(add));
+        latest({ kinds: [1, ARTICLE_KIND], limit: 300 }).then((evs) => evs.filter((e) => e.pubkey === pubkey).slice(0, PAGE).forEach(add));
         page(true);
         return { node: el('div', {}, holder, list, more), stop: () => { live = false; clearTimeout(drawTimer); subs.forEach((s) => s.close()); } };
       }
