@@ -167,10 +167,10 @@ export function renderProfile(main, params) {
     const npub = npubEncode(pubkey);
     const me = session?.pubkey;
     const head = el('section', { class: 'p-head' });
-    const actions = el('div', { class: 'row' });
+    const actions = el('div', { class: 'p-actions' });   // Suivre, Zapper, Masquer : dans l'en-tête, au-dessus de NIP-05
     const msg = el('p', { class: 'status', role: 'status' });
     const panel = el('div', { class: 'p-notes' });
-    body.replaceChildren(head, actions, msg, panel);
+    body.replaceChildren(head, msg, panel);
 
     // ---- en-tête : bannière, avatar + nom, identifiants, barre de statistiques, bio
     let shown = undefined, followsMe = false;
@@ -229,9 +229,9 @@ export function renderProfile(main, params) {
     stops.push(pool.onChange(paintStats));
 
     // Une ligne « titre / valeur » ; la valeur tient sur une seule ligne (raccourcie au milieu si besoin), suivie d'icônes d'action
-    const idRow = (titleKey, value, actions) => el('div', { class: 'p-row' }, el('dt', {}, t(titleKey)), el('dd', {}, value, ...actions));   // titre et valeur sur la même ligne
-    const keyRow = (titleKey, full, label) => {
-      return idRow(titleKey, el('span', { class: 'p-val p-white', title: full }, full), [copyButton(full, label)]);
+    const idRow = (titleKey, value, actions, ico) => el('div', { class: 'p-row' }, el('dt', {}, icon(ico, 16), t(titleKey)), el('dd', {}, value, ...actions));   // titre et valeur sur la même ligne
+    const keyRow = (titleKey, full, label, ico) => {
+      return idRow(titleKey, el('span', { class: 'p-val p-white', title: full }, full), [copyButton(full, label)], ico);
     };
 
     const paintHead = () => {
@@ -246,17 +246,18 @@ export function renderProfile(main, params) {
       const rows = [];
       if (p) {
         const n05 = typeof p.nip05 === 'string' ? p.nip05.trim() : '';
-        rows.push(idRow('profile.id.nip05', nip05Line(pubkey), n05 ? [copyButton(n05.startsWith('_@') ? n05.slice(2) : n05, t('profile.copy.nip05'))] : []));
+        rows.push(idRow('profile.id.nip05', nip05Line(pubkey), n05 ? [copyButton(n05.startsWith('_@') ? n05.slice(2) : n05, t('profile.copy.nip05'))] : [], 'at'));
       }
-      rows.push(keyRow('profile.id.npub', npub, t('profile.copy.npub')), keyRow('profile.id.hex', pubkey, t('profile.copy.hex')));
+      rows.push(keyRow('profile.id.npub', npub, t('profile.copy.npub'), 'key'), keyRow('profile.id.hex', pubkey, t('profile.copy.hex'), 'hash'));
       if (p?.lud16) {
         const qr = el('button', { type: 'button', class: 'p-icon', title: t('profile.ln.title'), 'aria-label': t('profile.ln.title'), 'aria-haspopup': 'dialog' }, icon('qr', 16));
         qr.addEventListener('click', () => openLightning(qr, p.lud16));
-        rows.push(idRow('profile.id.ln', el('span', { class: 'p-val p-cyan', title: p.lud16 }, p.lud16), [qr, copyButton(p.lud16, t('profile.copy.ln'))]));
+        rows.push(idRow('profile.id.ln', el('span', { class: 'p-val p-white', title: p.lud16 }, p.lud16), [qr, copyButton(p.lud16, t('profile.copy.ln'))], 'zap'));
       }
       head.replaceChildren(
         ...(over ? [el('img', { class: 'p-banner', src: p.banner, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })] : []),
-        el('div', { class: `p-id${over ? ' p-id-over' : ''}` }, av, el('div', { class: 'p-who' }, el('h2', { class: 'p-name' }, name, isDeletedAccount(p) ? deletedFlag() : null), followsMe ? el('p', { class: 'follows-you' }, t('profile.followsYou')) : null)),
+        el('div', { class: `p-id${over ? ' p-id-over' : ''}` }, el('div', { class: 'p-av' }, av, followsMe ? el('p', { class: 'follows-you' }, t('profile.followsYou')) : null), el('div', { class: 'p-who' }, el('h2', { class: 'p-name' }, name, isDeletedAccount(p) ? deletedFlag() : null))),
+        actions,
         el('dl', { class: 'p-ids' }, ...rows),
         stats,
         p?.about ? el('div', { class: 'p-about' }, ...renderContent(p.about)) : null);
@@ -288,16 +289,25 @@ export function renderProfile(main, params) {
     // aucun bouton ne publie (une liste non retrouvée serait écrasée). Partagée par le bouton du profil et ceux des listes.
     let mine = null, mineReady = false, mineRelays = 0, confirmEmpty = false, busy = false;
     const followWatchers = new Set();
-    const follow = el('button', { type: 'button', class: 'btn', disabled: true }, t('state.loading'));
+    // Pastille d'action : icône SVG + libellé, largeur fixe identique pour toutes (css .p-abtn) ; pleine ou en contour selon l'état
+    const setAbtn = (b, name, label, { fill = false, title = label } = {}) => {
+      b.replaceChildren(icon(name, 15), el('span', {}, label));
+      b.classList.toggle('p-abtn-fill', fill);
+      b.title = title; b.setAttribute('aria-label', title);
+    };
+    const follow = el('button', { type: 'button', class: 'p-abtn', disabled: true });
+    setAbtn(follow, 'plus', t('profile.follow'), { fill: true });
     const isFollowingPk = (pk) => !!mine && parseContacts(mine).includes(pk);
     const isFollowing = () => isFollowingPk(pubkey);
     const paintFollow = () => {
       const signer = getSigner();
-      if (!signer) { follow.disabled = true; follow.textContent = t('profile.follow'); return; }
+      if (!signer) { follow.disabled = true; setAbtn(follow, 'plus', t('profile.follow'), { fill: true }); return; }
       const unavailable = mineReady && !mine && mineRelays === 0;
       follow.disabled = busy || (!mine && !mineReady) || unavailable;
-      follow.textContent = busy ? t('state.loading') : unavailable ? t('profile.follow.unavailable')
-        : confirmEmpty ? t('profile.follow.confirm') : isFollowing() ? t('profile.unfollow') : t('profile.follow');
+      const on = isFollowing() && !confirmEmpty;
+      const full = busy ? t('state.loading') : unavailable ? t('profile.follow.unavailable') : confirmEmpty ? t('profile.follow.confirm') : on ? t('profile.unfollow') : t('profile.follow');
+      const short = busy ? '…' : confirmEmpty ? t('people.confirm') : on ? t('people.remove') : t('profile.follow');
+      setAbtn(follow, on ? 'userx' : 'plus', short, { fill: !on, title: full });
     };
     const repaintFollow = () => { paintFollow(); followWatchers.forEach((fn) => fn()); };
     async function toggleFollow(target) {
@@ -343,15 +353,16 @@ export function renderProfile(main, params) {
       actions.append(follow);
       if (getSigner()) {
         let panel = null;
-        const zap = el('button', { type: 'button', class: 'btn' }, t('profile.zap'));
+        const zap = el('button', { type: 'button', class: 'p-abtn' });
+        setAbtn(zap, 'zap', t('profile.zap'));
         zap.addEventListener('click', () => {
           if (panel) { panel.remove(); panel = null; return; }
           panel = zapPanel({ recipient: pubkey, onClose: () => { panel = null; } });
-          actions.after(panel);
+          msg.before(panel);
         });
         actions.append(zap);
-        const hide = el('button', { type: 'button', class: 'btn' }, '');
-        const paintHide = () => { hide.textContent = t(muteList().pubkeys.includes(pubkey) ? 'mute.unmute' : 'mute.account'); };
+        const hide = el('button', { type: 'button', class: 'p-abtn' });
+        const paintHide = () => { const m = muteList().pubkeys.includes(pubkey); setAbtn(hide, m ? 'eye' : 'mute', t(m ? 'profile.unhide' : 'profile.hide'), { fill: m, title: t(m ? 'mute.unmute' : 'mute.account') }); };
         paintHide();
         stops.push(state.on('mute', paintHide));
         hide.addEventListener('click', async () => {
