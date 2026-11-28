@@ -659,6 +659,10 @@ html, body { height: 100%; overflow: hidden; }
 
 /* Médias d'une note : bouton rond « … » en haut à droite, comme celui des notes */
 .media-box { position: relative; display: block; min-width: 0; }
+.media-more[hidden] { display: none; }
+.media-more:not([hidden]) { animation: media-more-in .2s ease-out; }
+@keyframes media-more-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .media-more:not([hidden]) { animation: none; } }
 .media-more { position: absolute; top: 10px; right: 10px; z-index: 2; width: 28px; height: 28px; min-width: 28px; min-height: 28px; color: var(--accent); background: rgb(0 0 0 / .45); border: 1px solid var(--accent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .media-more:hover, html[data-kbd] .media-more:focus-visible { background: rgb(0 0 0 / .65); color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .sheet-x .icon { display: block; flex: none; }
@@ -815,7 +819,6 @@ body.signed-out .nav { display: none; }
 .relay-back { position: fixed; z-index: 8; top: calc(var(--topbar-h, 52px) + 10px); left: 10px; height: 36px; padding: 0 14px 0 8px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: var(--sheet-bg, var(--surface)); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
 #view > .relay-gap { height: 36px; margin: 0; }
 #view > .relay-back { margin: 0; }
-#view > .relay-gap ~ .status { display: none; }
 @media (min-width: 44rem) { .relay-back { left: max(10px, calc((100vw - 44rem) / 2 + 10px)); } }
 @media (min-width: 75rem) { body.has-sidebar .relay-back { left: calc(17rem + max(10px, (100vw - 17rem - 44rem) / 2 + 10px)); } }
 .compose-dialog .sd-head .btn:not(.btn-primary) { background: none; border: 1px solid var(--sheet-edge-strong); }
@@ -835,3 +838,18 @@ body.signed-out .nav { display: none; }
 /* Listes d'abonnements et d'abonnés : fantôme d'un compte supprimé, grand, blanc, à gauche du bouton Suivre / Retirer et centré avec lui */
 .sheet-people .deleted-flag { order: 3; align-self: center; margin: 0 -2px 0 auto; color: var(--ink); vertical-align: baseline; }
 .sheet-people .deleted-flag svg { width: 22px; height: 22px; }
+
+/* Page de profil : 16 px entre tous les blocs de l'en-tête ; filet du haut de la bio supprimé, filet du bas à 2 px ;
+   la première note garde sa propre marge (aucun espace ajouté entre le filet et la carte) */
+.p-head { gap: 16px; }
+.p-head .p-ids, .p-head .p-stats { margin: 0; }
+.p-head .p-about { padding: 0 5px 16px 25px; border-top: 0; border-bottom: 2px solid var(--line); }
+.p-head .p-about::before { top: 0; bottom: 16px; }
+.p-head .p-rule { border-bottom: 2px solid var(--line); }
+.p-page .p-notes { margin-top: 0; }
+
+/* Boutons ronds de l'en-tête des notes (ouvrir le fil, « … ») : contour sans remplissage, comme Zapper et Message du profil */
+.note-open, .note-more { background: none; border: 1px solid var(--sheet-edge-strong); color: var(--ink); }
+.note-open:hover, .note-more:hover, html[data-kbd] .note-open:focus-visible, html[data-kbd] .note-more:focus-visible { background: none; }
+.media-more { background: rgb(0 0 0 / .45); border: 1px solid var(--accent); color: var(--accent); }
+.media-more:hover, html[data-kbd] .media-more:focus-visible { background: rgb(0 0 0 / .65); color: var(--accent); }
