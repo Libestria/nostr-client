@@ -565,5 +565,7 @@
   "people.more": "Afficher plus",
   "profile.relays.write": "Relais d'écriture",
   "profile.relays.read": "Relais de lecture",
-  "profile.relays.dm": "Relais de messagerie privée"
+  "profile.relays.dm": "Relais de messagerie privée",
+  "people.remove": "Retirer",
+  "people.confirm": "Confirmer"
 }

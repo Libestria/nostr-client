@@ -565,5 +565,7 @@
   "people.more": "Show more",
   "profile.relays.write": "Write relays",
   "profile.relays.read": "Read relays",
-  "profile.relays.dm": "Private messaging relays"
+  "profile.relays.dm": "Private messaging relays",
+  "people.remove": "Remove",
+  "people.confirm": "Confirm"
 }
