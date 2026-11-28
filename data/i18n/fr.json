@@ -283,6 +283,7 @@
   "zap.count": "{n} zap(s)",
   "note.zap": "⚡ Zap",
   "profile.zap": "Zapper",
+  "profile.message": "Envoyer un message",
   "profile.hide": "Masquer",
   "profile.unhide": "Démasquer",
   "zap.error.NO_LNURL": "Ce profil n'a pas d'adresse Lightning (lud16) : impossible de le zapper.",
