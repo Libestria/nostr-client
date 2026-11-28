@@ -545,7 +545,7 @@
   "profile.id.nip05": "NIP-05:",
   "profile.id.npub": "Key NPUB:",
   "profile.id.hex": "Key HEX:",
-  "profile.id.ln": "Lightning address:",
+  "profile.id.ln": "Lightning:",
   "profile.copy.nip05": "Copy NIP-05 identifier",
   "profile.copy.npub": "Copy NPUB key",
   "profile.copy.hex": "Copy HEX key",
@@ -559,8 +559,11 @@
   "profile.stat.followers.one": "Follower",
   "profile.stat.relays": "Relays",
   "profile.relays.title": "Relays",
-  "profile.noRelays": "This account has not published a relay list.",
+  "profile.noRelays": "No relays found",
   "profile.relay.on": "Connected",
   "profile.relay.off": "Not connected",
-  "people.more": "Show more"
+  "people.more": "Show more",
+  "profile.relays.write": "Write relays",
+  "profile.relays.read": "Read relays",
+  "profile.relays.dm": "Private messaging relays"
 }
