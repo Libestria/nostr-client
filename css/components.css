@@ -773,7 +773,12 @@ body.signed-out .nav { display: none; }
 .rl-led { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .rl-led.rl-on { background: var(--ok); }
 .rl-led.rl-off { background: var(--sheet-danger); }
-.rl-led.rl-na { background: var(--muted); }
+.rl-led.rl-na, .rl-led.rl-wait { background: var(--muted); }
+.sheet-relays .rl-url { flex: 1 1 auto; min-width: 0; }
+.rl-feed { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; margin-left: auto; }
+.confirm-window .confirm-body { padding: 4px var(--sheet-side) var(--sheet-side); display: grid; gap: 10px; }
+.confirm-window .confirm-body p { margin: 0; max-width: none; overflow-wrap: anywhere; }
+.confirm-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
 
 /* Boutons « Suivre » / « Retirer » des listes d'abonnements et d'abonnés */
 .sheet-people li.has-action { display: flex; align-items: center; gap: 10px; }
