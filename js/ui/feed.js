@@ -7,6 +7,7 @@ import { onProfiles } from '../profiles.js';
 import { el, pageTitle, stateBlock, reconcile, scroller, scrollTopNow, scrollToTop } from './common.js';
 import { mountFeedSwitcher } from './feedmenu.js';
 import { noteCard, updateAuthors } from './note.js';
+import { icon } from './icons.js';
 import { ARTICLE_KIND, addressKey } from '../nostr/article.js';
 import { parseRepost } from '../nostr/noteinfo.js';
 import { verifyEvent } from '../nostr/verifier.js';
@@ -54,11 +55,17 @@ export function renderFeed(main, params = []) {
   const reposts = new Map();   // id du repost -> { ev (note d'origine), by, at }
   if (!session) extra.push(el('p', {}, el('a', { class: 'btn', href: '#/login' }, t('login.cta'))));
   if (relayMode) {
-    const back = el('button', { type: 'button', class: 'btn' }, t('feed.relay.back'));
+    // Bouton « Retour » flottant (10 px sous la barre du haut, 10 px du bord) ; un espace en haut de page garde la première note sous lui
+    const back = el('button', { type: 'button', class: 'relay-back' }, icon('back', 16), el('span', {}, t('feed.relay.back')));
     back.addEventListener('click', () => history.back());
-    main.replaceChildren(pageTitle('feed.relay.title'), back, status, reload, pill, holder, list, more);
+    const heading = pageTitle('feed.relay.title');
+    main.replaceChildren(heading, back, el('div', { class: 'relay-gap', 'aria-hidden': 'true' }), status, reload, pill, holder, list, more);
     if (!relayUrl) { holder.replaceChildren(stateBlock('error', 'feed.relay.invalid')); return undefined; }
-    status.textContent = t('feed.relay.status', { url: relayUrl });
+    const label = relayUrl.replace(/^wss:\/\//, '');   // titre : adresse du relais sans wss://
+    const bar = document.querySelector('.topbar-title');
+    if (bar) bar.textContent = label;
+    heading.textContent = label;
+    document.title = `${label} · nostr`;
   } else {
     main.replaceChildren(pageTitle('nav.feed'),
       ...(session ? [] : [el('p', {}, t('feed.global'))]),
