@@ -224,7 +224,8 @@ button.act:disabled { cursor: default; opacity: 1; }
 /* ---- Coque : barre du haut, menu latéral, bouton « + », sous-onglets (inspirés de Nostur) ---- */
 .topbar { position: sticky; top: 0; z-index: 9; display: flex; align-items: center; gap: .75rem; min-height: 52px; padding: .25rem .75rem; padding-top: calc(.25rem + env(safe-area-inset-top, 0)); background: var(--surface); border-bottom: 1px solid var(--line); }
 .topbar-avatar { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; cursor: pointer; border-radius: 50%; }
-.topbar-avatar .avatar { width: 34px; height: 34px; }
+.topbar-avatar { margin-left: calc(10px - .75rem); }   /* bord de l'avatar à 10 px du bord (la barre a .75rem de marge) */
+.topbar-avatar .avatar { width: 44px; height: 44px; }
 .brand-mobile { font: 400 1.25rem/1 var(--font-mono); letter-spacing: .035em; color: var(--accent); }
 .avatar-xl { width: 72px; height: 72px; border: 3px solid var(--surface); }
 
@@ -811,10 +812,19 @@ body.signed-out .nav { display: none; }
 :is(.note-menu, .stats-dialog, .compose-dialog) .btn.btn-primary { background: var(--ink); border-color: transparent; color: var(--bg); font-weight: 400; }
 
 /* Flux d'un relais : bouton « Retour » flottant, espace réservé en haut de page pour la première note */
-.relay-back { position: fixed; z-index: 8; top: calc(var(--topbar-h, 52px) + 10px); right: 10px; height: 36px; padding: 0 14px 0 8px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: var(--sheet-bg, var(--surface)); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+.relay-back { position: fixed; z-index: 8; top: calc(var(--topbar-h, 52px) + 10px); left: 10px; height: 36px; padding: 0 14px 0 8px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: var(--sheet-bg, var(--surface)); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
 #view > .relay-gap { height: 36px; margin: 0; }
 #view > .relay-back { margin: 0; }
 #view > .relay-gap ~ .status { display: none; }
-@media (min-width: 44rem) { .relay-back { right: max(10px, calc((100vw - 44rem) / 2 + 10px)); } }
-@media (min-width: 75rem) { body.has-sidebar .relay-back { right: max(10px, calc((100vw - 17rem - 44rem) / 2 + 10px)); } }
+@media (min-width: 44rem) { .relay-back { left: max(10px, calc((100vw - 44rem) / 2 + 10px)); } }
+@media (min-width: 75rem) { body.has-sidebar .relay-back { left: calc(17rem + max(10px, (100vw - 17rem - 44rem) / 2 + 10px)); } }
 .compose-dialog .sd-head .btn:not(.btn-primary) { background: none; border: 1px solid var(--sheet-edge-strong); }
+
+/* Boutons ronds Zapper et Message : fond plein, comme Suivre */
+.p-rbtn { background: var(--ink); border-color: transparent; color: var(--bg); }
+
+/* Bio : filet de séparation en haut et en bas (pleine largeur de colonne) ; sans bio, seul le filet du bas reste */
+.p-head .p-about { position: relative; margin-inline: -5px; padding: 12px 5px 12px 25px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }   /* texte à 25 px du bord de la colonne */
+.p-head .p-about::before { content: ''; position: absolute; left: 10px; top: 12px; bottom: 12px; width: 2px; background: var(--muted); }   /* filet vertical : 2 px, à 10 px du bord, hauteur du texte */
+.p-head .p-rule { margin-inline: -5px; border-bottom: 1px solid var(--line); }
+.p-page > .status:empty { display: none; }
