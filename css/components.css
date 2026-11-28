@@ -743,6 +743,8 @@ body.signed-out .nav { display: none; }
 .p-row dt { flex: none; margin: 0; }
 .p-row dd { flex: 1 1 0; margin: 0; display: flex; align-items: center; gap: 2px; min-width: 0; }
 .p-val { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-white { color: var(--ink); }
+.p-cyan { color: var(--accent); }
 .p-row .nip05-line { flex: 1 1 0; min-width: 0; font-size: inherit; }
 .p-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .p-icon:hover, html[data-kbd] .p-icon:focus-visible { background: var(--sheet-hover); color: var(--ink); }
@@ -754,16 +756,22 @@ body.signed-out .nav { display: none; }
 .p-notes { margin-top: 1rem; }
 
 /* Listes de comptes et de relais dans les fenêtres Liquid */
-.people-window { overflow-y: auto; }
+.people-window[open] { display: flex; flex-direction: column; overflow: hidden; }   /* titre et croix fixes : seule la liste défile */
+.people-window .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sheet-sentinel { height: 1px; }
 .sheet-people { list-style: none; margin: 0; padding: 0; }
 .sheet-people li { padding: .7rem var(--sheet-side); }
 .sheet-people li + li { border-top: 1px solid var(--sheet-sep); }
 .sheet-people .author { display: flex; }
 .sheet-note { margin: 0; padding: var(--sheet-top) var(--sheet-side) var(--sheet-space); color: var(--muted); font-size: .9rem; }
-.sheet-more { padding: var(--sheet-space) var(--sheet-side); border-top: 1px solid var(--sheet-sep); }
-.sheet-more .btn { width: 100%; justify-content: center; }
+.sheet-note[hidden] { display: none; }
 .people-window .state { padding: var(--sheet-top) var(--sheet-side) var(--sheet-space); }
-.sheet-relays li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.sheet-rtitle { margin: 0; padding: 12px var(--sheet-side) 6px; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.sheet-rsec + .sheet-rsec .sheet-rtitle { padding-top: 14px; border-top: 1px solid var(--sheet-sep); }
+.sheet-relays li, .sheet-relays li + li { display: flex; align-items: center; gap: 10px; padding: 10px var(--sheet-side); border-top: 1px solid var(--sheet-sep); }
+.sheet-rsec .sheet-note { padding-top: 10px; border-top: 1px solid var(--sheet-sep); }
 .rl-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: .85rem; }
-.rl-state { flex: none; font-size: .85rem; color: var(--muted); }
-.rl-on { color: var(--ok); }
+.rl-led { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.rl-led.rl-on { background: var(--ok); }
+.rl-led.rl-off { background: var(--sheet-danger); }
+.rl-led.rl-na { background: var(--muted); }
