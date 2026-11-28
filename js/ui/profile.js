@@ -4,7 +4,7 @@ import { pool } from '../relays/pool.js';
 import { latest, getReplaceable, putEvent } from '../storage/db.js';
 import { decode, npubEncode } from '../nostr/nip19.js';
 import { resolveNip05 } from '../nostr/nip05.js';
-import { tagUrls } from '../nostr/relaylists.js';
+import { normalizeRelayUrl } from '../nostr/relayurl.js';
 import { parseContacts, buildContactsTemplate } from '../nostr/contacts.js';
 import { getCached, onProfiles, requestProfile } from '../profiles.js';
 import { getSigner } from '../auth.js';
@@ -36,43 +36,78 @@ function copyButton(text, label) {
   return b;
 }
 
+// Relais d'une liste NIP-65 (kind 10002), avec leur rôle : [{ url, read, write }] (adresses normalisées, doublons fusionnés)
+function relayRoles(ev) {
+  const byUrl = new Map();
+  for (const tag of Array.isArray(ev?.tags) ? ev.tags : []) {
+    if (!Array.isArray(tag) || tag[0] !== 'r') continue;
+    const url = normalizeRelayUrl(tag[1]);
+    if (!url) continue;
+    const read = tag[2] !== 'write', write = tag[2] !== 'read', cur = byUrl.get(url);
+    if (cur) { cur.read ||= read; cur.write ||= write; } else byUrl.set(url, { url, read, write });
+  }
+  return [...byUrl.values()];
+}
+
 // Fenêtre Liquid listant des comptes : source.get() → { pks, loading, note } ; source.on(fn) → arrêt. Tap sur un compte : ouvre son profil.
+// Titre et croix restent fixes, la liste défile et s'allonge par paquets (PEOPLE_PAGE) à l'approche de la fin : aucun bouton.
 function openPeople({ title, opener, source, emptyKey }) {
   const body = el('div', { class: 'sheet-body' });
-  let shown = PEOPLE_PAGE, off = () => {}, stopProfiles = () => {};
-  const paint = () => {
-    const { pks, loading, note } = source.get();
-    if (!pks.length) { body.replaceChildren(loading ? stateBlock('loading', 'state.loading') : el('p', { class: 'sheet-note' }, t(emptyKey))); return; }
-    const ul = el('ul', { class: 'sheet-people' }, ...pks.slice(0, shown).map((pk) => el('li', {}, authorLink(pk))));
-    const kids = [...(note ? [el('p', { class: 'sheet-note' }, note)] : []), ul];
-    if (shown < pks.length) {
-      const more = el('button', { type: 'button', class: 'btn' }, t('people.more'));
-      more.addEventListener('click', () => { shown += PEOPLE_PAGE; paint(); });
-      kids.push(el('div', { class: 'sheet-more' }, more));
-    }
-    body.replaceChildren(...kids);
-    updateAuthors(body);
+  let shown = PEOPLE_PAGE, rendered = 0, pks = [], off = () => {}, stopProfiles = () => {}, io = null;
+  let ul = null, noteEl = null;
+  const sentinel = el('div', { class: 'sheet-sentinel', 'aria-hidden': 'true' });
+  const fill = () => {
+    if (!ul) return;
+    const upto = Math.min(shown, pks.length);
+    for (; rendered < upto; rendered++) ul.append(el('li', {}, authorLink(pks[rendered])));
+    updateAuthors(ul);
   };
-  const dlg = openSheet({ title, opener, body, cls: 'people-window', onClose: () => { off(); stopProfiles(); } });
+  const more = () => { if (rendered >= pks.length) return; shown += PEOPLE_PAGE; fill(); io?.unobserve(sentinel); io?.observe(sentinel); };   // ré-observer relance le test si la fin est encore visible
+  const paint = () => {
+    const d = source.get();
+    pks = d.pks;
+    if (!pks.length) { ul = null; noteEl = null; rendered = 0; body.replaceChildren(d.loading ? stateBlock('loading', 'state.loading') : el('p', { class: 'sheet-note' }, t(emptyKey))); return; }
+    if (!ul) { ul = el('ul', { class: 'sheet-people' }); noteEl = el('p', { class: 'sheet-note' }); rendered = 0; body.replaceChildren(noteEl, ul, sentinel); }
+    noteEl.textContent = d.note ?? ''; noteEl.hidden = !d.note;
+    fill();
+  };
+  const dlg = openSheet({ title, opener, body, cls: 'people-window', onClose: () => { off(); stopProfiles(); io?.disconnect(); } });
   body.addEventListener('click', (e) => { if (e.target.closest('a')) dlg.close(); });
+  if (typeof IntersectionObserver === 'function') { io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { root: body, rootMargin: '300px' }); io.observe(sentinel); }
+  else shown = Infinity;   // sans IntersectionObserver : toute la liste d'un coup
   off = source.on(paint);
-  stopProfiles = onProfiles(() => { if (dlg.isConnected) updateAuthors(body); });
+  stopProfiles = onProfiles(() => { if (dlg.isConnected && ul) updateAuthors(ul); });
   paint();
 }
 
-// Fenêtre Liquid des relais publiés par le compte, avec l'état de connexion de chacun
-function openRelays({ opener, urlsOf }) {
+// Relais de messagerie privée (kind 10050) : adresses normalisées, doublons écartés
+function dmRelays(ev) {
+  const out = new Set();
+  for (const tag of Array.isArray(ev?.tags) ? ev.tags : []) { const u = Array.isArray(tag) && tag[0] === 'relay' ? normalizeRelayUrl(tag[1]) : null; if (u) out.add(u); }
+  return [...out];
+}
+
+// Fenêtre Liquid des relais du compte, en trois sections (écriture, lecture, messagerie privée), une ligne par relais :
+// diode (verte connecté, rouge sinon ; grise pour la messagerie, que le client ne connecte pas) et adresse
+function openRelays({ opener, pubkey, listOf }) {
   const body = el('div', { class: 'sheet-body' });
+  let dm = null, dmDone = false;
   const paint = () => {
-    const urls = urlsOf();
-    if (!urls) { body.replaceChildren(stateBlock('loading', 'state.loading')); return; }
-    if (!urls.length) { body.replaceChildren(el('p', { class: 'sheet-note' }, t('profile.noRelays'))); return; }
+    const list = listOf();
+    if (!list) { body.replaceChildren(stateBlock('loading', 'state.loading')); return; }
     const open = new Set(pool.status().filter((r) => r.state === 'open').map((r) => r.url));
-    body.replaceChildren(el('ul', { class: 'sheet-people sheet-relays' }, ...urls.map((u) => el('li', {},
-      el('span', { class: 'rl-url' }, u), el('span', { class: `rl-state${open.has(u) ? ' rl-on' : ''}` }, t(open.has(u) ? 'profile.relay.on' : 'profile.relay.off'))))));
+    const section = (titleKey, rows) => el('section', { class: 'sheet-rsec' }, el('h3', { class: 'sheet-rtitle' }, t(titleKey)),
+      rows.length ? el('ul', { class: 'sheet-people sheet-relays' }, ...rows) : el('p', { class: 'sheet-note' }, t(titleKey === 'profile.relays.dm' && !dmDone ? 'state.loading' : 'profile.noRelays')));
+    const row = (url, led) => el('li', {}, el('span', { class: `rl-led ${led}`, ...(led === 'rl-na' ? {} : { role: 'img', 'aria-label': t(led === 'rl-on' ? 'profile.relay.on' : 'profile.relay.off') }) }), el('span', { class: 'rl-url', title: url }, url));
+    const led = (u) => (open.has(u) ? 'rl-on' : 'rl-off');
+    body.replaceChildren(
+      section('profile.relays.write', list.filter((r) => r.write).map((r) => row(r.url, led(r.url)))),
+      section('profile.relays.read', list.filter((r) => r.read).map((r) => row(r.url, led(r.url)))),
+      section('profile.relays.dm', dmRelays(dm).map((u) => row(u, 'rl-na'))));
   };
+  const sub = loadReplaceable(10050, pubkey, (ev) => { dm = ev; paint(); }, () => { dmDone = true; paint(); });
   const off = pool.onChange(paint);
-  openSheet({ title: t('profile.relays.title'), opener, body, cls: 'people-window', onClose: off });
+  openSheet({ title: t('profile.relays.title'), opener, body, cls: 'people-window', onClose: () => { off(); sub.close(); } });
   paint();
 }
 
@@ -162,15 +197,15 @@ export function renderProfile(main, params) {
     const setStat = (b, n, label) => { b.firstChild.textContent = n; b.lastChild.textContent = label; b.setAttribute('aria-label', `${n} ${label}`); };
     const sFollows = statBtn('p-stat-follows'), sFollowers = statBtn('p-stat-followers'), sRelays = statBtn('p-stat-relays');
     const stats = el('div', { class: 'p-stats' }, sFollows, sFollowers, sRelays);
-    const relayUrls = () => (relaysDone || theirRelays ? (theirRelays ? tagUrls(theirRelays, 'pub') : []) : null);
+    const relayList = () => (relaysDone || theirRelays ? relayRoles(theirRelays) : null);
     function paintStats() {
       const nf = theirs ? parseContacts(theirs).length : followsDone ? 0 : null;
       setStat(sFollows, nf ?? '…', t(nf != null && nf < 2 ? 'profile.stat.follows.one' : 'profile.stat.follows'));
       const f = followersText();
       setStat(sFollowers, f.text, t(f.n < 2 ? 'profile.stat.followers.one' : 'profile.stat.followers'));
-      const urls = relayUrls();
+      const list = relayList();
       const open = new Set(pool.status().filter((r) => r.state === 'open').map((r) => r.url));
-      setStat(sRelays, urls ? `${urls.filter((u) => open.has(u)).length}/${urls.length}` : '…/…', t('profile.stat.relays'));
+      setStat(sRelays, list ? `${list.filter((r) => open.has(r.url)).length}/${list.length}` : '…/…', t('profile.stat.relays'));
     }
     sFollows.addEventListener('click', () => openPeople({ title: t('profile.tab.follows'), opener: sFollows, emptyKey: 'profile.noFollows',
       source: { get: () => ({ pks: theirs ? parseContacts(theirs) : [], loading: !followsDone && !theirs }), on: (fn) => { followsListeners.add(fn); return () => followsListeners.delete(fn); } } }));
@@ -182,14 +217,14 @@ export function renderProfile(main, params) {
           on: (fn) => { followers.listeners.add(fn); return () => followers.listeners.delete(fn); },
         } });
     });
-    sRelays.addEventListener('click', () => openRelays({ opener: sRelays, urlsOf: relayUrls }));
+    sRelays.addEventListener('click', () => openRelays({ opener: sRelays, pubkey, listOf: relayList }));
     const followsListeners = new Set();
     stops.push(pool.onChange(paintStats));
 
     // Une ligne « titre / valeur » ; la valeur tient sur une seule ligne (raccourcie au milieu si besoin), suivie d'icônes d'action
     const idRow = (titleKey, value, actions) => el('div', { class: 'p-row' }, el('dt', {}, t(titleKey)), el('dd', {}, value, ...actions));   // titre et valeur sur la même ligne
     const keyRow = (titleKey, full, label) => {
-      return idRow(titleKey, el('span', { class: 'p-val', title: full }, full), [copyButton(full, label)]);
+      return idRow(titleKey, el('span', { class: 'p-val p-white', title: full }, full), [copyButton(full, label)]);
     };
 
     const paintHead = () => {
@@ -210,7 +245,7 @@ export function renderProfile(main, params) {
       if (p?.lud16) {
         const qr = el('button', { type: 'button', class: 'p-icon', title: t('profile.ln.title'), 'aria-label': t('profile.ln.title'), 'aria-haspopup': 'dialog' }, icon('qr', 16));
         qr.addEventListener('click', () => openLightning(qr, p.lud16));
-        rows.push(idRow('profile.id.ln', el('span', { class: 'p-val', title: p.lud16 }, p.lud16), [copyButton(p.lud16, t('profile.copy.ln')), qr]));
+        rows.push(idRow('profile.id.ln', el('span', { class: 'p-val p-cyan', title: p.lud16 }, p.lud16), [qr, copyButton(p.lud16, t('profile.copy.ln'))]));
       }
       head.replaceChildren(
         ...(over ? [el('img', { class: 'p-banner', src: p.banner, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })] : []),
@@ -228,20 +263,16 @@ export function renderProfile(main, params) {
     requestProfile(pubkey, { force: true });
     onProfile(); paintHead(); paintStats();
 
-    // ---- modification de son propre profil
+    // ---- modification de son propre profil : roue crantée dans la barre du haut, formulaire dans une fenêtre Liquid
     if (me && me === pubkey && getSigner()) {
-      const edit = el('button', { type: 'button', class: 'btn' }, t('pe.open'));
-      const slot = el('div');
-      let editor = null;
-      edit.addEventListener('click', () => {
-        if (editor) { editor.stop(); editor = null; slot.replaceChildren(); edit.textContent = t('pe.open'); return; }
-        editor = profileEditor(pubkey, { onSaved: () => {} });
-        slot.replaceChildren(editor.node);
-        edit.textContent = t('pe.close');
+      const bar = document.querySelector('.topbar');
+      const gear = el('button', { type: 'button', class: 'topbar-btn topbar-gear', title: t('pe.open'), 'aria-label': t('pe.open'), 'aria-haspopup': 'dialog' }, icon('settings', 22));
+      gear.addEventListener('click', () => {
+        const editor = profileEditor(pubkey, { onSaved: () => {} });
+        openSheet({ title: t('pe.open'), opener: gear, body: el('div', { class: 'nc-body' }, editor.node), onClose: () => editor.stop() });
       });
-      actions.append(edit);
-      head.after(slot);
-      stops.push(() => editor?.stop());
+      bar?.append(gear);
+      stops.push(() => gear.remove());
     }
 
     // ---- actions : suivre, zapper, masquer, modifier
