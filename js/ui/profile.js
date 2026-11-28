@@ -143,7 +143,7 @@ export function renderProfile(main, params) {
 
   let alive = true;
   const stops = [];
-  const body = el('div');
+  const body = el('div', { class: 'p-page' });
   main.replaceChildren(title, body);
 
   (async () => {
@@ -353,14 +353,14 @@ export function renderProfile(main, params) {
       actions.append(follow);
       if (getSigner()) {
         let panel = null;
-        const zap = el('button', { type: 'button', class: 'p-abtn' });
-        setAbtn(zap, 'zap', t('profile.zap'));
+        const roundBtn = (el0, name, label) => { el0.append(icon(name, 16)); el0.title = label; el0.setAttribute('aria-label', label); return el0; };
+        const zap = roundBtn(el('button', { type: 'button', class: 'p-rbtn' }), 'zap', t('profile.zap'));
         zap.addEventListener('click', () => {
           if (panel) { panel.remove(); panel = null; return; }
           panel = zapPanel({ recipient: pubkey, onClose: () => { panel = null; } });
           msg.before(panel);
         });
-        actions.append(zap);
+        const dm = roundBtn(el('a', { class: 'p-rbtn', href: `#/messages/${npubEncode(pubkey)}` }), 'mail', t('profile.message'));
         const hide = el('button', { type: 'button', class: 'p-abtn' });
         const paintHide = () => { const m = muteList().pubkeys.includes(pubkey); setAbtn(hide, m ? 'eye' : 'mute', t(m ? 'profile.unhide' : 'profile.hide'), { fill: m, title: t(m ? 'mute.unmute' : 'mute.account') }); };
         paintHide();
@@ -371,7 +371,7 @@ export function renderProfile(main, params) {
           catch { say(t('compose.err.generic'), true); }
           hide.disabled = false;
         });
-        actions.append(hide);
+        actions.append(hide, zap, dm);
       }
       if (!getSigner()) actions.append(el('a', { class: 'btn', href: '#/login' }, t('profile.follow.needSigner')));
       follow.addEventListener('click', () => toggleFollow(pubkey));
