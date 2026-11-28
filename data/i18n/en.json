@@ -567,5 +567,6 @@
   "profile.relays.read": "Read relays",
   "profile.relays.dm": "Private messaging relays",
   "people.remove": "Remove",
-  "people.confirm": "Confirm"
+  "people.confirm": "Confirm",
+  "profile.deleted": "Deleted account"
 }
