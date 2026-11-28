@@ -2,6 +2,7 @@
 import { t } from '../i18n.js';
 import { pool } from '../relays/pool.js';
 import { getReplaceable } from '../storage/db.js';
+import { lookupLatest } from '../relays/lookup.js';
 import { getSigner } from '../auth.js';
 import { buildProfileTemplate } from '../nostr/profile.js';
 import { publishEvent, republishEvent } from '../publish.js';
@@ -66,6 +67,9 @@ export function profileEditor(pubkey, { onSaved } = {}) {
       if (ready || !alive) return;
       ready = true;
       const open = pool.status().filter((r) => r.state === 'open').length;
+      // relais d'amorçage : dernière chance de retrouver la fiche avant d'afficher un formulaire (vide) qui l'écraserait
+      try { const b = await lookupLatest(0, pubkey); if (b && (!current || b.created_at > current.created_at)) current = b; } catch { /* facultatif */ }
+      if (!alive) return;
       if (!current) current = await getReplaceable(0, pubkey);
       if (!current && !open) { box.replaceChildren(el('p', { class: 'status status-error' }, t('pe.unavailable'))); return; }
       draw();

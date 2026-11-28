@@ -10,6 +10,7 @@ import { noteCard, updateAuthors } from './note.js';
 import { ARTICLE_KIND, addressKey } from '../nostr/article.js';
 import { parseRepost } from '../nostr/noteinfo.js';
 import { verifyEvent } from '../nostr/verifier.js';
+import { lookupLatest } from '../relays/lookup.js';
 import { planFor } from '../relays/outbox.js';
 import { chunkAuthors } from '../nostr/outbox.js';
 
@@ -236,8 +237,11 @@ export function renderFeed(main, params = []) {
     getReplaceable(3, me).then((ev) => ev && apply(ev));
     contactsSub = pool.subscribe([{ kinds: [3], authors: [me], limit: 1 }], {
       closeOnEose: true, onevent: apply,
-      oneose: () => {
+      oneose: async () => {
         if (contacts) return;
+        // Aucune liste trouvée sur tes relais : recherche sur les relais d'amorçage avant de conclure
+        try { const b = await lookupLatest(3, me); if (b) apply(b); } catch { /* facultatif */ }
+        if (!alive || contacts) return;
         // Aucune liste trouvée : on affiche au moins ses propres notes
         apply({ kind: 3, pubkey: me, created_at: 1, tags: [] });
         setHolder('empty', 'feed.noFollows');

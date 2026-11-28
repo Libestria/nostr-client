@@ -6,7 +6,8 @@ import { decode, npubEncode } from '../nostr/nip19.js';
 import { resolveNip05 } from '../nostr/nip05.js';
 import { normalizeRelayUrl } from '../nostr/relayurl.js';
 import { parseContacts, buildContactsTemplate } from '../nostr/contacts.js';
-import { getCached, onProfiles, requestProfile } from '../profiles.js';
+import { getCached, onProfiles, requestProfile, acceptProfileEvent } from '../profiles.js';
+import { lookupCount, lookupProfiles } from '../relays/lookup.js';
 import { getSigner } from '../auth.js';
 import { el, pageTitle, stateBlock, shortNpub, publishKind } from './common.js';
 import { authorLink, noteCard, updateAuthors, nip05Line } from './note.js';
@@ -51,15 +52,20 @@ function relayRoles(ev) {
 
 // Fenêtre Liquid listant des comptes : source.get() → { pks, loading, note } ; source.on(fn) → arrêt. Tap sur un compte : ouvre son profil.
 // Titre et croix restent fixes, la liste défile et s'allonge par paquets (PEOPLE_PAGE) à l'approche de la fin : aucun bouton.
-function openPeople({ title, opener, source, emptyKey }) {
+function openPeople({ title, opener, source, emptyKey, makeAction = null }) {
   const body = el('div', { class: 'sheet-body' });
   let shown = PEOPLE_PAGE, rendered = 0, pks = [], off = () => {}, stopProfiles = () => {}, io = null;
   let ul = null, noteEl = null;
+  const disposers = [];
   const sentinel = el('div', { class: 'sheet-sentinel', 'aria-hidden': 'true' });
   const fill = () => {
     if (!ul) return;
     const upto = Math.min(shown, pks.length);
-    for (; rendered < upto; rendered++) ul.append(el('li', {}, authorLink(pks[rendered])));
+    for (; rendered < upto; rendered++) {
+      const act = makeAction?.(pks[rendered]);
+      if (act) disposers.push(act.dispose);
+      ul.append(el('li', { class: act ? 'has-action' : '' }, authorLink(pks[rendered]), act?.node));
+    }
     updateAuthors(ul);
   };
   const more = () => { if (rendered >= pks.length) return; shown += PEOPLE_PAGE; fill(); io?.unobserve(sentinel); io?.observe(sentinel); };   // ré-observer relance le test si la fin est encore visible
@@ -71,7 +77,7 @@ function openPeople({ title, opener, source, emptyKey }) {
     noteEl.textContent = d.note ?? ''; noteEl.hidden = !d.note;
     fill();
   };
-  const dlg = openSheet({ title, opener, body, cls: 'people-window', onClose: () => { off(); stopProfiles(); io?.disconnect(); } });
+  const dlg = openSheet({ title, opener, body, cls: 'people-window', onClose: () => { off(); stopProfiles(); io?.disconnect(); disposers.forEach((d) => d()); } });
   body.addEventListener('click', (e) => { if (e.target.closest('a')) dlg.close(); });
   if (typeof IntersectionObserver === 'function') { io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { root: body, rootMargin: '300px' }); io.observe(sentinel); }
   else shown = Infinity;   // sans IntersectionObserver : toute la liste d'un coup
@@ -207,11 +213,11 @@ export function renderProfile(main, params) {
       const open = new Set(pool.status().filter((r) => r.state === 'open').map((r) => r.url));
       setStat(sRelays, list ? `${list.filter((r) => open.has(r.url)).length}/${list.length}` : '…/…', t('profile.stat.relays'));
     }
-    sFollows.addEventListener('click', () => openPeople({ title: t('profile.tab.follows'), opener: sFollows, emptyKey: 'profile.noFollows',
+    sFollows.addEventListener('click', () => openPeople({ title: t('profile.tab.follows'), opener: sFollows, emptyKey: 'profile.noFollows', makeAction: rowAction,
       source: { get: () => ({ pks: theirs ? parseContacts(theirs) : [], loading: !followsDone && !theirs }), on: (fn) => { followsListeners.add(fn); return () => followsListeners.delete(fn); } } }));
     sFollowers.addEventListener('click', () => {
       startFollowers();
-      openPeople({ title: t('profile.tab.followers'), opener: sFollowers, emptyKey: 'profile.noFollowers',
+      openPeople({ title: t('profile.tab.followers'), opener: sFollowers, emptyKey: 'profile.noFollowers', makeAction: rowAction,
         source: {
           get: () => { const pks = [...followers.found.keys()]; return { pks, loading: !followers.done, note: pks.length ? t('profile.followers.note', { n: pks.length }) : null }; },
           on: (fn) => { followers.listeners.add(fn); return () => followers.listeners.delete(fn); },
@@ -277,9 +283,13 @@ export function renderProfile(main, params) {
 
     // ---- actions : suivre, zapper, masquer, modifier
     const say = (text, kind = false) => { msg.textContent = text; msg.classList.toggle('status-error', kind === true); msg.classList.toggle('status-ok', kind === 'ok'); msg.classList.toggle('status-warn', kind === 'warn'); };
+    // Ta liste d'abonnements (kind 3) : chargée sur tes relais ET les relais d'amorçage ; tant que la recherche n'est pas finie,
+    // aucun bouton ne publie (une liste non retrouvée serait écrasée). Partagée par le bouton du profil et ceux des listes.
     let mine = null, mineReady = false, mineRelays = 0, confirmEmpty = false, busy = false;
+    const followWatchers = new Set();
     const follow = el('button', { type: 'button', class: 'btn', disabled: true }, t('state.loading'));
-    const isFollowing = () => !!mine && parseContacts(mine).includes(pubkey);
+    const isFollowingPk = (pk) => !!mine && parseContacts(mine).includes(pk);
+    const isFollowing = () => isFollowingPk(pubkey);
     const paintFollow = () => {
       const signer = getSigner();
       if (!signer) { follow.disabled = true; follow.textContent = t('profile.follow'); return; }
@@ -288,6 +298,46 @@ export function renderProfile(main, params) {
       follow.textContent = busy ? t('state.loading') : unavailable ? t('profile.follow.unavailable')
         : confirmEmpty ? t('profile.follow.confirm') : isFollowing() ? t('profile.unfollow') : t('profile.follow');
     };
+    const repaintFollow = () => { paintFollow(); followWatchers.forEach((fn) => fn()); };
+    async function toggleFollow(target) {
+      const signer = getSigner();
+      if (!signer || busy) return;
+      if (!mine && !confirmEmpty) { confirmEmpty = true; say(t('profile.follow.empty'), true); repaintFollow(); return; }
+      confirmEmpty = false; busy = true; repaintFollow(); say('');
+      try {
+        const tpl = buildContactsTemplate(mine, isFollowingPk(target) ? 'unfollow' : 'follow', target);
+        if (!tpl) { say(t('profile.follow.nochange')); return; }
+        const signed = await signer.signEvent(tpl);
+        const results = await pool.publish(signed);
+        const ok = results.filter((r) => r.ok).length;
+        if (!ok) { say(t('profile.follow.failed', { reason: results[0]?.message || 'aucun relais' }), true); return; }
+        mine = signed; putEvent(signed);
+        say(t('profile.follow.done', { ok, total: results.length }), 'ok');
+      } catch { say(t('profile.follow.signFail'), true); }
+      finally { busy = false; repaintFollow(); }
+    }
+    // Bouton « Suivre » / « Retirer » d'une ligne des listes (absent sur ta ligne et sans application de signature)
+    const rowAction = (pk) => {
+      if (!me || pk === me || !getSigner()) return null;
+      const b = el('button', { type: 'button', class: 'p-fbtn' });
+      const paint = () => {
+        const unavailable = mineReady && !mine && mineRelays === 0;
+        b.disabled = busy || (!mine && !mineReady) || unavailable;
+        const on = isFollowingPk(pk) && !confirmEmpty;
+        b.textContent = busy ? '…' : confirmEmpty ? t('people.confirm') : on ? t('people.remove') : t('profile.follow');
+        b.classList.toggle('p-fbtn-on', on);
+        const p = getCached(pk);
+        b.setAttribute('aria-label', `${b.textContent} ${p?.displayName || p?.name || shortNpub(pk)}`);
+      };
+      paint();
+      followWatchers.add(paint);
+      b.addEventListener('click', () => toggleFollow(pk));
+      return { node: b, dispose: () => followWatchers.delete(paint) };
+    };
+    if (me) {
+      const mineSub = loadReplaceable(3, me, (ev) => { mine = ev; repaintFollow(); }, (ev, open) => { mineReady = true; mineRelays = open; repaintFollow(); });
+      stops.push(() => mineSub.close());
+    }
     if (me && me !== pubkey) {
       actions.append(follow);
       if (getSigner()) {
@@ -312,25 +362,7 @@ export function renderProfile(main, params) {
         actions.append(hide);
       }
       if (!getSigner()) actions.append(el('a', { class: 'btn', href: '#/login' }, t('profile.follow.needSigner')));
-      const mineSub = loadReplaceable(3, me, (ev) => { mine = ev; paintFollow(); }, (ev, open) => { mineReady = true; mineRelays = open; paintFollow(); });
-      stops.push(() => mineSub.close());
-      follow.addEventListener('click', async () => {
-        const signer = getSigner();
-        if (!signer || busy) return;
-        if (!mine && !confirmEmpty) { confirmEmpty = true; say(t('profile.follow.empty'), true); paintFollow(); return; }
-        confirmEmpty = false; busy = true; paintFollow(); say('');
-        try {
-          const tpl = buildContactsTemplate(mine, isFollowing() ? 'unfollow' : 'follow', pubkey);
-          if (!tpl) { say(t('profile.follow.nochange')); return; }
-          const signed = await signer.signEvent(tpl);
-          const results = await pool.publish(signed);
-          const ok = results.filter((r) => r.ok).length;
-          if (!ok) { say(t('profile.follow.failed', { reason: results[0]?.message || 'aucun relais' }), true); return; }
-          mine = signed; putEvent(signed);
-          say(t('profile.follow.done', { ok, total: results.length }), 'ok');
-        } catch { say(t('profile.follow.signFail'), true); }
-        finally { busy = false; paintFollow(); }
-      });
+      follow.addEventListener('click', () => toggleFollow(pubkey));
     } else if (!me) actions.append(el('a', { class: 'btn', href: '#/login' }, t('login.cta')));
     paintFollow();
 
@@ -349,14 +381,18 @@ export function renderProfile(main, params) {
       const tm = setTimeout(() => { off(); resolve(); }, 4000);
     });
     (async () => {
-      await waitRelays();
-      let n = null;
-      try { n = await pool.count([{ kinds: [3], '#p': [pubkey] }]); } catch { /* repli */ }
+      const filter = { kinds: [3], '#p': [pubkey] };
+      // tes relais (COUNT) et les relais d'amorçage (COUNT) : la plus grande valeur reçue
+      const [a, b] = await Promise.all([waitRelays().then(() => pool.count([filter])).catch(() => null), lookupCount(filter).catch(() => null)]);
       if (!alive) return;
+      const n = a == null && b == null ? null : Math.max(a ?? 0, b ?? 0);
       fc.count = n; fc.tried = true;
       if (!n) startFollowers();    // pas de COUNT (ou 0 : peu fiable) : on cherche les listes elles-mêmes
       paintStats();
     })();
+
+    // profil du compte affiché : relais d'amorçage tout de suite (en plus de tes relais)
+    lookupProfiles([pubkey]).then((evs) => { if (alive) evs.forEach((ev) => { acceptProfileEvent(ev); putEvent(ev); }); }).catch(() => {});
 
     // ---- panneaux
     const panels = {
