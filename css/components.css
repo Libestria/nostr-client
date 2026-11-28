@@ -805,3 +805,16 @@ body.signed-out .nav { display: none; }
 /* Page de profil : mêmes bords que le fil de notes (colonne pleine largeur, 5 px de marge intérieure) */
 #view > .p-page { margin-inline: 0; }
 .p-page > .p-head, .p-page > .status { margin-inline: 5px; }
+
+/* Boutons des fenêtres Liquid : même style que Suivre / Retirer (contour fin) ; le bouton principal est plein */
+:is(.note-menu, .stats-dialog, .compose-dialog) .btn { border: 1px solid var(--sheet-edge-strong); background: none; color: var(--ink); }
+:is(.note-menu, .stats-dialog, .compose-dialog) .btn.btn-primary { background: var(--ink); border-color: transparent; color: var(--bg); font-weight: 400; }
+
+/* Flux d'un relais : bouton « Retour » flottant, espace réservé en haut de page pour la première note */
+.relay-back { position: fixed; z-index: 8; top: calc(var(--topbar-h, 52px) + 10px); right: 10px; height: 36px; padding: 0 14px 0 8px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: var(--sheet-bg, var(--surface)); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+#view > .relay-gap { height: 36px; margin: 0; }
+#view > .relay-back { margin: 0; }
+#view > .relay-gap ~ .status { display: none; }
+@media (min-width: 44rem) { .relay-back { right: max(10px, calc((100vw - 44rem) / 2 + 10px)); } }
+@media (min-width: 75rem) { body.has-sidebar .relay-back { right: max(10px, calc((100vw - 17rem - 44rem) / 2 + 10px)); } }
+.compose-dialog .sd-head .btn:not(.btn-primary) { background: none; border: 1px solid var(--sheet-edge-strong); }
