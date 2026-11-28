@@ -293,7 +293,9 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .p-id-over { margin-top: -40px; padding-left: 12px; align-items: flex-start; }   /* l'avatar chevauche la bannière ; le nom commence 10 px sous elle (écart de la grille 10 px + marge -40 px + 40 px) */
 .p-id-over .p-who { margin-top: 40px; }
 .p-id-over .avatar { border: 3px solid var(--bg); background-color: var(--bg); }
-.follows-you { display: inline-block; margin: 2px 0 0; padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--ink-2); font-size: .8rem; }
+.p-av { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
+.p-id:not(.p-id-over) .p-who { align-self: flex-start; margin-top: 24px; }
+.follows-you { margin: 0; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); font-size: .72rem; line-height: 1.3; white-space: nowrap; }
 
 /* Messages : liste à la Nostur (avatar, nom, aperçu, heure, pastille) et bulles */
 .avatar-md { width: 44px; height: 44px; }
@@ -733,9 +735,11 @@ body.signed-out .nav { display: none; }
 
 /* Page de profil : identifiants (titre au-dessus, valeur sur une ligne), barre de statistiques, notes */
 .p-head { gap: 10px; }
+.p-head .p-stats { margin: 6px 0; }
 .p-ids { display: grid; gap: 2px; margin: 4px 0 0; }
 .p-row { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; color: var(--muted); font-size: .9rem; }
-.p-row dt { flex: none; margin: 0; }
+.p-row dt { flex: none; margin: 0; display: inline-flex; align-items: center; gap: 6px; }
+.p-row dt svg { color: var(--accent); flex: none; }
 .p-row dd { flex: 1 1 0; margin: 0; display: flex; align-items: center; gap: 2px; min-width: 0; }
 .p-val { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-white { color: var(--ink); }
@@ -782,3 +786,12 @@ body.signed-out .nav { display: none; }
 .deleted-flag { display: inline-flex; flex: none; margin-left: 4px; color: var(--muted); vertical-align: -2px; }
 .deleted-flag[hidden] { display: none; }
 .author .deleted-flag { margin-left: -2px; }
+
+/* Pastilles d'action du profil : largeur fixe identique (108 px, réduite à un tiers de la ligne sur écran étroit) */
+.p-actions { display: flex; gap: 8px; align-items: center; }
+.p-actions:empty { display: none; }
+.p-abtn { flex: 0 1 108px; min-width: 0; height: 32px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .8rem; white-space: nowrap; cursor: pointer; }
+.p-abtn svg { flex: none; }
+.p-abtn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.p-abtn.p-abtn-fill { background: var(--ink); border-color: transparent; color: var(--bg); }
+.p-abtn:disabled { opacity: .5; cursor: default; }
