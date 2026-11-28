@@ -92,6 +92,12 @@ export function mediaBox(url, kind, fallback) {
     const img = el('img', { class: 'note-img', src: url, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
     node = el('div', { class: 'note-media' }, img);   // un appui sur l'image ne fait rien : tout passe par le menu « … »
   }
+  more.hidden = true;   // visible seulement une fois le média chargé (avant, le cadre est vide et le bouton flotterait n'importe où)
+  const loaded = () => { more.hidden = false; };
+  const media = kind === 'video' ? node : node.firstChild;
+  if (kind === 'video') media.addEventListener('loadeddata', loaded, { once: true });
+  else if (media.complete && media.naturalWidth > 0) loaded();
+  else media.addEventListener('load', loaded, { once: true });
   const box = el('div', { class: 'media-box' }, node, more);
   node.addEventListener('error', () => box.replaceWith(fallback), true);   // erreur de l'<img>/<video> (l'événement ne remonte pas : phase de capture)
   more.addEventListener('click', () => openMediaMenu(url, kind, more));
