@@ -13,6 +13,7 @@ import { verifyEvent } from '../nostr/verifier.js';
 import { lookupLatest } from '../relays/lookup.js';
 import { planFor } from '../relays/outbox.js';
 import { chunkAuthors } from '../nostr/outbox.js';
+import { normalizeRelayUrl } from '../nostr/relayurl.js';
 
 const PAGE = 30;
 const MAX_SHOWN = 300;
@@ -26,7 +27,10 @@ const FEEDS = () => [{ id: 'following', href: '#/feed', icon: 'users', label: t(
 // Accueil : fil des comptes suivis (si connecté) ou flux global. Chargements ponctuels, jamais de flux continu.
 export function renderFeed(main, params = []) {
   const session = state.get('session');
-  const following = !!session && params[0] !== 'global';
+  // Flux d'un seul relais : #/feed/relay/<adresse> (connexion temporaire, rien n'est enregistré)
+  const relayMode = params[0] === 'relay';
+  const relayUrl = relayMode ? normalizeRelayUrl(params[1] ?? '') : null;
+  const following = !!session && params[0] !== 'global' && !relayMode;
 
   const notes = new Map();
   const via = new Map();
@@ -49,11 +53,20 @@ export function renderFeed(main, params = []) {
   const articles = new Map();
   const reposts = new Map();   // id du repost -> { ev (note d'origine), by, at }
   if (!session) extra.push(el('p', {}, el('a', { class: 'btn', href: '#/login' }, t('login.cta'))));
-  main.replaceChildren(pageTitle('nav.feed'),
-    ...(session ? [] : [el('p', {}, t('feed.global'))]),
-    status, reload, pill, holder, list, more, ...extra);
-
-  if (session) mountFeedSwitcher(FEEDS(), following ? 'following' : 'global');
+  if (relayMode) {
+    const back = el('button', { type: 'button', class: 'btn' }, t('feed.relay.back'));
+    back.addEventListener('click', () => history.back());
+    main.replaceChildren(pageTitle('feed.relay.title'), back, status, reload, pill, holder, list, more);
+    if (!relayUrl) { holder.replaceChildren(stateBlock('error', 'feed.relay.invalid')); return undefined; }
+    status.textContent = t('feed.relay.status', { url: relayUrl });
+  } else {
+    main.replaceChildren(pageTitle('nav.feed'),
+      ...(session ? [] : [el('p', {}, t('feed.global'))]),
+      status, reload, pill, holder, list, more, ...extra);
+    if (session) mountFeedSwitcher(FEEDS(), following ? 'following' : 'global');
+  }
+  // Abonnement du fil global : tous tes relais de lecture, ou le seul relais choisi
+  const globalSub = (filter, handlers) => pool.subscribe([filter], { closeOnEose: true, ...(relayUrl ? { relayFilters: new Map([[relayUrl, [filter]]]) } : {}), ...handlers });
 
   const setHolder = (kind, key) => holder.replaceChildren(...(kind ? [stateBlock(kind, key)] : []));
   const cards = new Map();   // clé -> carte déjà construite (réutilisée à chaque affichage)
@@ -139,7 +152,7 @@ export function renderFeed(main, params = []) {
     if (mark === Infinity && !atTop()) mark = since;   // lecteur plus bas dans le fil : rien ne bouge, la pastille compte
     subs.splice(0, subs.length, ...subs.filter((x) => !x.closed));
     if (!following) {
-      subs.push(pool.subscribe([{ kinds: [1], since, limit: 50 }], { closeOnEose: true, onevent: add, oneose: () => { if (atTop()) release(); } }));
+      subs.push(globalSub({ kinds: [1], since, limit: 50 }, { onevent: add, oneose: () => { if (atTop()) release(); } }));
       return;
     }
     const byRelay = new Map();
@@ -161,12 +174,12 @@ export function renderFeed(main, params = []) {
   function fetchPage(first, only = null) {
     reload.disabled = more.disabled = true;
     const done = () => {
-      if (!got) setHolder('empty', following ? 'feed.followingEmpty' : 'feed.empty');
+      if (!got) setHolder('empty', relayMode ? 'feed.relay.empty' : following ? 'feed.followingEmpty' : 'feed.empty');
       reload.disabled = more.disabled = false;
       if (got) ready = true;
     };
     if (!following) {
-      subs.push(pool.subscribe([{ kinds: [1], limit: PAGE, ...(first || !Number.isFinite(oldest) ? {} : { until: oldest - 1 }) }], { closeOnEose: true, onevent: add, oneose: done }));
+      subs.push(globalSub({ kinds: [1], limit: PAGE, ...(first || !Number.isFinite(oldest) ? {} : { until: oldest - 1 }) }, { onevent: add, oneose: done }));
       return;
     }
     // modèle outbox : chaque relais n'interroge que les comptes qui y publient
@@ -185,20 +198,21 @@ export function renderFeed(main, params = []) {
   reload.addEventListener('click', () => { mark = Infinity; fetchPage(true); });
 
   const refreshStatus = () => {
+    if (relayMode) return;
     const st = pool.status();
     const acc = st.filter((r) => r.read && r.scope === 'account');
     const base = t('feed.relays', { open: acc.filter((r) => r.state === 'open').length, total: acc.length });
     status.textContent = following && contactsDone ? `${base} · ${t('feed.follows', { n: followCount })}` : base;
   };
   const stopPool = pool.onChange(refreshStatus);
-  const stopPublished = state.on('published', (ev) => { if (ev?.kind === 1 && ev.pubkey === session?.pubkey) { mark = Infinity; add(ev); more.hidden = false; } });
+  const stopPublished = state.on('published', (ev) => { if (!relayMode && ev?.kind === 1 && ev.pubkey === session?.pubkey) { mark = Infinity; add(ev); more.hidden = false; } });
   const stopProfiles = onProfiles(() => updateAuthors(list));
   refreshStatus();
 
   // --- démarrage
   if (!following) {
     setHolder('loading', 'state.loading');
-    latest({ kinds: [1], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));
+    if (!relayMode) latest({ kinds: [1], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));   // cache : seulement hors flux d'un relais
     fetchPage(true);
   } else {
     setHolder('loading', 'state.loading');
@@ -250,6 +264,7 @@ export function renderFeed(main, params = []) {
   }
 
   const noRelays = setTimeout(() => {
+    if (relayMode) { if (!got) setHolder('empty', 'feed.relay.empty'); return; }
     if (!got && pool.status().every((r) => r.state !== 'open')) setHolder('error', 'feed.noRelays');
   }, 10000);
 

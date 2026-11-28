@@ -15,6 +15,7 @@ import { isDeletedAccount } from '../nostr/profile.js';
 import { icon } from './icons.js';
 import { toast } from './toast.js';
 import { openSheet } from './listwindow.js';
+import { probeRelay } from '../relays/probe.js';
 import { qrSvg } from './qr.js';
 import { profileEditor } from './profile-edit.js';
 import { planFor } from '../relays/outbox.js';
@@ -96,25 +97,67 @@ function dmRelays(ev) {
 
 // Fenêtre Liquid des relais du compte, en trois sections (écriture, lecture, messagerie privée), une ligne par relais :
 // diode (verte connecté, rouge sinon ; grise pour la messagerie, que le client ne connecte pas) et adresse
+const MAX_PROBES = 20;   // au plus 20 relais testés par ouverture de la fenêtre
+
+// Confirmation avant de lire le flux d'un relais (connexion temporaire, rien n'est enregistré)
+function confirmRelayFeed(url, opener) {
+  const go = el('button', { type: 'button', class: 'btn btn-primary' }, t('profile.relays.feed.go'));
+  const cancel = el('button', { type: 'button', class: 'btn' }, t('profile.relays.feed.cancel'));
+  const body = el('div', { class: 'confirm-body' },
+    el('p', {}, t('profile.relays.feed.text', { url })),
+    el('p', {}, t('profile.relays.feed.saved')),
+    el('p', {}, t('profile.relays.feed.ip')),
+    el('div', { class: 'confirm-actions' }, cancel, go));
+  const dlg = openSheet({ title: t('profile.relays.feed.title'), body, opener, cls: 'confirm-window' });
+  cancel.addEventListener('click', () => dlg.close());
+  go.addEventListener('click', () => {
+    dlg.close();
+    document.querySelectorAll('dialog.people-window[open]').forEach((d) => d.close());
+    location.hash = `#/feed/relay/${encodeURIComponent(url)}`;
+  });
+  return dlg;
+}
+
 function openRelays({ opener, pubkey, listOf }) {
   const body = el('div', { class: 'sheet-body' });
-  let dm = null, dmDone = false;
+  let dm = null, dmDone = false, closed = false;
+  const probed = new Map();   // url → true (répond) | false (injoignable) ; absent = test en cours
+  const probing = new Set();
+  const startProbes = (urls) => {
+    for (const url of urls) {
+      if (probing.has(url) || probing.size >= MAX_PROBES) continue;
+      probing.add(url);
+      probeRelay(url).then((ok) => { probed.set(url, ok); if (!closed) paint(); });
+    }
+  };
   const paint = () => {
     const list = listOf();
     if (!list) { body.replaceChildren(stateBlock('loading', 'state.loading')); return; }
     const open = new Set(pool.status().filter((r) => r.state === 'open').map((r) => r.url));
+    startProbes(list.filter((r) => r.read || r.write).map((r) => r.url).filter((u) => !open.has(u)));
     const section = (titleKey, rows) => el('section', { class: 'sheet-rsec' }, el('h3', { class: 'sheet-label' }, t(titleKey)),
       rows.length ? el('ul', { class: 'sheet-people sheet-relays' }, ...rows) : el('p', { class: 'sheet-note' }, t(titleKey === 'profile.relays.dm' && !dmDone ? 'state.loading' : 'profile.noRelays')));
-    const row = (url, led) => el('li', {}, el('span', { class: `rl-led ${led}`, ...(led === 'rl-na' ? {} : { role: 'img', 'aria-label': t(led === 'rl-on' ? 'profile.relay.on' : 'profile.relay.off') }) }), el('span', { class: 'rl-url', title: url }, url));
-    const led = (u) => (open.has(u) ? 'rl-on' : 'rl-off');
+    // état du relais : vert = répond, rouge = injoignable / refusé / sans réponse en 5 s, gris = test en cours
+    const stateOf = (u) => (open.has(u) || probed.get(u) === true ? 'on' : probed.get(u) === false ? 'off' : probing.has(u) ? 'wait' : 'na');
+    const row = (url, withState) => {
+      const st = withState ? stateOf(url) : 'na';
+      const led = el('span', { class: `rl-led rl-${st}`, ...(st === 'na' ? {} : { role: 'img', 'aria-label': t(`profile.relay.${st}`) }) });
+      const kids = [led, el('span', { class: 'rl-url', title: url }, url)];
+      if (st === 'on') {
+        const b = el('button', { type: 'button', class: 'p-fbtn rl-feed', title: t('profile.relays.feed.title'), 'aria-label': `${t('profile.relays.feed.title')} ${url}` }, icon('globe', 14), el('span', {}, t('profile.relays.feed.btn')));
+        b.addEventListener('click', () => confirmRelayFeed(url, b));
+        kids.push(b);
+      }
+      return el('li', {}, ...kids);
+    };
     body.replaceChildren(
-      section('profile.relays.write', list.filter((r) => r.write).map((r) => row(r.url, led(r.url)))),
-      section('profile.relays.read', list.filter((r) => r.read).map((r) => row(r.url, led(r.url)))),
-      section('profile.relays.dm', dmRelays(dm).map((u) => row(u, 'rl-na'))));
+      section('profile.relays.write', list.filter((r) => r.write).map((r) => row(r.url, true))),
+      section('profile.relays.read', list.filter((r) => r.read).map((r) => row(r.url, true))),
+      section('profile.relays.dm', dmRelays(dm).map((u) => row(u, false))));
   };
   const sub = loadReplaceable(10050, pubkey, (ev) => { dm = ev; paint(); }, () => { dmDone = true; paint(); });
   const off = pool.onChange(paint);
-  openSheet({ title: t('profile.relays.title'), opener, body, cls: 'people-window', onClose: () => { off(); sub.close(); } });
+  openSheet({ title: t('profile.relays.title'), opener, body, cls: 'people-window', onClose: () => { closed = true; off(); sub.close(); } });
   paint();
 }
 
@@ -211,8 +254,7 @@ export function renderProfile(main, params) {
       const f = followersText();
       setStat(sFollowers, f.text, t(f.n < 2 ? 'profile.stat.followers.one' : 'profile.stat.followers'));
       const list = relayList();
-      const open = new Set(pool.status().filter((r) => r.state === 'open').map((r) => r.url));
-      setStat(sRelays, list ? `${list.filter((r) => open.has(r.url)).length}/${list.length}` : '…/…', t('profile.stat.relays'));
+      setStat(sRelays, list ? String(list.length) : '…', t('profile.stat.relays'));
     }
     sFollows.addEventListener('click', () => openPeople({ title: t('profile.tab.follows'), opener: sFollows, emptyKey: 'profile.noFollows', makeAction: rowAction,
       source: { get: () => ({ pks: theirs ? parseContacts(theirs) : [], loading: !followsDone && !theirs }), on: (fn) => { followsListeners.add(fn); return () => followsListeners.delete(fn); } } }));
@@ -226,7 +268,6 @@ export function renderProfile(main, params) {
     });
     sRelays.addEventListener('click', () => openRelays({ opener: sRelays, pubkey, listOf: relayList }));
     const followsListeners = new Set();
-    stops.push(pool.onChange(paintStats));
 
     // Une ligne « titre / valeur » ; la valeur tient sur une seule ligne (raccourcie au milieu si besoin), suivie d'icônes d'action
     const idRow = (titleKey, value, actions, ico) => el('div', { class: 'p-row' }, el('dt', {}, icon(ico, 16), t(titleKey)), el('dd', {}, value, ...actions));   // titre et valeur sur la même ligne
