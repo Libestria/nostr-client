@@ -417,7 +417,7 @@ html[data-kbd] .searchbox:focus-within { outline: 3px solid var(--focus); outlin
 /* Menu « … » : titre actuel, puis liste groupée */
 .note-menu { width: min(78vw, 19rem); max-height: none; padding: 0; overflow-y: auto; overscroll-behavior: contain; }
 /* Règle unique des fenêtres Liquid : espace sous le filet / au-dessus du premier bloc, et marge latérale */
-:root { --sheet-space: 14px; --sheet-side: 18px; --sheet-top: calc(var(--sheet-space) - 3px); --sheet-label-size: .9rem; --sheet-label-weight: 600; --sheet-label-color: var(--muted); --sheet-edge-strong: rgb(127 127 127 / .55); }   /* titres de section des fenêtres Liquid : une seule règle (.sheet-label) */   /* --sheet-top : même écart visible quand le bloc commence par un texte (l'interligne ajoute ~3 px) */
+:root { --sheet-space: 14px; --sheet-side: 18px; --sheet-top: calc(var(--sheet-space) - 3px); --sheet-label-size: 1rem; --sheet-label-weight: 600; --sheet-label-color: var(--muted); --sheet-edge-strong: rgb(127 127 127 / .55); }   /* titres de section des fenêtres Liquid : une seule règle (.sheet-label) */   /* --sheet-top : même écart visible quand le bloc commence par un texte (l'interligne ajoute ~3 px) */
 .note-menu .sd-head { padding: .7rem .75rem .7rem var(--sheet-side); border-bottom: 1px solid var(--sheet-sep); }
 .note-menu .sd-head h2 { font-size: 1.2rem; font-weight: 600; }
 .nm-list { list-style: none; margin: 0; padding: 0; }
@@ -828,3 +828,10 @@ body.signed-out .nav { display: none; }
 .p-head .p-about::before { content: ''; position: absolute; left: 10px; top: 12px; bottom: 12px; width: 2px; background: var(--muted); }   /* filet vertical : 2 px, à 10 px du bord, hauteur du texte */
 .p-head .p-rule { margin-inline: -5px; border-bottom: 1px solid var(--line); }
 .p-page > .status:empty { display: none; }
+
+/* Fenêtre des relais : pastille « Flux » en contour */
+.p-fbtn.rl-feed { background: none; border-color: var(--sheet-edge-strong); color: var(--ink); }
+
+/* Listes d'abonnements et d'abonnés : fantôme d'un compte supprimé, grand, blanc, à gauche du bouton Suivre / Retirer et centré avec lui */
+.sheet-people .deleted-flag { order: 3; align-self: center; margin: 0 -2px 0 auto; color: var(--ink); vertical-align: baseline; }
+.sheet-people .deleted-flag svg { width: 22px; height: 22px; }
