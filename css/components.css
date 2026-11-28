@@ -249,7 +249,7 @@ button.act:disabled { cursor: default; opacity: 1; }
 .fab[hidden] { display: none; }
 html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 /* « + » : à droite de la colonne centrée */
-.fab { right: max(1rem, calc((100vw - 40rem) / 2 + 1rem)); }
+.fab { right: max(1rem, calc((100vw - 44rem) / 2 + 1rem)); }
 .compose-dialog { width: min(94vw, 34rem); max-height: 90dvh; padding: 0 1rem 1rem; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--ink); overflow-y: auto; }
 .compose-dialog::backdrop { background: rgba(0, 0, 0, .65); }
 .compose-dialog .sd-head { margin: 0 -1rem .5rem; }
@@ -582,17 +582,17 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 .drawer-keep { display: flex; align-items: center; gap: .9rem; min-height: 48px; padding: 0 .75rem; font-size: .95rem; cursor: pointer; }
 .drawer-keep input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--accent); }
 
-.topbar { padding-inline: max(.75rem, calc((100vw - 40rem) / 2 + .75rem)); }
+.topbar { padding-inline: max(.75rem, calc((100vw - 44rem) / 2 + .75rem)); }
 
 /* Grands écrans : le menu du compte devient une barre latérale fixe (même contenu que le menu glissant) */
 .sidebar { display: none; }
 @media (min-width: 75rem) {
   body.has-sidebar .sidebar { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; z-index: 12; width: 17rem; height: 100dvh; border-radius: 0; border-right: 1px solid var(--sheet-sep); background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   body.has-sidebar .app { margin-left: 17rem; }
-  body.has-sidebar .topbar { margin-left: 17rem; padding-inline: max(.75rem, calc((100vw - 17rem - 40rem) / 2 + .75rem)); }
+  body.has-sidebar .topbar { margin-left: 17rem; padding-inline: max(.75rem, calc((100vw - 17rem - 44rem) / 2 + .75rem)); }
   body.has-sidebar .topbar-avatar { display: none; }
   body.has-sidebar .nav { left: 17rem; }
-  body.has-sidebar .fab { right: max(1rem, calc((100vw - 17rem - 40rem) / 2 + 1rem)); }
+  body.has-sidebar .fab { right: max(1rem, calc((100vw - 17rem - 44rem) / 2 + 1rem)); }
 }
 
 /* Barre du haut de l'accueil : liste déroulante des fils (nom + chevron rond), fenêtre « verre » à l'ouverture */
@@ -739,7 +739,7 @@ body.signed-out .nav { display: none; }
 .p-ids { display: grid; gap: 2px; margin: 4px 0 0; }
 .p-row { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; color: var(--muted); font-size: .9rem; }
 .p-row dt { flex: none; margin: 0; display: inline-flex; align-items: center; gap: 6px; }
-.p-row dt svg { color: var(--accent); flex: none; }
+.p-row dt svg { color: var(--muted); flex: none; }
 .p-row dd { flex: 1 1 0; margin: 0; display: flex; align-items: center; gap: 2px; min-width: 0; }
 .p-val { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-white { color: var(--ink); }
@@ -787,11 +787,16 @@ body.signed-out .nav { display: none; }
 .deleted-flag[hidden] { display: none; }
 .author .deleted-flag { margin-left: -2px; }
 
-/* Pastilles d'action du profil : largeur fixe identique (108 px, réduite à un tiers de la ligne sur écran étroit) */
+/* Pastilles d'action du profil : largeur fixe identique (104 px, réduite sur écran étroit) ; Zapper et Message : boutons ronds */
 .p-actions { display: flex; gap: 8px; align-items: center; }
 .p-actions:empty { display: none; }
-.p-abtn { flex: 0 1 108px; min-width: 0; height: 32px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .8rem; white-space: nowrap; cursor: pointer; }
+.p-abtn { flex: 0 1 104px; min-width: 0; height: 32px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .8rem; white-space: nowrap; cursor: pointer; }
 .p-abtn svg { flex: none; }
 .p-abtn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .p-abtn.p-abtn-fill { background: var(--ink); border-color: transparent; color: var(--bg); }
 .p-abtn:disabled { opacity: .5; cursor: default; }
+.p-rbtn { flex: none; width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--sheet-edge-strong); border-radius: 50%; background: none; color: var(--ink); cursor: pointer; text-decoration: none; }
+
+/* Page de profil : mêmes bords que le fil de notes (colonne pleine largeur, 5 px de marge intérieure) */
+#view > .p-page { margin-inline: 0; }
+.p-page > .p-head, .p-page > .status { margin-inline: 5px; }
