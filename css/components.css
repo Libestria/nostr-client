@@ -766,12 +766,19 @@ body.signed-out .nav { display: none; }
 .sheet-note { margin: 0; padding: var(--sheet-top) var(--sheet-side) var(--sheet-space); color: var(--muted); font-size: .9rem; }
 .sheet-note[hidden] { display: none; }
 .people-window .state { padding: var(--sheet-top) var(--sheet-side) var(--sheet-space); }
-.sheet-rtitle { margin: 0; padding: 12px var(--sheet-side) 6px; font-size: .85rem; font-weight: 600; color: var(--muted); }
-.sheet-rsec + .sheet-rsec .sheet-rtitle { padding-top: 14px; border-top: 1px solid var(--sheet-sep); }
-.sheet-relays li, .sheet-relays li + li { display: flex; align-items: center; gap: 10px; padding: 10px var(--sheet-side); border-top: 1px solid var(--sheet-sep); }
-.sheet-rsec .sheet-note { padding-top: 10px; border-top: 1px solid var(--sheet-sep); }
+.sheet-rtitle { margin: 0; padding: 12px var(--sheet-side) 4px; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.sheet-rsec + .sheet-rsec { border-top: 1px solid var(--sheet-sep); }   /* filet uniquement entre les types de relais */
+.sheet-relays li, .sheet-relays li + li { display: flex; align-items: center; gap: 10px; padding: 8px var(--sheet-side); border-top: 0; }
+.sheet-rsec .sheet-note { padding-top: 4px; }
 .rl-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: .85rem; }
 .rl-led { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .rl-led.rl-on { background: var(--ok); }
 .rl-led.rl-off { background: var(--sheet-danger); }
 .rl-led.rl-na { background: var(--muted); }
+
+/* Boutons « Suivre » / « Retirer » des listes d'abonnements et d'abonnés */
+.sheet-people li.has-action { display: flex; align-items: center; gap: 10px; }
+.sheet-people li.has-action .author { flex: 1 1 0; min-width: 0; }
+.p-fbtn { flex: none; min-width: 64px; min-height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; background: var(--ink); color: var(--bg); font: inherit; font-size: .8rem; cursor: pointer; }
+.p-fbtn.p-fbtn-on { background: none; border-color: var(--line-hover); color: var(--ink); }
+.p-fbtn:disabled { opacity: .5; cursor: default; }
