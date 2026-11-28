@@ -301,7 +301,7 @@ export function renderProfile(main, params) {
         actions,
         el('dl', { class: 'p-ids' }, ...rows),
         stats,
-        p?.about ? el('div', { class: 'p-about' }, ...renderContent(p.about)) : null);
+        p?.about ? el('div', { class: 'p-about' }, ...renderContent(p.about)) : el('div', { class: 'p-rule', 'aria-hidden': 'true' }));
     };
     const onProfile = () => {
       const p = getCached(pubkey);
