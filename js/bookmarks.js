@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { pool } from './relays/pool.js';
 import { getSigner } from './auth.js';
 import { getReplaceable, putEvent } from './storage/db.js';
+import { lookupLatest } from './relays/lookup.js';
 import { latestEvent } from './nostr/relaylists.js';
 import { parseBookmarks, bookmarksTemplate } from './nostr/bookmarks.js';
 import { publishEvent } from './publish.js';
@@ -24,7 +25,9 @@ export async function loadBookmarks(pubkey) {
   const found = [];
   sub = pool.subscribe([{ kinds: [10003], authors: [pubkey], limit: 5 }], {
     closeOnEose: true, onevent: (ev) => { if (ev.kind === 10003 && ev.pubkey === pubkey) found.push(ev); },
-    oneose: () => {
+    oneose: async () => {
+      // relais d'amorçage : recherche complémentaire avant de conclure (évite de croire la liste absente)
+      try { const b = await lookupLatest(10003, pubkey); if (b) found.push(b); } catch { /* facultatif */ }
       if (my !== token) return;
       const best = latestEvent([cached, ...found].filter(Boolean), 10003);
       if (best && best !== state.get('bookmarks').event) { apply(best); putEvent(best); }

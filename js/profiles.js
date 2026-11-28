@@ -2,6 +2,8 @@
 import { pool } from './relays/pool.js';
 import { getReplaceable } from './storage/db.js';
 import { parseProfile } from './nostr/profile.js';
+import { lookupProfiles } from './relays/lookup.js';
+import { putEvent } from './storage/db.js';
 
 const cache = new Map();   // pubkey → { profile, created_at }
 const asked = new Set();
@@ -44,6 +46,16 @@ function retryMissing(authors) {
   }
 }
 
+// Repli : les profils toujours absents ~2 s après la réponse des relais du compte sont demandés, en une seule demande groupée,
+// aux relais d'amorçage (connexions temporaires). Les profils trouvés vont aussi dans le cache local.
+function bootFallback(authors) {
+  setTimeout(async () => {
+    const missing = authors.filter((pk) => !cache.has(pk));
+    if (!missing.length) return;
+    try { for (const ev of await lookupProfiles(missing)) { acceptProfileEvent(ev); putEvent(ev); } } catch { /* facultatif */ }
+  }, 2000);
+}
+
 async function flush() {
   flushTimer = null;
   const list = [...queue];
@@ -51,7 +63,7 @@ async function flush() {
   await Promise.all(list.map((pk) => getReplaceable(0, pk).then((ev) => ev && acceptProfileEvent(ev))));
   for (let i = 0; i < list.length; i += 50) {
     const authors = list.slice(i, i + 50);
-    pool.subscribe([{ kinds: [0], authors, limit: authors.length * 2 }], { closeOnEose: true, onevent: acceptProfileEvent, maxEvents: 300, oneose: () => retryMissing(authors) });
+    pool.subscribe([{ kinds: [0], authors, limit: authors.length * 2 }], { closeOnEose: true, onevent: acceptProfileEvent, maxEvents: 300, oneose: () => { bootFallback(authors); retryMissing(authors); } });
   }
 }
 

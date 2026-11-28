@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { pool } from './relays/pool.js';
 import { getSigner } from './auth.js';
 import { getReplaceable, putEvent } from './storage/db.js';
+import { lookupLatest } from './relays/lookup.js';
 import { latestEvent } from './nostr/relaylists.js';
 import { parseMute, muteTemplate, muteReason, emptyMute } from './nostr/mute.js';
 import { publishEvent } from './publish.js';
@@ -28,7 +29,9 @@ export async function loadMute(pubkey) {
   const found = [];
   sub = pool.subscribe([{ kinds: [10000], authors: [pubkey], limit: 5 }], {
     closeOnEose: true, onevent: (ev) => { if (ev.kind === 10000 && ev.pubkey === pubkey) found.push(ev); },
-    oneose: () => {
+    oneose: async () => {
+      // relais d'amorçage : recherche complémentaire avant de conclure (évite de croire la liste absente)
+      try { const b = await lookupLatest(10000, pubkey); if (b) found.push(b); } catch { /* facultatif */ }
       if (my !== token) return;
       const best = latestEvent([cached, ...found].filter(Boolean), 10000);
       if (best && best !== state.get('mute').event) { apply(best); putEvent(best); }
