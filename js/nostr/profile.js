@@ -66,3 +66,10 @@ export function buildProfileTemplate(previous, fields, created_at = Math.floor(D
   const at = Math.max(created_at, (previous?.created_at ?? 0) + 1);
   return { kind: 0, created_at: at, tags: Array.isArray(previous?.tags) ? previous.tags : [], content: JSON.stringify(out) };
 }
+
+// Compte « supprimé » : certains clients publient une fiche au nom « Deleted Account » à la place de la suppression (impossible sur Nostr).
+// Détection stricte : nom affiché ou nom d'utilisateur égal à ce texte (casse et espaces ignorés).
+export function isDeletedAccount(profile) {
+  const norm = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').toLowerCase() : '');
+  return norm(profile?.displayName) === 'deleted account' || norm(profile?.name) === 'deleted account';
+}
