@@ -190,7 +190,6 @@
   "nav.note": "Thread",
   "note.ref": "↪ quoted note",
   "note.open": "Open thread",
-  "thread.back": "Back to home",
   "thread.invalid": "Invalid note reference.",
   "thread.notFound": "Note not found on connected relays.",
   "thread.missing": "The targeted note was not found.",
@@ -234,7 +233,6 @@
   "dm.new.label": "New conversation (npub, nprofile or NIP-05 address)",
   "dm.new.go": "Write",
   "dm.new.invalid": "Invalid or unknown identifier.",
-  "dm.back": "← Conversations",
   "dm.group": "Group conversation: read-only.",
   "dm.self": "Me (personal notes)",
   "dm.me": "Me",
@@ -471,7 +469,6 @@
   "settings.sec.mute": "Block list",
   "settings.sec.wallet": "Wallet",
   "settings.sec.backup": "Backup",
-  "settings.back": "← Settings",
   "profile.followsYou": "Follows you",
   "shell.cancel": "Cancel",
   "note.via": "via {client}",
@@ -571,7 +568,6 @@
   "profile.relays.feed.go": "Read feed",
   "profile.relays.feed.cancel": "Cancel",
   "feed.relay.title": "Relay",
-  "feed.relay.back": "Back",
   "feed.relay.empty": "This relay returned no notes.",
   "feed.relay.invalid": "Invalid relay address.",
   "profile.stat.relays": "Relays",
@@ -593,5 +589,6 @@
   "feed.tag.empty": "No notes found with this hashtag.",
   "feed.tag.invalid": "Invalid hashtag.",
   "feed.end": "No more notes to show.",
-  "media.ask": "Show media (data saver)"
+  "media.ask": "Show media (data saver)",
+  "page.back": "Back"
 }

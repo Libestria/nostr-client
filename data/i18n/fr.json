@@ -190,7 +190,6 @@
   "nav.note": "Fil de discussion",
   "note.ref": "↪ note citée",
   "note.open": "Ouvrir le fil de discussion",
-  "thread.back": "Retour à l'accueil",
   "thread.invalid": "Référence de note invalide.",
   "thread.notFound": "Note introuvable sur les relais connectés.",
   "thread.missing": "La note ciblée n'a pas été trouvée.",
@@ -234,7 +233,6 @@
   "dm.new.label": "Nouvelle conversation (npub, nprofile ou adresse NIP-05)",
   "dm.new.go": "Écrire",
   "dm.new.invalid": "Identifiant invalide ou introuvable.",
-  "dm.back": "← Conversations",
   "dm.group": "Conversation de groupe : lecture seule.",
   "dm.self": "Moi (notes personnelles)",
   "dm.me": "Moi",
@@ -471,7 +469,6 @@
   "settings.sec.mute": "Liste de blocage",
   "settings.sec.wallet": "Portefeuille",
   "settings.sec.backup": "Sauvegarde",
-  "settings.back": "← Réglages",
   "profile.followsYou": "Vous suit",
   "shell.cancel": "Annuler",
   "note.via": "via {client}",
@@ -571,7 +568,6 @@
   "profile.relays.feed.go": "Lire le flux",
   "profile.relays.feed.cancel": "Annuler",
   "feed.relay.title": "Relais",
-  "feed.relay.back": "Retour",
   "feed.relay.empty": "Ce relais n’a renvoyé aucune note.",
   "feed.relay.invalid": "Adresse de relais invalide.",
   "profile.stat.relays": "Relais",
@@ -593,5 +589,6 @@
   "feed.tag.empty": "Aucune note trouvée avec ce hashtag.",
   "feed.tag.invalid": "Hashtag invalide.",
   "feed.end": "Plus aucune note à afficher.",
-  "media.ask": "Afficher le média (économie de données)"
+  "media.ask": "Afficher le média (économie de données)",
+  "page.back": "Retour"
 }
