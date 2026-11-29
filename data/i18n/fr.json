@@ -590,5 +590,7 @@
   "feed.tag.invalid": "Hashtag invalide.",
   "feed.end": "Plus aucune note à afficher.",
   "media.ask": "Afficher le média (économie de données)",
-  "page.back": "Retour"
+  "page.back": "Retour",
+  "note.stat.replies": "réponses",
+  "note.stat.replies.one": "réponse"
 }

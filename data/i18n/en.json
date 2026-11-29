@@ -590,5 +590,7 @@
   "feed.tag.invalid": "Invalid hashtag.",
   "feed.end": "No more notes to show.",
   "media.ask": "Show media (data saver)",
-  "page.back": "Back"
+  "page.back": "Back",
+  "note.stat.replies": "replies",
+  "note.stat.replies.one": "reply"
 }
