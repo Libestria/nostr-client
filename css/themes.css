@@ -22,6 +22,9 @@
   --nav-hover-text: #4b1fa8;
   --stops: #e6dcfa 0%, #e0e4fa 25%, #eef0fb 50%, #f5f3fa 75%;
   --grad-title: linear-gradient(105deg, #8a2be2 0%, #7b2fd6 25%, #c4259f 52%, #5b4bd8 75%, #0f86c8 100%);   /* titre de bienvenue, thème clair : teintes du site, plus foncées */
+  --grad-title-v: linear-gradient(180deg, #8a2be2 0%, #7b2fd6 25%, #c4259f 52%, #5b4bd8 75%, #0f86c8 100%);
+  --grad-link: linear-gradient(180deg, #8a2be2 0, #c4259f 40px, #0f86c8 80px, #0f86c8);   /* trait qui relie les avatars d'un fil : arrêts en px (le trait est rogné à la hauteur de la ligne) */
+  --grad-link-end: #0f86c8;
   --scrim: rgb(28 23 48 / 55%);
 
   /* Dérivés : valables pour les deux thèmes */
@@ -39,6 +42,9 @@
     --title: #ffffff; --nav-hover-bg: #211b2d; --nav-hover-text: #bca0ff;
     --stops: #302044 0%, #281d40 21%, #20264a 42%, #10121d 60%, #000 75%;
     --grad-title: linear-gradient(105deg, #d9a4ff 0%, #b45cff 25%, #f26adf 52%, #8e7bff 75%, #39c8ff 100%);
+  --grad-title-v: linear-gradient(180deg, #d9a4ff 0%, #b45cff 25%, #f26adf 52%, #8e7bff 75%, #39c8ff 100%);
+  --grad-link: linear-gradient(180deg, #d9a4ff 0, #f26adf 40px, #39c8ff 80px, #39c8ff);   /* trait qui relie les avatars d'un fil : arrêts en px (le trait est rogné à la hauteur de la ligne) */
+  --grad-link-end: #39c8ff;
     --scrim: rgb(0 0 0 / 68%);
   }
 }
@@ -52,6 +58,9 @@
   --title: #ffffff; --nav-hover-bg: #211b2d; --nav-hover-text: #bca0ff;
   --stops: #302044 0%, #281d40 21%, #20264a 42%, #10121d 60%, #000 75%;
   --grad-title: linear-gradient(105deg, #d9a4ff 0%, #b45cff 25%, #f26adf 52%, #8e7bff 75%, #39c8ff 100%);
+  --grad-title-v: linear-gradient(180deg, #d9a4ff 0%, #b45cff 25%, #f26adf 52%, #8e7bff 75%, #39c8ff 100%);
+  --grad-link: linear-gradient(180deg, #d9a4ff 0, #f26adf 40px, #39c8ff 80px, #39c8ff);   /* trait qui relie les avatars d'un fil : arrêts en px (le trait est rogné à la hauteur de la ligne) */
+  --grad-link-end: #39c8ff;
   --scrim: rgb(0 0 0 / 68%);
 }
 
