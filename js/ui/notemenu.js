@@ -33,6 +33,13 @@ const nip05Of = (pk) => String(getCached(pk)?.nip05 ?? '').trim().replace(/^_@/,
 const relaysOf = (ev, via) => { const seen = seenOn(ev.id); return seen.length ? seen : via ? [via] : []; };
 
 // opts : { via, opener, onHidden(key), onDeleted() }
+// Citer une note : ouvre la fenêtre de composition avec la référence de la note (même action que l'entrée « Citer la note » du menu)
+export function quoteNote(ev, via, opener) {
+  const hints = relaysOf(ev, via).filter((r) => /^wss:\/\//.test(r)).slice(0, 2);
+  const nevent = neventEncode({ id: ev.id, relays: hints, author: ev.pubkey, kind: ev.kind });
+  openCompose({ quote: { id: ev.id, text: `\n\nnostr:${nevent}` }, opener });
+}
+
 export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted } = {}) {
   const signer = getSigner();
   const mine = !!signer && signer.pubkey === ev.pubkey;

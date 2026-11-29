@@ -73,7 +73,7 @@ function openLoginMenu(opener) {
 // Extension de navigateur (NIP-07) : sans extension, seulement le message d'aide (pas de bouton grisé)
 function extensionPage(setMsg, finish) {
   if (!hasExtension()) return el('div', { class: 'login-page' }, el('p', { class: 'hint' }, t('login.ext.missing')));
-  const btn = el('button', { type: 'button', class: 'btn btn-primary' }, t('login.ext.button'));
+  const btn = el('button', { type: 'button', class: 'btn btn-primary btn-center' }, t('login.ext.button'));
   btn.addEventListener('click', async () => {
     btn.disabled = true;
     try {
@@ -91,7 +91,7 @@ const errKey = (e) => ({ invalid: 'login.bunker.invalid', 'no-relays': 'login.bu
 
 function bunkerSection(setMsg, finish) {
   const input = el('input', { type: 'text', id: 'bunker', name: 'bunker', placeholder: 'bunker://…', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': t('login.bunker.label'), 'aria-describedby': 'bunker-hint' });
-  const go = el('button', { type: 'submit', class: 'btn btn-primary' }, t('login.bunker.button'));
+  const go = el('button', { type: 'submit', class: 'btn btn-primary btn-end' }, t('login.bunker.button'));
   const form = el('form', { class: 'form' }, el('div', { class: 'field login-field' },
     el('p', { class: 'hint', id: 'bunker-hint' }, t('login.bunker.hint')),
     el('div', { class: 'row login-stack' }, input, go)));
@@ -115,7 +115,7 @@ function bunkerSection(setMsg, finish) {
 function nostrConnectSection(setMsg, finish) {
   // Connexion initiée ici : lien nostrconnect:// (et code QR) présenté dans une fenêtre en haut de l'écran.
   // Fermer la fenêtre (✕, Annuler, Échap, clic sur le fond) abandonne la connexion en attente.
-  const gen = el('button', { type: 'button', class: 'btn btn-primary' }, t('login.nc.button'));
+  const gen = el('button', { type: 'button', class: 'btn btn-primary btn-center' }, t('login.nc.button'));
   gen.addEventListener('click', async () => {
     gen.disabled = true; setMsg('');
     let dlg = null, mine = null, finished = false;

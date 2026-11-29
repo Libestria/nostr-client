@@ -20,7 +20,7 @@ import { isBookmarked, setBookmark } from '../bookmarks.js';
 import { compact } from '../nostr/stats.js';
 import { icon } from './icons.js';
 import { openStatsDialog } from './statsdialog.js';
-import { openNoteMenu } from './notemenu.js';
+import { openNoteMenu, quoteNote } from './notemenu.js';
 import { mediaBox } from './media.js';
 import { saveData, imetaDims } from '../netinfo.js';
 import { confirmTagFeed } from './tagfeed.js';
@@ -175,36 +175,40 @@ const done = { reacted: new Set(), reposted: new Set() };   // pour éviter les 
 
 // Bouton-icône avec compteur. Sans signeur, c'est un simple affichage.
 function actionItem({ name, label, interactive, onClick }) {
-  const count = el('span', { class: 'act-count' });
   const text = el('span', { class: 'act-label' });
-  const kids = [icon(name), count, text];
+  const kids = [icon(name), text];
   const node = interactive ? el('button', { type: 'button', class: `act act-${name}`, 'aria-label': label, title: label }, ...kids)
     : el('span', { class: `act act-${name} act-static`, title: label, role: 'img', 'aria-label': label }, ...kids);
   if (interactive) node.addEventListener('click', () => onClick(node));
+  // Le nombre n'est plus affiché à côté de l'icône : il reste dans le libellé lu par les lecteurs d'écran
   const setCount = (txt, spoken) => {
-    count.textContent = txt;
     const full = txt ? `${label}, ${spoken ?? txt}` : label;
     node.setAttribute('aria-label', full); node.title = full;
   };
   return { node, setCount, text };
 }
 
-// Ligne de statistiques au-dessus des boutons (note ouverte) : chaque statistique ouvre une fenêtre de détail.
-function statsRow(onOpen) {
-  const cell = (key) => {
-    const n = el('span', { class: 'stat-n' }, '0');
-    const lbl = el('span', {}, t(`note.stat.${key}`));
-    const node = el('button', { type: 'button', class: 'stat', 'aria-haspopup': 'dialog' }, n, ' ', lbl);
-    node.addEventListener('click', () => onOpen(key, node));
-    return { n, lbl, key, node };
+// Rangée de chiffres au-dessus de la barre d'icônes : un chiffre par colonne (réponses, reposts, citations, réactions, sats), sans libellé.
+// Les chiffres de reposts, citations, réactions et zaps ouvrent leur fenêtre de détail ; la dernière colonne (favori) reste vide.
+function countRow(onOpen) {
+  const cell = (key, clickable) => {
+    const n = el('span', { class: 'cn-n cn-zero' }, '0');
+    const node = clickable ? el('button', { type: 'button', class: 'cn', 'aria-haspopup': 'dialog' }, n) : el('span', { class: 'cn' }, n);
+    if (clickable) node.addEventListener('click', () => onOpen(key, node));
+    return { key, n, node };
   };
-  const show = (c, v) => { c.n.textContent = String(v); c.lbl.textContent = t(`note.stat.${c.key}${v === 1 ? '.one' : ''}`); };
-  const c = { reactions: cell('reactions'), reposts: cell('reposts'), quotes: cell('quotes'), zaps: cell('zaps') };
-  return { node: el('div', { class: 'note-stats' }, c.reactions.node, c.reposts.node, c.quotes.node, c.zaps.node), c, show };
+  const c = { replies: cell('replies', false), reposts: cell('reposts', true), quotes: cell('quotes', true), reactions: cell('reactions', true), zaps: cell('zaps', true) };
+  // text : chiffre affiché ; spoken : phrase lue par les lecteurs d'écran
+  const show = (cl, value, text, spoken) => {
+    cl.n.textContent = text; cl.n.classList.toggle('cn-zero', !(value > 0));
+    cl.node.setAttribute('aria-label', spoken ?? `${value} ${t(`note.stat.${cl.key}${value === 1 ? '.one' : ''}`)}`);
+  };
+  const node = el('div', { class: 'note-counts' }, c.replies.node, c.reposts.node, c.quotes.node, c.reactions.node, c.zaps.node, el('span', { class: 'cn cn-empty', 'aria-hidden': 'true' }));
+  return { node, c, show };
 }
 
-// Répondre / Reposter / J'aime / Zap, puis Masquer ou Supprimer. Les compteurs s'affichent même sans signeur.
-function noteActions(ev, article, detail) {
+// Répondre / Reposter / Citer / J'aime / Zap, puis Favori. Icônes seules : les nombres sont dans les libellés lus par les lecteurs d'écran.
+function noteActions(ev, article, detail, via) {
   const signer = getSigner();
   const live = !!signer;
   const msg = el('div', { class: 'note-msg', role: 'status' });
@@ -225,6 +229,7 @@ function noteActions(ev, article, detail) {
     article.append(form);
     form.querySelector('textarea').focus();
   } });
+  const quote = actionItem({ name: 'quote', label: t('note.quote'), interactive: live, onClick: (b) => quoteNote(ev, via, b) });
   const repost = actionItem({ name: 'repost', label: t('note.repost'), interactive: live, onClick: (b) => act(b, () => buildRepost(ev),
     () => { done.reposted.add(ev.id); bumpStat(ev.id, 'reposts'); }) });
   const like = actionItem({ name: 'like', label: t('note.like'), interactive: live, onClick: (b) => act(b, () => buildReaction(ev),
@@ -235,12 +240,13 @@ function noteActions(ev, article, detail) {
     panel = zapPanel({ recipient: ev.pubkey, event: ev, onClose: () => { panel = null; } });
     article.append(panel);
   } });
-  const row = el('div', { class: 'note-actions' }, reply.node, repost.node, like.node, zap.node);
+  const row = el('div', { class: 'note-actions' }, reply.node, repost.node, quote.node, like.node, zap.node);
 
   const lang = document.documentElement.lang || 'fr';
   const data = { reactors: [], reposters: [], quoted: [], zaps: [] };
   let open = null;   // fenêtre de détail ouverte : { key, update }
-  const stats = detail ? statsRow((key, opener) => { open = { key, ...openStatsDialog(key, () => data, opener) }; }) : null;
+  const stats = countRow((key, opener) => { open = { key, ...openStatsDialog(key, () => data, opener) }; });
+  const fmt = (n) => (n > 0 ? compact(n, lang) : '0');
   const markOn = (item, on, doneLabel) => {
     item.node.classList.toggle('act-on', on);
     if (live && item.node.tagName === 'BUTTON') { item.node.disabled = on; item.node.setAttribute('aria-pressed', on ? 'true' : 'false'); }
@@ -256,15 +262,16 @@ function noteActions(ev, article, detail) {
     markOn(repost, s.reposted || done.reposted.has(ev.id), t('note.reposted'));
     Object.assign(data, { reactors: s.reactors, reposters: s.reposters, quoted: s.quoted });
     if (open && open.key !== 'zaps') open.update();
-    if (stats) {
-      stats.show(stats.c.reactions, s.reactions); stats.show(stats.c.reposts, s.reposts); stats.show(stats.c.quotes, s.quotes);
-    }
+    stats.show(stats.c.replies, s.replies, fmt(s.replies));
+    stats.show(stats.c.reposts, s.reposts, fmt(s.reposts));
+    stats.show(stats.c.quotes, s.quotes, fmt(s.quotes));
+    stats.show(stats.c.reactions, s.reactions, fmt(s.reactions));
   });
   watchZaps(ev, ({ sats, count, list }) => {
     data.zaps = list ?? [];
     if (open?.key === 'zaps') open.update();
     zap.setCount(count ? `${compact(sats, lang)} sats` : '', t('zap.count', { n: count }));
-    if (stats) stats.show(stats.c.zaps, count);
+    stats.show(stats.c.zaps, sats, fmt(sats), `${sats} sats`);
   });
 
   if (signer) {
@@ -288,7 +295,7 @@ function noteActions(ev, article, detail) {
     const stop = state.on('bookmarks', () => { if (fav.node.isConnected) paintFav(); else stop(); });
     row.append(fav.node);
   }
-  return [stats?.node ?? null, row, msg];
+  return [stats.node, row, msg];
 }
 
 // Carte d'une note ou d'un article cité (nostr:nevent, note, naddr) : compacte, sans citations imbriquées.
@@ -452,6 +459,6 @@ function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = nu
   moreBtn.addEventListener('click', () => openNoteMenu(ev, { via, opener: moreBtn,
     onHidden: (key) => article.replaceChildren(el('p', { class: 'hint' }, t(key))),
     onDeleted: () => { article.classList.add('note-deleted'); article.replaceChildren(el('p', { class: 'hint' }, t('note.deleted'))); } }));
-  if (withActions && !row) article.append(...noteActions(ev, article, detail).filter(Boolean));
+  if (withActions && !row) article.append(...noteActions(ev, article, detail, via).filter(Boolean));
   return article;
 }
