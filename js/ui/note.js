@@ -178,7 +178,7 @@ const done = { reacted: new Set(), reposted: new Set() };   // pour éviter les 
 // Bouton-icône avec compteur. Sans signeur, c'est un simple affichage.
 function actionItem({ name, label, interactive, onClick, why = '' }) {
   const text = el('span', { class: 'act-label' });
-  const kids = [icon(name), text];
+  const kids = [icon(name, 24), text];
   // Bouton inactif : icône grisée, et le libellé vocal / le titre donnent la raison
   const base = !interactive && why ? `${label}, ${why}` : label;
   const node = interactive ? el('button', { type: 'button', class: `act act-${name}`, 'aria-label': label, title: label }, ...kids)
