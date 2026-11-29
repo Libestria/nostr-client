@@ -4,6 +4,7 @@ import { loadSettings } from './storage/settings.js';
 import { stateBlock } from './ui/common.js';
 import { renderFeed, placeholder } from './ui/feed.js';
 import { renderProfile } from './ui/profile.js';
+import { noteNavigation } from './nav.js';
 import { renderThread } from './ui/thread.js';
 import { renderSettings } from './ui/settings.js';
 import { renderLogin } from './ui/login.js';
@@ -165,7 +166,7 @@ async function boot() {
   syncOnline();
 
   document.getElementById('skip').addEventListener('click', () => main.focus());
-  addEventListener('hashchange', () => render(true));
+  addEventListener('hashchange', () => { noteNavigation(); render(true); });
   render();
 }
 
