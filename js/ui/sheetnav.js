@@ -29,7 +29,7 @@ export function subMenuRow(ic, label, open) {
 }
 
 // Ouvre une page : { title, body (Node|Node[]), opener (bouton à refocaliser au retour) } → { page, pop }
-export function pushPage(dlg, { title, body, opener = null }) {
+export function pushPage(dlg, { title, body, opener = null, instant = false }) {
   const stack = stackOf(dlg);
   const back = el('button', { type: 'button', class: 'sheet-x sheet-back', 'aria-label': t('menu.back') }, icon('back', 18));
   const close = closeButton(t('shell.menu.close'));
@@ -48,7 +48,7 @@ export function pushPage(dlg, { title, body, opener = null }) {
     if (keyboardActive()) back.focus({ preventScroll: true });
     else { page.tabIndex = -1; page.focus({ preventScroll: true }); }
   };
-  if (reduced()) show();
+  if (reduced() || instant) show();
   else { dlg._navBusy = true; playOut(dlg).then(() => { show(); return playIn(dlg); }).finally(() => { dlg._navBusy = false; }); }
   return { page, pop: () => popPage(dlg) };
 }

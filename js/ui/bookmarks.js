@@ -1,4 +1,3 @@
-import { backNodes } from './backbutton.js';
 // Page « Favoris » : notes enregistrées par l'utilisateur (NIP-51, kind 10003).
 import { t } from '../i18n.js';
 import { state } from '../state.js';
@@ -17,7 +16,7 @@ export function renderBookmarks(main) {
   let alive = true, timer = null, sub = null;
   const holder = el('div');
   const list = el('div', { class: 'notes' });
-  main.replaceChildren(pageTitle('nav.bookmarks'), ...backNodes('#/feed'), holder, list);
+  main.replaceChildren(pageTitle('nav.bookmarks'), holder, list);
 
   function draw() {
     timer = null;
