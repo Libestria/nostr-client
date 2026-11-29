@@ -55,7 +55,7 @@ function openLoginMenu(opener) {
   const items = [
     ['puzzle', 'login.ext.title', open('login.ext.title', (setMsg) => extensionPage(setMsg, finish))],
     ['lock', 'login.bunker.title', open('login.bunker.title', (setMsg) => bunkerSection(setMsg, finish))],
-    ['link', 'login.nc.title', open('login.nc.title', (setMsg) => nostrConnectSection(setMsg, finish))],
+    ['link', 'login.nc.title', open('login.nc.title', (setMsg) => nostrConnectSection(setMsg, finish, dlg))],
   ];
   const list = el('ul', { class: 'drawer-list nm-list' });
   for (const [ic, key, run] of items) {
@@ -112,45 +112,45 @@ function bunkerSection(setMsg, finish) {
   return el('div', { class: 'login-page' }, form, el('p', { class: 'hint' }, t('login.sameDevice.bunker')));
 }
 
-function nostrConnectSection(setMsg, finish) {
-  // Connexion initiée ici : lien nostrconnect:// (et code QR) présenté dans une fenêtre en haut de l'écran.
-  // Fermer la fenêtre (✕, Annuler, Échap, clic sur le fond) abandonne la connexion en attente.
+function nostrConnectSection(setMsg, finish, win) {
+  // Connexion initiée ici : lien nostrconnect:// (et code QR) présenté dans une sous-page du menu de connexion.
+  // Revenir en arrière ou fermer (flèche, Annuler, Échap, ✕, clic sur le fond) abandonne la connexion en attente.
   const gen = el('button', { type: 'button', class: 'btn btn-primary btn-center' }, t('login.nc.button'));
   gen.addEventListener('click', async () => {
     gen.disabled = true; setMsg('');
-    let dlg = null, mine = null, finished = false;
-    const end = () => { gen.disabled = false; dlg?.remove(); dlg = null; };
+    let mine = null, finished = false, closed = false, watch = null;
+    const end = () => { if (closed) return; closed = true; gen.disabled = false; watch?.disconnect(); win.removeEventListener('close', onWinClose); };
+    const closing = () => { if (!finished) mine?.cancel(); end(); };
+    const onWinClose = () => closing();
     try {
       // Sans session, le pool n'a pas encore de relais d'écriture : on se replie sur les relais d'amorçage.
       let relays = pool.status().filter((r) => r.write).map((r) => r.url);
       if (!relays.length) { try { relays = await bootRelays(); } catch { relays = []; } }
       mine = await startNostrConnect({ relays, name: 'Client Nostr Libestria', url: location.origin });
-      const title = el('h2', { id: 'nc-title' }, t('login.nc.title'));
-      const x = closeButton(t('zap.close'));
+      const msg = el('p', { class: 'status nm-msg', role: 'status' });
+      const say = (text, kind = false) => setStatus(msg, text, kind === true ? 'error' : kind === 'ok' ? 'ok' : 'info');
       const copy = el('button', { type: 'button', class: 'btn btn-primary' }, t('login.nc.copy'));
-      copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(mine.uri); setMsg(t('profile.copied'), 'ok'); } catch { setMsg(t('profile.copyFail'), true); } });
+      copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(mine.uri); say(t('profile.copied'), 'ok'); } catch { say(t('profile.copyFail'), true); } });
       const cancel = el('button', { type: 'button', class: 'btn' }, t('login.nc.cancel'));
       const qrSlot = el('div', { class: 'nc-qr' });
-      dlg = el('dialog', { class: 'stats-dialog nc-dialog', 'aria-labelledby': 'nc-title', tabindex: '-1', autofocus: '' },
-        el('div', { class: 'sd-bar' }, title, x),
-        el('div', { class: 'nc-body' },
-          el('p', { class: 'hint' }, t('login.nc.hint')), qrSlot,
-          el('code', { class: 'nc-link' }, mine.uri),
-          el('div', { class: 'nc-actions' }, cancel, copy),
-          el('p', { class: 'hint nc-wait', role: 'status' }, t('login.nc.waiting'))));   // le message s'affiche en bandeau en bas de l'écran
-      const closing = () => { if (!finished) mine.cancel(); setMsg(''); end(); };
-      x.addEventListener('click', () => dlg.close());
-      cancel.addEventListener('click', () => dlg.close());
-      dlg.addEventListener('close', closing);
-      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });   // clic sur le fond
-      document.body.append(dlg);
-      dlg.showModal();
-      qrSvg(mine.uri, t('login.nc.qr')).then((svg) => { if (dlg) qrSlot.append(svg); }).catch(() => {});   // sans bibliothèque : lien seul
+      const body = el('div', { class: 'nc-body' },
+        el('p', { class: 'hint' }, t('login.nc.hint')), qrSlot,
+        el('code', { class: 'nc-link' }, mine.uri),
+        el('div', { class: 'nc-actions' }, cancel, copy),
+        el('p', { class: 'hint nc-wait', role: 'status' }, t('login.nc.waiting')), msg);
+      const { page, pop } = pushPage(win, { title: t('login.nc.title'), body, opener: gen });
+      cancel.addEventListener('click', () => pop());
+      win.addEventListener('close', onWinClose);
+      // La sous-page est retirée (flèche retour, Échap, Annuler) : on abandonne la connexion en attente
+      let shown = false;   // la page n'est ajoutée au cadre qu'à la fin de l'animation d'ouverture
+      watch = new MutationObserver(() => { if (page.isConnected) shown = true; else if (shown) closing(); });
+      watch.observe(win, { childList: true, subtree: true });
+      qrSvg(mine.uri, t('login.nc.qr')).then((svg) => { if (!closed) qrSlot.append(svg); }).catch(() => {});   // sans bibliothèque : lien seul
       const info = await mine.wait();
-      if (!dlg) { info.close?.(); return; }   // fermée entre-temps
+      if (closed) { info.close?.(); return; }   // abandonnée entre-temps
       finished = true;
-      dlg.close();
       setRemoteSession(info);
+      end();
       finish('nip46');
     } catch (err) {
       if (err?.code !== 'cancelled') { setMsg(t(errKey(err)), true); }

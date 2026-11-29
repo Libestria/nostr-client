@@ -1,4 +1,3 @@
-import { backNodes } from './backbutton.js';
 import { validTemplate } from '../nostr/linkpreview.js';
 import { t } from '../i18n.js';
 import { state } from '../state.js';
@@ -10,9 +9,9 @@ import { npubEncode } from '../nostr/nip19.js';
 import { logout, getSigner, signerCapabilities } from '../auth.js';
 import { walletSection } from './wallet.js';
 import { muteSection } from './mute.js';
+import { muteList } from '../mute.js';
 import { backupSection } from './backup.js';
-import { el, pageTitle, publishKind } from './common.js';
-import { icon } from './icons.js';
+import { el, publishKind } from './common.js';
 
 function select(id, labelKey, options, value, onChange) {
   const sel = el('select', { id, name: id },
@@ -165,7 +164,9 @@ function listsSection() {
   const offs = [state.on('lists', () => drawAll()), state.on('listsProgress', () => drawAll()), pool.onChange(() => drawAll())];
   drawAll();
   const hint = getSigner() ? el('p', { class: 'hint' }, t('lists.edit.hint')) : el('p', { class: 'hint' }, t('lists.nosigner.hint'));
-  return { node: el('section', {}, el('h2', { class: 'section-title' }, t('settings.lists')), hint, ...[...boxes.values()].map((b) => b.node), el('div', { class: 'row' }, refresh), status), stop: () => offs.forEach((f) => f()) };
+  const footer = el('div', { class: 'relay-foot' }, el('div', { class: 'row' }, refresh), status);
+  const subs = [...boxes.values()].map((b) => ({ id: b.key, label: t(`lists.${b.key}`), build: () => ({ node: [hint, b.node, footer] }) }));
+  return { subs, intro: hint, node: el('section', {}, el('h2', { class: 'section-title' }, t('settings.lists')), hint, ...[...boxes.values()].map((b) => b.node), el('div', { class: 'row' }, refresh), status), stop: () => offs.forEach((f) => f()) };
 }
 
 function accountSection() {
@@ -193,7 +194,11 @@ const SECTIONS = [
 ];
 const available = (sec) => sec.needs === null || (sec.needs === 'session' ? !!state.get('session') : !!getSigner());
 
-export function renderSettings(main, params = []) {
+export { SECTIONS, available };
+
+// Construit le contenu d'une rubrique (ou d'une sous-rubrique) pour la fenêtre des réglages.
+// → { node, stop, subs? } : subs = sous-menus [{ id, label, node }] quand la rubrique en a ; stop() libère les abonnements.
+export function buildSection(id) {
   const s = state.get('settings');
   const status = el('p', { class: 'status', role: 'status' });
   const save = (patch) => {
@@ -201,20 +206,12 @@ export function renderSettings(main, params = []) {
     status.className = 'status status-ok'; status.textContent = t('settings.saved');
   };
   const form = (...fields) => { const f = el('form', { class: 'form' }, ...fields, status); f.addEventListener('submit', (e) => e.preventDefault()); return f; };
-  const sec = SECTIONS.find((x) => x.id === params[0] && available(x));
-  if (!sec) {
-    main.replaceChildren(pageTitle('nav.settings'), el('ul', { class: 'drawer-list settings-menu' },
-      ...SECTIONS.filter(available).map((x) => el('li', {}, el('a', { href: `#/settings/${x.id}` }, icon(x.icon, 20), el('span', {}, t(`settings.sec.${x.id}`)), icon('chevron', 18))))));
-    return undefined;
-  }
-  let stop = null;
-  let body;
-  if (sec.id === 'account') body = accountSection();
-  else if (sec.id === 'appearance') body = form(
+  if (id === 'account') return { node: accountSection() };
+  if (id === 'appearance') return { node: form(
     select('theme', 'settings.theme', [['auto', 'theme.auto'], ['light', 'theme.light'], ['dark', 'theme.dark']], s.theme, (v) => save({ theme: v })),
     select('lang', 'settings.lang', [['fr', 'lang.fr'], ['en', 'lang.en']], s.lang, (v) => save({ lang: v })),
-    select('threadMode', 'settings.threadMode', [['flat', 'threadMode.flat'], ['nested', 'threadMode.nested']], s.threadMode ?? 'flat', (v) => save({ threadMode: v })));
-  else if (sec.id === 'general') {
+    select('threadMode', 'settings.threadMode', [['flat', 'threadMode.flat'], ['nested', 'threadMode.nested']], s.threadMode ?? 'flat', (v) => save({ threadMode: v }))) };
+  if (id === 'general') {
     const f = form(
       checkbox('loadMedia', 'settings.media', 'settings.media.hint', s.loadMedia, (v) => save({ loadMedia: v })),
       checkbox('linkPreviews', 'settings.previews', 'settings.previews.hint', s.linkPreviews !== false, (v) => save({ linkPreviews: v })),
@@ -228,11 +225,14 @@ export function renderSettings(main, params = []) {
         }
         save({ browserNotify: v });
       })] : []));
-    body = f;
-  } else if (sec.id === 'relays') { const l = listsSection(); body = l.node; stop = l.stop; }
-  else if (sec.id === 'mute') { const m = muteSection(); body = m.node; stop = m.stop; }
-  else if (sec.id === 'wallet') body = walletSection();
-  else body = backupSection();
-  main.replaceChildren(pageTitle(`settings.sec.${sec.id}`), ...backNodes('#/settings'), body);
-  return () => stop?.();
+    return { node: f };
+  }
+  if (id === 'relays') { const l = listsSection(); return { node: l.intro, stop: l.stop, subs: l.subs }; }
+  if (id === 'mute') {
+    const m = muteList();
+    const subs = ['accounts', 'words', 'hashtags', 'threads'].map((k) => ({ id: k, label: t(`mute.${k}`, { n: { accounts: m.pubkeys, words: m.words, hashtags: m.hashtags, threads: m.events }[k].length }), build: () => muteSection(k) }));
+    return { node: el('p', { class: 'hint' }, t('mute.hint')), subs };
+  }
+  if (id === 'wallet') return { node: walletSection() };
+  return { node: backupSection() };
 }

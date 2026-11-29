@@ -176,15 +176,17 @@ function renderTokens(tokens, { hideRefs = false, dims = null } = {}) {
 const done = { reacted: new Set(), reposted: new Set() };   // pour éviter les doublons dans cette session
 
 // Bouton-icône avec compteur. Sans signeur, c'est un simple affichage.
-function actionItem({ name, label, interactive, onClick }) {
+function actionItem({ name, label, interactive, onClick, why = '' }) {
   const text = el('span', { class: 'act-label' });
   const kids = [icon(name), text];
+  // Bouton inactif : icône grisée, et le libellé vocal / le titre donnent la raison
+  const base = !interactive && why ? `${label}, ${why}` : label;
   const node = interactive ? el('button', { type: 'button', class: `act act-${name}`, 'aria-label': label, title: label }, ...kids)
-    : el('span', { class: `act act-${name} act-static`, title: label, role: 'img', 'aria-label': label }, ...kids);
+    : el('span', { class: `act act-${name} act-static`, title: base, role: 'img', 'aria-label': base }, ...kids);
   if (interactive) node.addEventListener('click', () => onClick(node));
   // Le nombre n'est plus affiché à côté de l'icône : il reste dans le libellé lu par les lecteurs d'écran
   const setCount = (txt, spoken) => {
-    const full = txt ? `${label}, ${spoken ?? txt}` : label;
+    const full = txt ? `${base}, ${spoken ?? txt}` : base;
     node.setAttribute('aria-label', full); node.title = full;
   };
   return { node, setCount, text };
@@ -214,6 +216,7 @@ function countRow(onOpen) {
 function noteActions(ev, article, detail, via) {
   const signer = getSigner();
   const live = !!signer;
+  const needSigner = live ? '' : t('note.act.signin');
   const msg = el('div', { class: 'note-msg', role: 'status' });
   let busy = false;
   const act = async (b, build, mark, doneKey) => {
@@ -227,19 +230,19 @@ function noteActions(ev, article, detail, via) {
   };
   let form = null;
   let repliedHere = false;
-  const reply = actionItem({ name: 'reply', label: t('note.reply'), interactive: live, onClick: () => {
+  const reply = actionItem({ name: 'reply', label: t('note.reply'), interactive: live, why: needSigner, onClick: () => {
     if (form) { form.remove(); form = null; return; }
     form = composer({ reply: ev, onPublished: () => { form?.remove(); form = null; bumpStat(ev.id, 'replies'); repliedHere = true; tag(reply, true, 'note.replied'); } });
     article.append(form);
     form.querySelector('textarea').focus();
   } });
-  const quote = actionItem({ name: 'quote', label: t('note.quote'), interactive: live, onClick: (b) => quoteNote(ev, via, b) });
-  const repost = actionItem({ name: 'repost', label: t('note.repost'), interactive: live, onClick: (b) => act(b, () => buildRepost(ev),
+  const quote = actionItem({ name: 'quote', label: t('note.quote'), interactive: live, why: needSigner, onClick: (b) => quoteNote(ev, via, b) });
+  const repost = actionItem({ name: 'repost', label: t('note.repost'), interactive: live, why: needSigner, onClick: (b) => act(b, () => buildRepost(ev),
     () => { done.reposted.add(ev.id); bumpStat(ev.id, 'reposts'); }) });
-  const like = actionItem({ name: 'like', label: t('note.like'), interactive: live, onClick: (b) => openReactionPicker(b, (sym) => act(b, () => buildReaction(ev, sym),
+  const like = actionItem({ name: 'like', label: t('note.like'), interactive: live, why: needSigner, onClick: (b) => openReactionPicker(b, (sym) => act(b, () => buildReaction(ev, sym),
     () => { done.reacted.add(ev.id); bumpStat(ev.id, 'reactions'); toast(t('react.done'), { kind: 'ok' }); })) });
   let panel = null;
-  const zap = actionItem({ name: 'zap', label: t('note.zap'), interactive: live && ev.pubkey !== signer?.pubkey, onClick: () => {
+  const zap = actionItem({ name: 'zap', label: t('note.zap'), interactive: live && ev.pubkey !== signer?.pubkey, why: live ? t('note.act.self') : needSigner, onClick: () => {
     if (panel) { panel.remove(); panel = null; return; }
     panel = zapPanel({ recipient: ev.pubkey, event: ev, onClose: () => { panel = null; } });
     article.append(panel);

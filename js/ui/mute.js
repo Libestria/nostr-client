@@ -9,7 +9,8 @@ import { el, shortNpub, publishKind } from './common.js';
 const nameOf = (pk) => { const p = getCached(pk); return p?.displayName || p?.name || shortNpub(pk); };
 
 // Section Réglages : comptes, mots, mots-clés (#) et fils en sourdine.
-export function muteSection() {
+// only : null (page complète) ou 'accounts' | 'words' | 'hashtags' | 'threads' (une seule liste, pour un sous-menu)
+export function muteSection(only = null) {
   const node = el('section', { class: 'mute' });
   const msg = el('p', { class: 'status', role: 'status' });
   const say = (text, kind = '') => { msg.className = kind ? `status status-${kind}` : 'status'; msg.textContent = text; };
@@ -35,12 +36,13 @@ export function muteSection() {
     const add = el('button', { type: 'submit', class: 'btn btn-primary' }, t('mute.add'));
     const form = el('form', { class: 'form' }, el('label', {}, t('mute.add.label'), input), kind, add);
     form.addEventListener('submit', (e) => { e.preventDefault(); const v = input.value; input.value = ''; run([{ type: 'add', kind: kind.value, value: v }]); });
-    node.replaceChildren(el('h2', {}, t('mute.title')), el('p', { class: 'hint' }, t('mute.hint')),
-      ...group('mute.accounts', m.pubkeys, (pk) => row(el('a', { href: `#/profile/${npubEncode(pk)}` }, nameOf(pk)), () => run([{ type: 'remove', kind: 'pubkey', value: pk }]))),
-      ...group('mute.words', m.words, (w) => row(w, () => run([{ type: 'remove', kind: 'word', value: w }]))),
-      ...group('mute.hashtags', m.hashtags, (h) => row(`#${h}`, () => run([{ type: 'remove', kind: 'hashtag', value: h }]))),
-      ...group('mute.threads', m.events, (id) => row(`${id.slice(0, 12)}…`, () => run([{ type: 'remove', kind: 'event', value: id }]))),
-      ...(getSigner() ? [form] : []), msg);
+    const g = (k, items, make) => (!only || only === k) ? group(`mute.${k}`, items, make) : [];
+    node.replaceChildren(...(only ? [] : [el('h2', {}, t('mute.title')), el('p', { class: 'hint' }, t('mute.hint'))]),
+      ...g('accounts', m.pubkeys, (pk) => row(el('a', { href: `#/profile/${npubEncode(pk)}` }, nameOf(pk)), () => run([{ type: 'remove', kind: 'pubkey', value: pk }]))),
+      ...g('words', m.words, (w) => row(w, () => run([{ type: 'remove', kind: 'word', value: w }]))),
+      ...g('hashtags', m.hashtags, (h) => row(`#${h}`, () => run([{ type: 'remove', kind: 'hashtag', value: h }]))),
+      ...g('threads', m.events, (id) => row(`${id.slice(0, 12)}…`, () => run([{ type: 'remove', kind: 'event', value: id }]))),
+      ...(getSigner() && (!only || only === 'words' || only === 'hashtags') ? [form] : []), msg);
   };
   draw();
   const stop = state.on('mute', () => { if (!node.contains(document.activeElement) || document.activeElement.tagName === 'BUTTON') draw(); });

@@ -18,6 +18,7 @@ import { isDeletedAccount } from '../nostr/profile.js';
 import { icon } from './icons.js';
 import { toast } from './toast.js';
 import { openSheet } from './listwindow.js';
+import { pushPage, popPage } from './sheetnav.js';
 import { autoLoad } from './autoload.js';
 import { saveData } from '../netinfo.js';
 import { probeRelay } from '../relays/probe.js';
@@ -104,8 +105,8 @@ function dmRelays(ev) {
 // diode (verte connecté, rouge sinon ; grise pour la messagerie, que le client ne connecte pas) et adresse
 const MAX_PROBES = 20;   // au plus 20 relais testés par ouverture de la fenêtre
 
-// Confirmation avant de lire le flux d'un relais (connexion temporaire, rien n'est enregistré)
-function confirmRelayFeed(url, opener) {
+// Confirmation avant de lire le flux d'un relais (connexion temporaire, rien n'est enregistré) : sous-page de la fenêtre des relais
+function confirmRelayFeed(url, opener, win) {
   const go = el('button', { type: 'button', class: 'btn btn-primary' }, t('profile.relays.feed.go'));
   const cancel = el('button', { type: 'button', class: 'btn' }, t('profile.relays.feed.cancel'));
   const body = el('div', { class: 'confirm-body' },
@@ -113,18 +114,17 @@ function confirmRelayFeed(url, opener) {
     el('p', {}, t('profile.relays.feed.saved')),
     el('p', {}, t('profile.relays.feed.ip')),
     el('div', { class: 'confirm-actions' }, cancel, go));
-  const dlg = openSheet({ title: t('profile.relays.feed.title'), body, opener, cls: 'confirm-window' });
-  cancel.addEventListener('click', () => dlg.close());
+  pushPage(win, { title: t('profile.relays.feed.title'), body, opener });
+  cancel.addEventListener('click', () => popPage(win));
   go.addEventListener('click', () => {
-    dlg.close();
-    document.querySelectorAll('dialog.people-window[open]').forEach((d) => d.close());
+    win.close();
     location.hash = `#/feed/relay/${encodeURIComponent(url)}`;
   });
-  return dlg;
 }
 
 function openRelays({ opener, pubkey, listOf }) {
   const body = el('div', { class: 'sheet-body' });
+  let win = null;
   let dm = null, dmDone = false, closed = false;
   const probed = new Map();   // url → true (répond) | false (injoignable) ; absent = test en cours
   const probing = new Set();
@@ -150,7 +150,7 @@ function openRelays({ opener, pubkey, listOf }) {
       const kids = [led, el('span', { class: 'rl-url', title: url }, url)];
       if (st === 'on') {
         const b = el('button', { type: 'button', class: 'btn-row', title: t('profile.relays.feed.title'), 'aria-label': `${t('profile.relays.feed.title')} ${url}` }, icon('globe', 14), el('span', {}, t('profile.relays.feed.btn')));
-        b.addEventListener('click', () => confirmRelayFeed(url, b));
+        b.addEventListener('click', () => confirmRelayFeed(url, b, win));
         kids.push(b);
       }
       return el('li', {}, ...kids);
@@ -162,7 +162,7 @@ function openRelays({ opener, pubkey, listOf }) {
   };
   const sub = loadReplaceable(10050, pubkey, (ev) => { dm = ev; paint(); }, () => { dmDone = true; paint(); });
   const off = pool.onChange(paint);
-  openSheet({ title: t('profile.relays.title'), opener, body, cls: 'people-window', onClose: () => { closed = true; off(); sub.close(); } });
+  win = openSheet({ title: t('profile.relays.title'), opener, body, cls: 'people-window', onClose: () => { closed = true; off(); sub.close(); } });
   paint();
 }
 
