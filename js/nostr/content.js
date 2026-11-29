@@ -17,7 +17,7 @@ function safeHttps(raw) {
 }
 
 // → [{ type: 'text', text } | { type: 'link', url, label, image } | { type: 'mention', pubkey }
-//     | { type: 'note', id } | { type: 'hashtag', tag }]
+//     | { type: 'note', id } | { type: 'hashtag', tag, raw }]   // tag : minuscules (comparaisons) ; raw : casse de l'auteur (affichage)
 export function tokenizeContent(text) {
   const out = [];
   const pushText = (s) => { if (s) out.push({ type: 'text', text: s }); };
@@ -43,7 +43,7 @@ export function tokenizeContent(text) {
       end = m.index + trimmed.length;
       const href = safeHttps(trimmed);
       if (href) token = { type: 'link', url: href, label: trimmed.replace(/^https:\/\//, ''), image: IMAGE.test(new URL(href).pathname), ...(VIDEO.test(new URL(href).pathname) ? { video: true } : {}) };
-    } else if (tag) token = { type: 'hashtag', tag: tag.toLowerCase() };
+    } else if (tag) token = { type: 'hashtag', tag: tag.toLowerCase(), raw: tag };
     if (!token) continue;
     pushText(src.slice(last, start));
     out.push(token);
