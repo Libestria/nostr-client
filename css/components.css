@@ -573,8 +573,6 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 .nc-body .hint { margin: 0; padding: 0; }
 .nc-dialog { max-height: calc(100dvh - 200px); }   /* le bas reste au-dessus du bandeau de message ; sur petit écran, le corps défile */
 .nc-link { display: block; max-height: 4rem; overflow: auto; font-size: .75rem; overflow-wrap: anywhere; word-break: break-all; user-select: text; -webkit-user-select: text; }
-.nc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
-.nc-actions .btn, .nc-body > .btn { width: 100%; justify-content: center; text-align: center; white-space: nowrap; }
 .nc-qr:empty { display: none; }
 .nc-qr .qr { margin: 0 auto; width: min(100%, 12rem); }
 .nc-wait { text-align: center; color: var(--accent); }
@@ -631,7 +629,6 @@ html, body { height: 100%; overflow: hidden; }
 /* Connexion : même écart (.75rem) entre le texte explicatif et le champ ou le bouton, dans les quatre sections */
 .login-field { gap: .75rem; }
 .login-stack { display: grid; grid-template-columns: 1fr; gap: .75rem; }   /* champ puis bouton pleine largeur */
-.login-stack .btn { width: 100%; justify-content: center; }
 
 /* Corps d'une note : tous les blocs (texte, image, vidéo, aperçu de lien, note citée…) sont séparés de 8 px, et de 8 px de l'en-tête et des boutons */
 .note-body { display: flex; flex-direction: column; gap: .5rem; margin-block: .5rem; min-width: 0; }
@@ -707,8 +704,6 @@ html, body { height: 100%; overflow: hidden; }
 .nm-check { display: flex; align-items: center; gap: .75rem; min-height: 44px; font-size: 1.05rem; cursor: pointer; }
 .nm-check input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--focus); margin: 0; }
 .nm-select { width: 100%; max-width: none; min-height: 48px; font-size: 1.05rem; background: var(--sheet-hover); border-color: var(--sheet-sep); }
-.nm-send { width: 100%; min-height: 48px; font-size: 1.05rem; justify-content: center; }
-.nm-send:disabled { opacity: .5; }
 /* Logo Libestria en haut de la page de connexion : 10 px sous la barre du haut */
 #view > .login-logo { display: flex; justify-content: center; margin: 10px auto 0; }
 .login-logo img { display: block; width: 128px; height: 128px; object-fit: contain; }
@@ -788,9 +783,6 @@ body.signed-out .nav { display: none; }
 /* Boutons « Suivre » / « Retirer » des listes d'abonnements et d'abonnés */
 .sheet-people li.has-action { display: flex; align-items: center; gap: 10px; }
 .sheet-people li.has-action .author { flex: 1 1 0; min-width: 0; }
-.p-fbtn { flex: none; min-width: 64px; min-height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; background: var(--ink); color: var(--bg); font: inherit; font-size: .8rem; cursor: pointer; }
-.p-fbtn.p-fbtn-on { background: none; border-color: var(--sheet-edge-strong); color: var(--ink); }
-.p-fbtn:disabled { opacity: .5; cursor: default; }
 
 /* Compte « supprimé » : fantôme gris juste derrière le nom */
 .deleted-flag { display: inline-flex; flex: none; margin-left: 4px; color: var(--muted); vertical-align: -2px; }
@@ -811,9 +803,6 @@ body.signed-out .nav { display: none; }
 #view > .p-page { margin-inline: 0; }
 .p-page > .p-head, .p-page > .status { margin-inline: 5px; }
 
-/* Boutons des fenêtres Liquid : même style que Suivre / Retirer (contour fin) ; le bouton principal est plein */
-:is(.note-menu, .stats-dialog, .compose-dialog) .btn { border: 1px solid var(--sheet-edge-strong); background: none; color: var(--ink); }
-:is(.note-menu, .stats-dialog, .compose-dialog) .btn.btn-primary { background: var(--ink); border-color: transparent; color: var(--bg); font-weight: 400; }
 
 /* Flux d'un relais : bouton « Retour » flottant, espace réservé en haut de page pour la première note */
 .relay-back { position: fixed; z-index: 8; top: calc(var(--topbar-h, 52px) + 10px); left: 10px; height: 36px; padding: 0 14px 0 8px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: var(--sheet-bg, var(--surface)); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
@@ -833,7 +822,6 @@ body.signed-out .nav { display: none; }
 .p-page > .status:empty { display: none; }
 
 /* Fenêtre des relais : pastille « Flux » en contour */
-.p-fbtn.rl-feed { background: none; border-color: var(--sheet-edge-strong); color: var(--ink); }
 
 /* Listes d'abonnements et d'abonnés : fantôme d'un compte supprimé, grand, blanc, à gauche du bouton Suivre / Retirer et centré avec lui */
 .sheet-people .deleted-flag { order: 3; align-self: center; margin: 0 -2px 0 auto; color: var(--ink); vertical-align: baseline; }
@@ -858,3 +846,26 @@ body.signed-out .nav { display: none; }
 button.hashtag { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--accent, inherit); cursor: pointer; text-align: inherit; }
 button.hashtag:hover { text-decoration: underline; }
 button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+/* ============================================================================
+   BOUTONS DES FENÊTRES LIQUID : deux règles communes (existantes et à venir)
+   Périmètre : .note-menu (dont listes, relais, connexion, réglages, confirmations),
+   .stats-dialog, .compose-dialog et .zap-panel. Les boutons de l'en-tête (retour, fermer) gardent leur style propre.
+   A. Bouton d'action de fenêtre : .btn (pilule 36 px, largeur du contenu) ; .btn-primary = action principale, pleine ;
+      les autres sont en contour fin. Plusieurs boutons : alignés à droite, le secondaire à gauche du principal.
+   B. Bouton de ligne de liste : .btn-row (pilule 32 px, texte .8 rem, 64 px minimum) ; .btn-row-fill = action positive
+      (Suivre), pleine ; les autres (Retirer, Flux…) sont en contour fin.
+   ============================================================================ */
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn { width: auto; min-height: 36px; padding: 0 16px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font-size: 1rem; font-weight: 400; justify-content: center; text-align: center; white-space: nowrap; }
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn.btn-primary { background: var(--ink); border-color: transparent; color: var(--bg); }
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn:disabled { opacity: .5; cursor: default; }
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn-row { flex: none; min-width: 64px; min-height: 32px; padding: 0 10px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .8rem; cursor: pointer; }
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn-row.btn-row-fill { background: var(--ink); border-color: transparent; color: var(--bg); }
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn-row:disabled { opacity: .5; cursor: default; }
+/* exceptions : bouton de fermeture du panneau de zap, pastilles de montants */
+.zap-panel .zap-x { min-height: 32px; min-width: 32px; padding: 0; border: 0; background: var(--sheet-hover); }
+.zap-panel .zap-chips .btn { min-height: 32px; padding: 0 12px; font-size: .85rem; }
+/* disposition */
+.confirm-actions, .nc-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+/* un bouton seul sous son texte ou son champ : à gauche, à la largeur de son contenu (jamais étiré par la grille) */
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) :is(.login-page, .login-field, .login-stack, .nc-body, .zap-panel, .nm-page) > .btn { justify-self: start; align-self: flex-start; }
