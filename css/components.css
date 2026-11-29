@@ -920,3 +920,9 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .react-window .emoji-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; padding: .5rem .75rem 1rem; }
 .react-window .emoji-btn { aspect-ratio: 1; min-height: 40px; padding: 0; border: 0; border-radius: var(--r-md); background: none; font-size: 1.5rem; line-height: 1; cursor: pointer; }
 .react-window .emoji-btn:hover, .react-window .emoji-btn:active, html[data-kbd] .react-window .emoji-btn:focus-visible { background: var(--sheet-hover); }
+
+/* Lignes « a reposté » / « a commenté » : icône + pastille, durée sous la pastille (alignée à gauche sur elle) */
+.note-context { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: .5rem; row-gap: 6px; margin-bottom: 16px; }
+.note-context > .icon { grid-column: 1; grid-row: 1; }
+.note-context > .ctx-pill { grid-column: 2; grid-row: 1; justify-self: start; }
+.note-context .ctx-age { grid-column: 2; grid-row: 2; font-size: .75rem; line-height: 1; padding-left: 3px; color: var(--muted); }
