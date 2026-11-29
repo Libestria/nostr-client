@@ -592,5 +592,6 @@
   "media.ask": "Afficher le média (économie de données)",
   "page.back": "Retour",
   "note.stat.replies": "réponses",
-  "note.stat.replies.one": "réponse"
+  "note.stat.replies.one": "réponse",
+  "zap.unit": "sats"
 }

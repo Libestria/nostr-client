@@ -592,5 +592,6 @@
   "media.ask": "Show media (data saver)",
   "page.back": "Back",
   "note.stat.replies": "replies",
-  "note.stat.replies.one": "reply"
+  "note.stat.replies.one": "reply",
+  "zap.unit": "sats"
 }
