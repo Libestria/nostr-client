@@ -73,7 +73,7 @@ function openLoginMenu(opener) {
 // Extension de navigateur (NIP-07) : sans extension, seulement le message d'aide (pas de bouton grisé)
 function extensionPage(setMsg, finish) {
   if (!hasExtension()) return el('div', { class: 'login-page' }, el('p', { class: 'hint' }, t('login.ext.missing')));
-  const btn = el('button', { type: 'button', class: 'btn' }, t('login.ext.button'));
+  const btn = el('button', { type: 'button', class: 'btn btn-primary' }, t('login.ext.button'));
   btn.addEventListener('click', async () => {
     btn.disabled = true;
     try {
@@ -91,7 +91,7 @@ const errKey = (e) => ({ invalid: 'login.bunker.invalid', 'no-relays': 'login.bu
 
 function bunkerSection(setMsg, finish) {
   const input = el('input', { type: 'text', id: 'bunker', name: 'bunker', placeholder: 'bunker://…', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': t('login.bunker.label'), 'aria-describedby': 'bunker-hint' });
-  const go = el('button', { type: 'submit', class: 'btn' }, t('login.bunker.button'));
+  const go = el('button', { type: 'submit', class: 'btn btn-primary' }, t('login.bunker.button'));
   const form = el('form', { class: 'form' }, el('div', { class: 'field login-field' },
     el('p', { class: 'hint', id: 'bunker-hint' }, t('login.bunker.hint')),
     el('div', { class: 'row login-stack' }, input, go)));
@@ -115,7 +115,7 @@ function bunkerSection(setMsg, finish) {
 function nostrConnectSection(setMsg, finish) {
   // Connexion initiée ici : lien nostrconnect:// (et code QR) présenté dans une fenêtre en haut de l'écran.
   // Fermer la fenêtre (✕, Annuler, Échap, clic sur le fond) abandonne la connexion en attente.
-  const gen = el('button', { type: 'button', class: 'btn' }, t('login.nc.button'));
+  const gen = el('button', { type: 'button', class: 'btn btn-primary' }, t('login.nc.button'));
   gen.addEventListener('click', async () => {
     gen.disabled = true; setMsg('');
     let dlg = null, mine = null, finished = false;
@@ -127,7 +127,7 @@ function nostrConnectSection(setMsg, finish) {
       mine = await startNostrConnect({ relays, name: 'Client Nostr Libestria', url: location.origin });
       const title = el('h2', { id: 'nc-title' }, t('login.nc.title'));
       const x = closeButton(t('zap.close'));
-      const copy = el('button', { type: 'button', class: 'btn' }, t('login.nc.copy'));
+      const copy = el('button', { type: 'button', class: 'btn btn-primary' }, t('login.nc.copy'));
       copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(mine.uri); setMsg(t('profile.copied'), 'ok'); } catch { setMsg(t('profile.copyFail'), true); } });
       const cancel = el('button', { type: 'button', class: 'btn' }, t('login.nc.cancel'));
       const qrSlot = el('div', { class: 'nc-qr' });
@@ -136,7 +136,7 @@ function nostrConnectSection(setMsg, finish) {
         el('div', { class: 'nc-body' },
           el('p', { class: 'hint' }, t('login.nc.hint')), qrSlot,
           el('code', { class: 'nc-link' }, mine.uri),
-          el('div', { class: 'nc-actions' }, copy, cancel),
+          el('div', { class: 'nc-actions' }, cancel, copy),
           el('p', { class: 'hint nc-wait', role: 'status' }, t('login.nc.waiting'))));   // le message s'affiche en bandeau en bas de l'écran
       const closing = () => { if (!finished) mine.cancel(); setMsg(''); end(); };
       x.addEventListener('click', () => dlg.close());

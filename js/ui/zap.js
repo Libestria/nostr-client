@@ -46,7 +46,7 @@ export function zapPanel({ recipient, event, onClose }) {
     b.addEventListener('click', () => { amountInput.value = String(n); amount = n; });
     return b;
   });
-  const send = el('button', { type: 'submit', class: 'btn' }, t('zap.send'));
+  const send = el('button', { type: 'submit', class: 'btn btn-primary' }, t('zap.send'));
   const invoiceBox = el('div', { class: 'zap-invoice' });
   amountInput.addEventListener('input', () => { amount = Number(amountInput.value); });
   const dismiss = () => { stop(); box.remove(); onClose?.(); };
@@ -75,7 +75,7 @@ export function zapPanel({ recipient, event, onClose }) {
   const showInvoice = (pr) => {
     const nodes = [];
     if (BOLT11.test(pr)) {
-      const open = el('a', { class: 'btn', href: `lightning:${pr}` }, t('zap.openwallet'));
+      const open = el('a', { class: 'btn btn-primary', href: `lightning:${pr}` }, t('zap.openwallet'));
       const copy = el('button', { type: 'button', class: 'btn btn-small' }, t('zap.copy'));
       copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(pr); copy.textContent = t('zap.copied'); } catch { /* indisponible */ } });
       nodes.push(el('p', {}, t('zap.pay.manual')), el('p', {}, open, ' ', copy), el('code', { class: 'zap-pr' }, pr));
@@ -87,7 +87,7 @@ export function zapPanel({ recipient, event, onClose }) {
   const payNwc = async (pr, sats) => {
     if (!isUnlocked()) {
       const pw = el('input', { type: 'password', autocomplete: 'current-password', 'aria-label': t('nwc.password') });
-      const go = el('button', { type: 'button', class: 'btn' }, t('nwc.unlockpay'));
+      const go = el('button', { type: 'button', class: 'btn btn-primary' }, t('nwc.unlockpay'));
       const row = el('div', { class: 'zap-unlock' }, el('label', {}, t('nwc.password'), pw), go);
       invoiceBox.replaceChildren(row);
       setStatus(status, t('nwc.locked'), 'info');

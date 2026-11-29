@@ -114,7 +114,7 @@ function listsSection() {
         sel.addEventListener('change', () => run(key, { type: 'role', url: r.url, ...roleOf(sel.value) }, box));
         li.append(sel);
       }
-      const del = el('button', { type: 'button', class: 'btn btn-small', 'aria-label': t('lists.remove.of', { relay: r.url.replace(/^wss:\/\//, '') }) }, t('lists.remove'));
+      const del = el('button', { type: 'button', class: 'btn-row', 'aria-label': t('lists.remove.of', { relay: r.url.replace(/^wss:\/\//, '') }) }, t('lists.remove'));
       del.disabled = busy;
       del.addEventListener('click', () => run(key, { type: 'remove', url: r.url }, box));
       li.append(del);
@@ -126,7 +126,7 @@ function listsSection() {
     const box = { key, date: el('p', { class: 'hint' }), ul: el('ul', { class: 'relays' }), msg: el('p', { class: 'status', role: 'status' }), sig: '' };
     const input = el('input', { type: 'text', id: `add-${key}`, name: `add-${key}`, placeholder: 'wss://relais.exemple.com', inputmode: 'url', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false' });
     const sel = key === 'pub' ? roleSelect(`add-role-${key}`, true, true) : null;
-    const add = el('button', { type: 'submit', class: 'btn' }, t('lists.add'));
+    const add = el('button', { type: 'submit', class: 'btn btn-primary' }, t('lists.add'));
     box.form = el('form', { class: 'add-relay' }, el('label', { for: `add-${key}` }, t('lists.add.label')), input, sel, add);
     box.form.addEventListener('submit', async (e) => {
       e.preventDefault();

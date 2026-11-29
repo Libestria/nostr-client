@@ -25,7 +25,7 @@ export function walletSection() {
       const uri = el('input', { type: 'password', id: 'nwc-uri', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
       const pw = el('input', { type: 'password', id: 'nwc-pw', autocomplete: 'new-password' });
       const limit = el('input', { type: 'number', min: 1, max: 1000000, value: String(DEFAULT_MAX_SATS), inputmode: 'numeric' });
-      const go = el('button', { type: 'submit', class: 'btn' }, t('nwc.save'));
+      const go = el('button', { type: 'submit', class: 'btn btn-primary' }, t('nwc.save'));
       const form = el('form', { class: 'form' }, el('label', { for: 'nwc-uri' }, t('nwc.uri')), uri, el('label', { for: 'nwc-pw' }, t('nwc.newpassword')), pw,
         el('label', {}, t('nwc.limit'), limit), go);
       form.addEventListener('submit', async (e) => {

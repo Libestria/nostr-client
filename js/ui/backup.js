@@ -11,7 +11,7 @@ import { el } from './common.js';
 export function backupSection() {
   const msg = el('p', { class: 'status', role: 'status' });
   const say = (text, kind = '') => { msg.className = kind ? `status status-${kind}` : 'status'; msg.textContent = text; };
-  const exp = el('button', { type: 'button', class: 'btn' }, t('backup.export'));
+  const exp = el('button', { type: 'button', class: 'btn btn-primary' }, t('backup.export'));
   exp.addEventListener('click', () => {
     const data = buildBackup({ settings: state.get('settings'), lists: state.get('lists'), mute: muteList() });
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -31,7 +31,7 @@ export function backupSection() {
     try { parsed = parseBackup(await f.text()); } catch (e) { say(t(`backup.error.${['TOO_BIG', 'PRIVATE_KEY', 'WRONG_APP'].includes(e.code) ? e.code : 'INVALID'}`), 'error'); return; }
     const plan = importPlan(parsed, { lists: state.get('lists'), mute: muteList() });
     const canSign = !!getSigner();
-    const apply = el('button', { type: 'button', class: 'btn' }, t('backup.apply'));
+    const apply = el('button', { type: 'button', class: 'btn btn-primary' }, t('backup.apply'));
     apply.addEventListener('click', async () => {
       apply.disabled = true;
       const log = [];

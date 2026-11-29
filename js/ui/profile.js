@@ -147,7 +147,7 @@ function openRelays({ opener, pubkey, listOf }) {
       const led = el('span', { class: `rl-led rl-${st}`, ...(st === 'na' ? {} : { role: 'img', 'aria-label': t(`profile.relay.${st}`) }) });
       const kids = [led, el('span', { class: 'rl-url', title: url }, url)];
       if (st === 'on') {
-        const b = el('button', { type: 'button', class: 'p-fbtn rl-feed', title: t('profile.relays.feed.title'), 'aria-label': `${t('profile.relays.feed.title')} ${url}` }, icon('globe', 14), el('span', {}, t('profile.relays.feed.btn')));
+        const b = el('button', { type: 'button', class: 'btn-row', title: t('profile.relays.feed.title'), 'aria-label': `${t('profile.relays.feed.title')} ${url}` }, icon('globe', 14), el('span', {}, t('profile.relays.feed.btn')));
         b.addEventListener('click', () => confirmRelayFeed(url, b));
         kids.push(b);
       }
@@ -167,7 +167,7 @@ function openRelays({ opener, pubkey, listOf }) {
 // Fenêtre Liquid de l'adresse Lightning : QR code, adresse, copie
 function openLightning(opener, address) {
   const slot = el('div', { class: 'nc-qr' });
-  const copy = el('button', { type: 'button', class: 'btn' }, t('profile.ln.copy'));
+  const copy = el('button', { type: 'button', class: 'btn btn-primary' }, t('profile.ln.copy'));
   copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(address); toast(t('profile.copied'), { kind: 'ok' }); } catch { toast(t('profile.copyFail'), { error: true }); } });
   const body = el('div', { class: 'nc-body' }, slot, el('code', { class: 'nc-link' }, address), copy);
   openSheet({ title: t('profile.ln.title'), opener, body });
@@ -374,13 +374,13 @@ export function renderProfile(main, params) {
     // Bouton « Suivre » / « Retirer » d'une ligne des listes (absent sur ta ligne et sans application de signature)
     const rowAction = (pk) => {
       if (!me || pk === me || !getSigner()) return null;
-      const b = el('button', { type: 'button', class: 'p-fbtn' });
+      const b = el('button', { type: 'button', class: 'btn-row' });
       const paint = () => {
         const unavailable = mineReady && !mine && mineRelays === 0;
         b.disabled = busy || (!mine && !mineReady) || unavailable;
         const on = isFollowingPk(pk) && !confirmEmpty;
         b.textContent = busy ? '…' : confirmEmpty ? t('people.confirm') : on ? t('people.remove') : t('profile.follow');
-        b.classList.toggle('p-fbtn-on', on);
+        b.classList.toggle('btn-row-fill', !on);
         const p = getCached(pk);
         b.setAttribute('aria-label', `${b.textContent} ${p?.displayName || p?.name || shortNpub(pk)}`);
       };

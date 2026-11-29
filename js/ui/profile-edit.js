@@ -34,7 +34,7 @@ export function profileEditor(pubkey, { onSaved } = {}) {
       inputs[key] = input;
       return el('div', { class: 'field' }, el('label', { for: id }, t(`pe.${key}`)), input, el('p', { class: 'hint' }, t(`pe.${key}.hint`)));
     });
-    const save = el('button', { type: 'submit', class: 'btn' }, t('pe.save'));
+    const save = el('button', { type: 'submit', class: 'btn btn-primary' }, t('pe.save'));
     box.replaceChildren(el('p', { class: 'hint' }, t(current ? 'pe.intro' : 'pe.intro.new')), ...rows, el('div', { class: 'row' }, save), out);
     let busy = false;
     box.onsubmit = async (e) => {
