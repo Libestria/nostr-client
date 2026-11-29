@@ -1,3 +1,4 @@
+import { backNodes } from './backbutton.js';
 import { t } from '../i18n.js';
 import { state } from '../state.js';
 import { decode, npubEncode } from '../nostr/nip19.js';
@@ -61,7 +62,6 @@ export function renderDms(main, params) {
     const partner = readOnlyGroup ? null : partnersOf(participants, me)[0];
     participants.forEach(requestProfile);
     const heading = el('h2', {}, label(participants, me));
-    const back = el('a', { href: '#/messages' }, t('dm.back'));
     const list = el('ul', { class: 'dm-thread', 'aria-live': 'polite' });
     const paint = () => {
       const msgs = conversationMessages(conv);
@@ -73,7 +73,7 @@ export function renderDms(main, params) {
       if (!msgs.length) list.replaceChildren(el('li', { class: 'state' }, t('dm.empty')));
       markRead(conv);
     };
-    const parts = [title, el('p', {}, back), heading, el('div', { class: 'dm-banner' }, banner()), list];
+    const parts = [title, ...backNodes('#/messages'), heading, el('div', { class: 'dm-banner' }, banner()), list];
     if (readOnlyGroup) parts.push(el('p', { class: 'status' }, t('dm.group')));
     else {
       const ta = el('textarea', { id: 'dm-text', rows: 2, maxlength: 20000, 'aria-label': t('dm.input'), placeholder: t('dm.input') });
@@ -183,7 +183,7 @@ export function renderDms(main, params) {
       if (!legacyPartners().size) await loadLegacy();
       if (!alive) return;
       const count = legacyPartners().get(pk)?.length ?? 0;
-      main.replaceChildren(title, el('p', {}, el('a', { href: '#/messages' }, t('dm.back'))), heading,
+      main.replaceChildren(title, ...backNodes('#/messages'), heading,
         el('p', { class: 'status warn' }, t('dm.legacy.warn')), el('p', { class: 'status' }, t('dm.legacy.count', { n: count })),
         count ? el('p', {}, btn) : null, out);
     }).catch(() => { if (alive) main.replaceChildren(title, stateBlock('error', 'dm.new.invalid')); });

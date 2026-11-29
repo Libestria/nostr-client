@@ -1,3 +1,4 @@
+import { backNodes } from './backbutton.js';
 // Page d'un fil de discussion : racine, réponses en arbre, note ciblée mise en évidence.
 import { t } from '../i18n.js';
 import { state } from '../state.js';
@@ -35,7 +36,7 @@ export function renderThread(main, params) {
   const flatBox = el('div', { class: 'thread-flatlist' });
   const rows = new Map();   // id -> ligne ou carte déjà construite (affichage plat)
   const status = el('p', { class: 'status', role: 'status', 'data-inline': '' });
-  main.replaceChildren(title, el('p', {}, el('a', { class: 'btn', href: '#/feed' }, t('thread.back'))), holder, tree, status);
+  main.replaceChildren(title, ...backNodes('#/feed'), holder, tree, status);
   holder.replaceChildren(stateBlock('loading', 'state.loading'));
 
   const schedule = () => { drawTimer ||= setTimeout(draw, 150); };

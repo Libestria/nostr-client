@@ -17,6 +17,7 @@ import { planFor } from '../relays/outbox.js';
 import { chunkAuthors } from '../nostr/outbox.js';
 import { normalizeRelayUrl } from '../nostr/relayurl.js';
 import { autoLoad } from './autoload.js';
+import { backNodes } from './backbutton.js';
 
 const PAGE = 30;
 const MAX_SHOWN = 300;
@@ -63,10 +64,8 @@ export function renderFeed(main, params = []) {
   if (!session) extra.push(el('p', {}, el('a', { class: 'btn', href: '#/login' }, t('login.cta'))));
   if (relayMode || tagMode) {
     // Bouton « Retour » flottant (10 px sous la barre du haut, 10 px du bord) ; un espace en haut de page garde la première note sous lui
-    const back = el('button', { type: 'button', class: 'relay-back' }, icon('back', 16), el('span', {}, t('feed.relay.back')));
-    back.addEventListener('click', () => history.back());
     const heading = pageTitle(tagMode ? 'feed.tag.title' : 'feed.relay.title');
-    main.replaceChildren(heading, back, el('div', { class: 'relay-gap', 'aria-hidden': 'true' }), reload, pill, holder, list, auto.sentinel, auto.endNote, more);
+    main.replaceChildren(heading, ...backNodes('#/feed/global'), reload, pill, holder, list, auto.sentinel, auto.endNote, more);
     if (tagMode ? !tagValid : !relayUrl) { holder.replaceChildren(stateBlock('error', tagMode ? 'feed.tag.invalid' : 'feed.relay.invalid')); return undefined; }
     const label = tagMode ? `#${tag}` : relayUrl.replace(/^wss:\/\//, '');   // titre : adresse du relais sans wss://
     const bar = document.querySelector('.topbar-title');

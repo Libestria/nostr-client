@@ -1,3 +1,4 @@
+import { backNodes } from './backbutton.js';
 import { validTemplate } from '../nostr/linkpreview.js';
 import { t } from '../i18n.js';
 import { state } from '../state.js';
@@ -232,6 +233,6 @@ export function renderSettings(main, params = []) {
   else if (sec.id === 'mute') { const m = muteSection(); body = m.node; stop = m.stop; }
   else if (sec.id === 'wallet') body = walletSection();
   else body = backupSection();
-  main.replaceChildren(pageTitle(`settings.sec.${sec.id}`), el('p', {}, el('a', { class: 'btn', href: '#/settings' }, t('settings.back'))), body);
+  main.replaceChildren(pageTitle(`settings.sec.${sec.id}`), ...backNodes('#/settings'), body);
   return () => stop?.();
 }
