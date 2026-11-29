@@ -210,7 +210,8 @@ export function buildSection(id) {
   if (id === 'appearance') return { node: form(
     select('theme', 'settings.theme', [['auto', 'theme.auto'], ['light', 'theme.light'], ['dark', 'theme.dark']], s.theme, (v) => save({ theme: v })),
     select('lang', 'settings.lang', [['fr', 'lang.fr'], ['en', 'lang.en']], s.lang, (v) => save({ lang: v })),
-    select('threadMode', 'settings.threadMode', [['flat', 'threadMode.flat'], ['nested', 'threadMode.nested']], s.threadMode ?? 'flat', (v) => save({ threadMode: v }))) };
+    select('threadMode', 'settings.threadMode', [['flat', 'threadMode.flat'], ['nested', 'threadMode.nested']], s.threadMode ?? 'flat', (v) => save({ threadMode: v })),
+    checkbox('resumeFeed', 'settings.resume', 'settings.resume.hint', s.resumeFeed !== false, (v) => save({ resumeFeed: v }))) };
   if (id === 'general') {
     const f = form(
       checkbox('loadMedia', 'settings.media', 'settings.media.hint', s.loadMedia, (v) => save({ loadMedia: v })),
