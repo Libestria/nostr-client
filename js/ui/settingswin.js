@@ -23,7 +23,7 @@ export function openSettings(path = [], opener = null) {
     const openSub = (sub, b, direct = false) => {
       const r = sub.build();
       if (r.stop) stops.push(r.stop);
-      pushPage(dlg, { title: sub.label, body: wrap(r.node), opener: b, instant: direct, noBack: direct });
+      pushPage(dlg, { title: sub.label, body: wrap(r.node), opener: b, instant: direct });
     };
     const rows = built.subs.map((sub) => subMenuRow(null, sub.label, (b) => openSub(sub, b)));
     pushPage(dlg, { title, body: [wrap(built.node), menu(rows)], opener: from, instant });
