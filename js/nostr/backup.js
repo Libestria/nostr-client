@@ -14,7 +14,7 @@ const relayRows = (list, key) => (list?.relays ?? []).map((r) => (key === 'dm' ?
 export function buildBackup({ settings, lists, mute }, now = Math.floor(Date.now() / 1000)) {
   return {
     app: BACKUP_APP, version: 1, exported_at: now,
-    settings: { theme: settings.theme, lang: settings.lang, loadMedia: settings.loadMedia, browserNotify: !!settings.browserNotify },
+    settings: { theme: settings.theme, lang: settings.lang, loadMedia: settings.loadMedia, browserNotify: !!settings.browserNotify, resumeFeed: settings.resumeFeed !== false },
     relays: { pub: relayRows(lists.pub, 'pub'), search: relayRows(lists.search, 'search'), dm: relayRows(lists.dm, 'dm') },
     muted: { pubkeys: [...mute.pubkeys], words: [...mute.words], events: [...mute.events], hashtags: [...mute.hashtags] },
   };
@@ -36,6 +36,7 @@ export function parseBackup(text) {
   if (LANGS.includes(s.lang)) settings.lang = s.lang;
   if (typeof s.loadMedia === 'boolean') settings.loadMedia = s.loadMedia;
   if (typeof s.browserNotify === 'boolean') settings.browserNotify = s.browserNotify;
+  if (typeof s.resumeFeed === 'boolean') settings.resumeFeed = s.resumeFeed;
   const relays = { pub: [], search: [], dm: [] };
   for (const key of Object.keys(relays)) {
     const rows = Array.isArray(j.relays?.[key]) ? j.relays[key] : [];
