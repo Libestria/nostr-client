@@ -39,7 +39,7 @@ const routes = {
   bookmarks: renderBookmarks,
   // Les réglages sont une fenêtre Liquid : une adresse #/settings… ouvre la page d'accueil, remplace l'adresse, puis ouvre la fenêtre
   settings: async (m, params) => {
-    history.replaceState(null, '', '#/feed');
+    history.replaceState(null, '', location.pathname + location.search);   // adresse par défaut : le fil
     const done = await renderFeed(m, []);
     openSettings(params);
     return done;
@@ -201,6 +201,8 @@ async function boot() {
     openSettings(path, a.isConnected ? a : null);
   });
   addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]:not(.compose-dialog)').forEach((d) => d.close?.()); noteNavigation(); render(true); });
+  // Toujours ouvrir l'adresse par défaut (le fil) : la page restaurée par le navigateur ou un ancien #… n'est pas conservée
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   render();
 }
 
