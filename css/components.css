@@ -853,3 +853,8 @@ body.signed-out .nav { display: none; }
 .note-open:hover, .note-more:hover, html[data-kbd] .note-open:focus-visible, html[data-kbd] .note-more:focus-visible { background: none; }
 .media-more { background: rgb(0 0 0 / .45); border: 1px solid var(--accent); color: var(--accent); }
 .media-more:hover, html[data-kbd] .media-more:focus-visible { background: rgb(0 0 0 / .65); color: var(--accent); }
+
+/* Hashtag cliquable : bouton en ligne qui garde l'aspect du texte cyan */
+button.hashtag { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--accent, inherit); cursor: pointer; text-align: inherit; }
+button.hashtag:hover { text-decoration: underline; }
+button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
