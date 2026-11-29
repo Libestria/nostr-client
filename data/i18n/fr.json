@@ -34,7 +34,7 @@
   "login.ext.denied": "L'extension a refusé ou n'a pas répondu.",
   "login.nsec": "Clé privée refusée : ce client n'en accepte jamais. Le champ a été vidé.",
   "login.bunker.title": "Bunker (NIP-46)",
-  "login.connected.nip07": "Connecté avec l'extension de navigateur.",
+  "login.connected.nip07": "Connecté avec l'extension.",
   "login.logout": "Se déconnecter",
   "profile.invalid": "Identifiant de profil invalide.",
   "profile.resolving": "Résolution de l'adresse NIP-05…",
