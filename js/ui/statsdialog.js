@@ -13,6 +13,7 @@ const row = (from, right, body) => el('li', { class: 'sd-item' },
   el('div', { class: 'sd-head' }, authorLink(from), right ? el('span', { class: 'sd-right' }, right) : null), body ?? null);
 
 const BUILDERS = {
+  replies: (d) => d.repliers.map((r) => row(r.from)),   // l'auteur seul, une ligne par réponse
   reactions: (d) => d.reactors.map((r) => row(r.from, r.emoji === '+' ? '♥' : r.emoji)),
   reposts: (d) => d.reposters.map((r) => row(r.from, timeAgo(r.at))),
   quotes: (d) => d.quoted.map((e) => row(e.pubkey, el('a', { href: noteHref(e.id) }, t('note.open')),

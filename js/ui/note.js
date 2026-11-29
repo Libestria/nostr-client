@@ -189,7 +189,7 @@ function actionItem({ name, label, interactive, onClick }) {
 }
 
 // Rangée de chiffres au-dessus de la barre d'icônes : un chiffre par colonne (réponses, reposts, citations, réactions, sats), sans libellé.
-// Les chiffres de reposts, citations, réactions et zaps ouvrent leur fenêtre de détail ; la dernière colonne (favori) reste vide.
+// Chaque chiffre ouvre sa fenêtre de détail ; la dernière colonne (favori) reste vide.
 function countRow(onOpen) {
   const cell = (key, clickable) => {
     const n = el('span', { class: 'cn-n cn-zero' }, '0');
@@ -197,10 +197,11 @@ function countRow(onOpen) {
     if (clickable) node.addEventListener('click', () => onOpen(key, node));
     return { key, n, node };
   };
-  const c = { replies: cell('replies', false), reposts: cell('reposts', true), quotes: cell('quotes', true), reactions: cell('reactions', true), zaps: cell('zaps', true) };
+  const c = { replies: cell('replies', true), reposts: cell('reposts', true), quotes: cell('quotes', true), reactions: cell('reactions', true), zaps: cell('zaps', true) };
   // text : chiffre affiché ; spoken : phrase lue par les lecteurs d'écran
-  const show = (cl, value, text, spoken) => {
-    cl.n.textContent = text; cl.n.classList.toggle('cn-zero', !(value > 0));
+  const show = (cl, value, text, spoken, unit = null) => {
+    cl.n.replaceChildren(text, ...(unit ? [el('span', { class: 'cn-unit' }, ` ${unit}`)] : []));
+    cl.n.classList.toggle('cn-zero', !(value > 0));
     cl.node.setAttribute('aria-label', spoken ?? `${value} ${t(`note.stat.${cl.key}${value === 1 ? '.one' : ''}`)}`);
   };
   const node = el('div', { class: 'note-counts' }, c.replies.node, c.reposts.node, c.quotes.node, c.reactions.node, c.zaps.node, el('span', { class: 'cn cn-empty', 'aria-hidden': 'true' }));
@@ -243,7 +244,7 @@ function noteActions(ev, article, detail, via) {
   const row = el('div', { class: 'note-actions' }, reply.node, repost.node, quote.node, like.node, zap.node);
 
   const lang = document.documentElement.lang || 'fr';
-  const data = { reactors: [], reposters: [], quoted: [], zaps: [] };
+  const data = { reactors: [], reposters: [], quoted: [], repliers: [], zaps: [] };
   let open = null;   // fenêtre de détail ouverte : { key, update }
   const stats = countRow((key, opener) => { open = { key, ...openStatsDialog(key, () => data, opener) }; });
   const fmt = (n) => (n > 0 ? compact(n, lang) : '0');
@@ -260,7 +261,7 @@ function noteActions(ev, article, detail, via) {
     like.setCount(compact(s.reactions, lang), String(s.reactions));
     markOn(like, s.reacted || done.reacted.has(ev.id), t('note.liked'));
     markOn(repost, s.reposted || done.reposted.has(ev.id), t('note.reposted'));
-    Object.assign(data, { reactors: s.reactors, reposters: s.reposters, quoted: s.quoted });
+    Object.assign(data, { reactors: s.reactors, reposters: s.reposters, quoted: s.quoted, repliers: s.repliers });
     if (open && open.key !== 'zaps') open.update();
     stats.show(stats.c.replies, s.replies, fmt(s.replies));
     stats.show(stats.c.reposts, s.reposts, fmt(s.reposts));
@@ -271,7 +272,7 @@ function noteActions(ev, article, detail, via) {
     data.zaps = list ?? [];
     if (open?.key === 'zaps') open.update();
     zap.setCount(count ? `${compact(sats, lang)} sats` : '', t('zap.count', { n: count }));
-    stats.show(stats.c.zaps, sats, fmt(sats), `${sats} sats`);
+    stats.show(stats.c.zaps, sats, fmt(sats), `${sats} ${t('zap.unit')}`, t('zap.unit'));
   });
 
   if (signer) {
