@@ -101,7 +101,7 @@ export function renderFeed(main, params = []) {
     const shown = entries.slice(0, MAX_SHOWN);
     const nodes = shown.map((e) => {
       let card = cards.get(e.key);
-      if (!card) { card = noteCard(e.ev, { via: via.get(e.ev.id), repostedBy: e.by, parent: true }); cards.set(e.key, card); }
+      if (!card) { card = noteCard(e.ev, { via: via.get(e.ev.id), repostedBy: e.by, repostedAt: e.at, parent: true }); cards.set(e.key, card); }
       return card;
     });
     const keep = new Set(shown.map((e) => e.key));

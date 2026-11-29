@@ -382,12 +382,17 @@ function authorBlockSmall(pk) {
 }
 
 // Ligne au-dessus d'une note : « [pastille] a reposté » ou « En réponse à [pastille] ».
-function contextLine(ev, repostedBy, detail) {
-  // Indication réduite à l'icône et à la pilule de l'auteur ; le texte (« a reposté » / « a répondu à ») reste lisible pour les lecteurs d'écran
-  if (repostedBy) return el('p', { class: 'note-context' }, icon('repost', 20), profilePill(repostedBy, `#/profile/${npubEncode(repostedBy)}`), el('span', { class: 'sr-only' }, t('note.reposted')));
+function contextLine(ev, repostedBy, detail, repostedAt = null) {
+  // Icône + pilule de l'auteur, durée sous la pilule (sans « il y a »). Le texte (« a reposté » / « a répondu à ») reste lisible pour les lecteurs d'écran.
+  const line = (iconName, pk, label, ts) => {
+    const ago = ts ? fullAgo(ts, undefined, t('time.now')) : '';
+    return el('p', { class: 'note-context' }, icon(iconName, 20), profilePill(pk, `#/profile/${npubEncode(pk)}`),
+      el('span', { class: 'sr-only' }, ago ? `${label}, ${ago}` : label), ago ? el('span', { class: 'ctx-age', 'aria-hidden': 'true' }, ago) : null);
+  };
+  if (repostedBy) return line('repost', repostedBy, t('note.reposted'), repostedAt);
   const r = !detail && replyInfo(ev);
   if (!r) return null;
-  return el('p', { class: 'note-context' }, icon('reply', 20), profilePill(ev.pubkey, `#/profile/${npubEncode(ev.pubkey)}`), el('span', { class: 'sr-only' }, t('note.replyTo')));
+  return line('reply', ev.pubkey, t('note.replyTo'), ev.created_at);
 }
 
 // Carte d'aperçu d'un lien web de la note (jusqu'à 5 par note) : image en haut, titre puis description. Absente si le service n'a rien renvoyé.
@@ -456,7 +461,7 @@ export function noteCard(ev, opts = {}) {
 
 // Options : detail (note ouverte), repostedBy, nested ({ row: true } : ligne compacte du fil plat ou note parente, contenu décalé,
 // sans barre d'actions), actions (barre d'actions), context (ligne « a reposté » / « En réponse à »).
-function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = null, nested, actions: withActions = true, context = true } = {}) {
+function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = null, repostedAt = null, nested, actions: withActions = true, context = true } = {}) {
   const row = !!nested?.row;
   const indent = row;
   const moreBtn = el('button', { type: 'button', class: 'note-more', 'aria-haspopup': 'dialog', 'aria-label': t('menu.note.more'), title: t('menu.note.more') }, icon('more', 20));
@@ -468,7 +473,7 @@ function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = nu
     client ? el('span', { class: 'note-client' }, ` ${t('note.via', { client })}`) : null);
   const body = [el('div', { class: 'note-body' }, ...(ev.kind === ARTICLE_KIND ? articleCard(ev, detail) : renderBody(text, ev.tags)))];
   const article = el('article', { class: ['note', detail ? 'note-detail' : '', row ? 'note-row' : ''].filter(Boolean).join(' ') },
-    context ? contextLine(ev, repostedBy, detail || row) : null,
+    context ? contextLine(ev, repostedBy, detail || row, repostedAt) : null,
     el('div', { class: 'note-head' }, author ? authorBlock(ev.pubkey, meta) : el('span'), detail ? null : openBtn, moreBtn),
     author ? null : meta,
     ...(indent ? [el('div', { class: 'note-content' }, ...body)] : body));
