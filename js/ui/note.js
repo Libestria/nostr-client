@@ -23,6 +23,8 @@ import { openStatsDialog } from './statsdialog.js';
 import { openNoteMenu, quoteNote } from './notemenu.js';
 import { mediaBox } from './media.js';
 import { saveData, imetaDims } from '../netinfo.js';
+import { openReactionPicker } from './reactpicker.js';
+import { toast } from './toast.js';
 import { confirmTagFeed } from './tagfeed.js';
 import { isMuted } from '../mute.js';
 import { getPreview, previewsEnabled } from '../linkpreview.js';
@@ -224,17 +226,18 @@ function noteActions(ev, article, detail, via) {
     } catch (e) { msg.replaceChildren(el('span', { class: 'status status-error' }, t(errorKey(e)))); b.disabled = false; } finally { busy = false; }
   };
   let form = null;
+  let repliedHere = false;
   const reply = actionItem({ name: 'reply', label: t('note.reply'), interactive: live, onClick: () => {
     if (form) { form.remove(); form = null; return; }
-    form = composer({ reply: ev, onPublished: () => { form?.remove(); form = null; bumpStat(ev.id, 'replies'); } });
+    form = composer({ reply: ev, onPublished: () => { form?.remove(); form = null; bumpStat(ev.id, 'replies'); repliedHere = true; tag(reply, true, 'note.replied'); } });
     article.append(form);
     form.querySelector('textarea').focus();
   } });
   const quote = actionItem({ name: 'quote', label: t('note.quote'), interactive: live, onClick: (b) => quoteNote(ev, via, b) });
   const repost = actionItem({ name: 'repost', label: t('note.repost'), interactive: live, onClick: (b) => act(b, () => buildRepost(ev),
     () => { done.reposted.add(ev.id); bumpStat(ev.id, 'reposts'); }) });
-  const like = actionItem({ name: 'like', label: t('note.like'), interactive: live, onClick: (b) => act(b, () => buildReaction(ev),
-    () => { done.reacted.add(ev.id); bumpStat(ev.id, 'reactions'); }) });
+  const like = actionItem({ name: 'like', label: t('note.like'), interactive: live, onClick: (b) => openReactionPicker(b, (sym) => act(b, () => buildReaction(ev, sym),
+    () => { done.reacted.add(ev.id); bumpStat(ev.id, 'reactions'); toast(t('react.done'), { kind: 'ok' }); })) });
   let panel = null;
   const zap = actionItem({ name: 'zap', label: t('note.zap'), interactive: live && ev.pubkey !== signer?.pubkey, onClick: () => {
     if (panel) { panel.remove(); panel = null; return; }
@@ -243,6 +246,15 @@ function noteActions(ev, article, detail, via) {
   } });
   const row = el('div', { class: 'note-actions' }, reply.node, repost.node, quote.node, like.node, zap.node);
 
+  // « Déjà fait » : même vert pour tous les boutons ; le libellé vocal le précise (jamais la couleur seule).
+  const me = signer?.pubkey;
+  const tag = (item, on, key) => {
+    if (!on) return;
+    item.node.classList.add('act-on');
+    const base = item.node.getAttribute('aria-label') || '';
+    if (base.endsWith(t(key))) return;   // setCount() réécrit le libellé : on le complète à chaque passage, sans doublon
+    item.node.setAttribute('aria-label', `${base}, ${t(key)}`); item.node.title = `${base}, ${t(key)}`;
+  };
   const lang = document.documentElement.lang || 'fr';
   const data = { reactors: [], reposters: [], quoted: [], repliers: [], zaps: [] };
   let open = null;   // fenêtre de détail ouverte : { key, update }
@@ -262,6 +274,8 @@ function noteActions(ev, article, detail, via) {
     markOn(like, s.reacted || done.reacted.has(ev.id), t('note.liked'));
     markOn(repost, s.reposted || done.reposted.has(ev.id), t('note.reposted'));
     Object.assign(data, { reactors: s.reactors, reposters: s.reposters, quoted: s.quoted, repliers: s.repliers });
+    tag(reply, repliedHere || (!!me && s.repliers.some((r) => r.from === me)), 'note.replied');
+    tag(quote, !!me && s.quoted.some((e) => e.pubkey === me), 'note.quoted');
     if (open && open.key !== 'zaps') open.update();
     stats.show(stats.c.replies, s.replies, fmt(s.replies));
     stats.show(stats.c.reposts, s.reposts, fmt(s.reposts));
@@ -272,6 +286,7 @@ function noteActions(ev, article, detail, via) {
     data.zaps = list ?? [];
     if (open?.key === 'zaps') open.update();
     zap.setCount(count ? `${compact(sats, lang)} sats` : '', t('zap.count', { n: count }));
+    tag(zap, !!me && (list ?? []).some((z) => z.from === me), 'note.zapped');
     stats.show(stats.c.zaps, sats, fmt(sats), `${sats} ${t('zap.unit')}`, t('zap.unit'));
   });
 

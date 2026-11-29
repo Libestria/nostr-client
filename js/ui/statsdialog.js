@@ -15,16 +15,12 @@ const row = (from, right, body) => el('li', { class: 'sd-item' },
 const linkRow = (from, at) => el('li', { class: 'sd-item sd-link sd-react' },
   el('div', { class: 'sd-who' }, authorLink(from), at ? el('span', { class: 'sd-age' }, timeAgo(at)) : null));
 
-// Réactions : avatar + nom, ancienneté dessous, emoji à droite ; toute la ligne ouvre le profil.
-const reactRow = (r) => el('li', { class: 'sd-item sd-link sd-react' },
-  el('div', { class: 'sd-who' }, authorLink(r.from), el('span', { class: 'sd-age' }, timeAgo(r.at))),
-  el('span', { class: 'sd-right', 'aria-label': r.emoji === '+' ? '♥' : r.emoji }, r.emoji === '+' ? '♥' : r.emoji));
-// Zaps : avatar + nom + ancienneté à gauche, montant à droite, message dessous en texte simple.
-const zapRow = (z) => el('li', { class: 'sd-item sd-link sd-zap' },
-  el('div', { class: 'sd-react' },
-    el('div', { class: 'sd-who' }, authorLink(z.from), z.at ? el('span', { class: 'sd-age' }, timeAgo(z.at)) : null),
-    el('span', { class: 'sd-right' }, `⚡ ${compact(z.sats, lang()) || z.sats} sats`)),
-  z.comment ? el('p', { class: 'sd-msg' }, z.comment) : null);
+// Réactions et zaps : ligne 1 = avatar + nom | emoji ou montant ; ligne 2 = ancienneté | message (zaps).
+const twoRow = (from, at, right, msg) => el('li', { class: 'sd-item sd-link sd-two' },
+  authorLink(from), el('span', { class: 'sd-right' }, right),
+  el('span', { class: 'sd-age' }, at ? timeAgo(at) : ''), msg ? el('p', { class: 'sd-msg' }, msg) : el('span'));
+const reactRow = (r) => twoRow(r.from, r.at, r.emoji === '+' ? '❤️' : r.emoji);
+const zapRow = (z) => twoRow(z.from, z.at, `⚡ ${compact(z.sats, lang()) || z.sats} sats`, z.comment);
 const recent = (list, at) => [...list].sort((a, b) => (at(b) || 0) - (at(a) || 0));
 
 const BUILDERS = {
