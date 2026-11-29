@@ -941,4 +941,20 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .settings-win .settings-body { padding: .75rem var(--sheet-side) 1rem; }
 .settings-win .settings-body > :first-child { margin-top: 0; }
 .settings-win .relay-list .list-title { display: none; }
-.settings-win .sheet-sub { overflow-y: auto; }
+
+/* Règle commune des fenêtres Liquid : la barre de titre (titre, retour, ✕ ou boutons) reste fixe quand le contenu défile */
+:is(.note-menu, .compose-dialog) .sd-head { position: sticky; top: 0; z-index: 5; background: var(--sheet-solid); }   /* opaque : le contenu qui défile ne transparaît pas sous le titre */
+.stats-dialog .sd-bar { position: sticky; top: 0; z-index: 5; }
+
+/* Règles communes des fenêtres Liquid (suite) : hauteur des lignes, titres de section, texte courant */
+:root { --lq-row: 50px; --lq-row2: 64px; --lq-text: .9375rem; --lq-sec: .8rem; }
+/* lignes : simple = 50 px (menus, listes de personnes et de relais), à deux niveaux = 64 px (compteurs) */
+:is(.note-menu, .stats-dialog) :is(.sheet-people li, .sheet-relays li) { min-height: var(--lq-row); box-sizing: border-box; }
+.stats-dialog .sd-item { min-height: var(--lq-row2); box-sizing: border-box; padding-block: 7px; display: flex; flex-direction: column; justify-content: center; }
+.stats-dialog .sd-item.sd-two { display: grid; align-content: center; }
+/* titres de section : un seul style, avec un filet entre deux sections */
+:is(.note-menu, .stats-dialog, .compose-dialog) :is(h3, .sheet-label, .emoji-title, .list-title) { font-size: var(--lq-sec); font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.note-menu .sheet-rsec + .sheet-rsec { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--sheet-sep); }
+/* texte courant */
+:is(.note-menu, .stats-dialog, .compose-dialog) :is(p, .hint, .sheet-note):not(.status):not(.nm-msg) { font-size: var(--lq-text); }
+.stats-dialog .sd-item .sd-age { line-height: 1.2; }
