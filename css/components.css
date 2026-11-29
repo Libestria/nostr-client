@@ -527,12 +527,12 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 .note-content { position: relative; margin-left: 66px; }
 .note-row { border-bottom: 0; padding-bottom: 14px; }
 .note-row.link-next { padding-bottom: 15px; margin-bottom: -1px; }   /* recouvre d'1 px la note suivante : pas de couture sur le trait */
-.note.link-prev::before { content: ''; position: absolute; left: 32.5px; top: -1px; width: 1px; height: 11px; background: var(--grad-link-end, rgb(127 127 127 / .45)); }
+.note.link-prev::before { content: ''; position: absolute; left: 32px; top: -1px; width: 2px; height: 11px; background: rgb(127 127 127 / .45); }
 .note.link-prev { padding-top: 10px; }
 /* Trait de liaison d'une seule pièce : part du bas de l'avatar (56 px) et descend jusqu'au bas de la ligne (rognée par overflow: clip), sans coupure */
 .note-row.link-next { overflow: clip; }
 .note-row.link-next .note-head { position: relative; }
-.note-row.link-next .note-head::after { content: ''; position: absolute; left: 27.5px; top: 58px; width: 1px; height: 20000px; background: var(--grad-link, rgb(127 127 127 / .45)); pointer-events: none; }
+.note-row.link-next .note-head::after { content: ''; position: absolute; left: 27px; top: 58px; width: 2px; height: 20000px; background: rgb(127 127 127 / .45); pointer-events: none; }
 .thread-flatlist .note-focus { outline: none; }
 /* Espace entre l'indication (repost / réponse) et la note */
 .note-context { margin: 0 0 10px 2px; }
@@ -874,3 +874,14 @@ button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset:
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
   :is(.note-menu .sd-head, .stats-dialog .sd-bar) h2 { background-image: var(--grad-title); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; padding-block: .1em; }
 }
+
+/* Chargement automatique : repère invisible sous la liste, message de fin de flux */
+.auto-sentinel { height: 1px; margin: 0; }
+.feed-end { margin: 16px 0; text-align: center; color: var(--muted); }
+
+/* Économie de données : média non chargé, affiché au toucher */
+.media-ask { display: block; width: 100%; min-height: 44px; padding: 0 14px; border: 1px dashed var(--sheet-edge-strong, var(--line)); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; }
+.media-ask-wrap { display: block; }
+.media-ask-wrap > a { display: none; }
+/* image avec dimensions annoncées : la hauteur suit le rapport largeur/hauteur (place réservée avant le chargement) */
+.note-img { height: auto; }
