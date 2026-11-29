@@ -23,6 +23,17 @@ function play(dlg, cls, ms) {
 export const playIn = (dlg) => play(dlg, 'sheet-in', T_IN);
 export const playOut = (dlg) => play(dlg, 'sheet-out', T_OUT);
 
+// Deux zones : la barre de titre reste fixe (et transparente), seul ce qui est dessous défile (.sheet-scroll)
+export function wrapScroll(box) {
+  if (box.matches?.('.people-window') || box.querySelector(':scope > .sheet-scroll')) return;
+  const head = box.querySelector(':scope > .sd-head');
+  if (!head || !head.nextSibling) return;
+  const scroll = document.createElement('div');
+  scroll.className = 'sheet-scroll';
+  while (head.nextSibling) scroll.append(head.nextSibling);
+  head.after(scroll);
+}
+
 export function initSheetAnim() {
   if (typeof HTMLDialogElement === 'undefined' || HTMLDialogElement.prototype.__sheetAnim) return;
   const proto = HTMLDialogElement.prototype;
@@ -30,6 +41,7 @@ export function initSheetAnim() {
   const nativeClose = proto.close;
   proto.__sheetAnim = true;
   proto.showModal = function showModal(...args) {
+    if (this.matches('.note-menu')) wrapScroll(this);
     nativeShow.apply(this, args);
     if (this.matches(SHEET)) playIn(this);
   };

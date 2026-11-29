@@ -3,13 +3,14 @@
 import { t } from '../i18n.js';
 import { el, closeButton, keyboardActive } from './common.js';
 import { icon } from './icons.js';
-import { reduced, playIn, playOut } from './sheetanim.js';
+import { reduced, playIn, playOut, wrapScroll } from './sheetanim.js';
 
 // Enveloppe le contenu actuel de la fenêtre dans une pile de pages (une seule fois)
 function stackOf(dlg) {
   let stack = dlg.querySelector(':scope > .sheet-pages');
   if (stack) return stack;
   stack = el('div', { class: 'sheet-pages' });
+  wrapScroll(dlg);
   const root = el('div', { class: 'sheet-page sheet-root' });
   root.append(...dlg.childNodes);
   stack.append(root);
@@ -33,7 +34,7 @@ export function pushPage(dlg, { title, body, opener = null }) {
   const back = el('button', { type: 'button', class: 'sheet-x sheet-back', 'aria-label': t('menu.back') }, icon('back', 18));
   const close = closeButton(t('shell.menu.close'));
   const page = el('div', { class: 'sheet-page sheet-sub', role: 'group', 'aria-label': title });
-  page.append(el('div', { class: 'sd-head sheet-subhead' }, back, el('h2', {}, title), close), ...(Array.isArray(body) ? body : [body]));
+  page.append(el('div', { class: 'sd-head sheet-subhead' }, back, el('h2', {}, title), close), el('div', { class: 'sheet-scroll' }, ...(Array.isArray(body) ? body : [body])));
   page._opener = opener;
   back.addEventListener('click', () => popPage(dlg));
   close.addEventListener('click', () => dlg.close());

@@ -17,8 +17,7 @@ export function renderGate(main, routeName) {
   }
   // Un seul message, dans la fenêtre du bas (avec l'animation de chargement) : la page reste vide
   const progress = el('p', { class: 'status', role: 'status' });
-  const paint = (p) => { progress.textContent = p.total ? t('lists.loadingProgress', { done: p.done, total: p.total }) : t('lists.loading'); };
-  paint(state.get('listsProgress'));
+  progress.textContent = t('lists.loading');   // « Connexion aux relais… », sans compteur
   main.replaceChildren(title, progress);
-  return state.on('listsProgress', paint);
+  return undefined;
 }

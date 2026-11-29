@@ -10,24 +10,24 @@ export function walletSection() {
   const say = (text, kind = '') => { msg.className = kind ? `status status-${kind}` : 'status'; msg.textContent = text; };
   const draw = () => {
     const info = walletInfo();
-    const kids = [el('h2', {}, t('nwc.title')), el('p', { class: 'hint' }, t('nwc.hint'))];
+    const kids = [el('p', { class: 'hint' }, t('nwc.hint'))];
     if (info) {
-      const limit = el('input', { type: 'number', min: 1, max: 1000000, value: String(info.maxSats), inputmode: 'numeric', 'aria-label': t('nwc.limit') });
+      const limit = el('input', { type: 'number', id: 'nwc-limit', min: 1, max: 1000000, value: String(info.maxSats), inputmode: 'numeric', 'aria-label': t('nwc.limit') });
       limit.addEventListener('change', () => { setMaxSats(Number(limit.value)); say(t('settings.saved'), 'ok'); });
       const off = el('button', { type: 'button', class: 'btn' }, t('nwc.remove'));
       off.addEventListener('click', () => { removeWallet(); say(t('nwc.removed'), 'ok'); draw(); });
       kids.push(el('p', {}, el('strong', {}, t('nwc.connected')), ` ${shortNpub(info.walletPubkey)} · ${info.relays[0].replace(/^wss:\/\//, '')}${info.lud16 ? ` · ${info.lud16}` : ''}`),
         el('p', { class: 'ident' }, isUnlocked() ? t('nwc.unlocked') : t('nwc.locked.state')),
-        el('label', {}, t('nwc.limit'), limit));
+        el('div', { class: 'field' }, el('label', { for: 'nwc-limit' }, t('nwc.limit')), limit));
       if (isUnlocked()) { const lk = el('button', { type: 'button', class: 'btn btn-small' }, t('nwc.lock')); lk.addEventListener('click', () => { lock(); draw(); }); kids.push(el('p', {}, lk)); }
       kids.push(el('p', {}, off));
     } else {
       const uri = el('input', { type: 'password', id: 'nwc-uri', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
       const pw = el('input', { type: 'password', id: 'nwc-pw', autocomplete: 'new-password' });
-      const limit = el('input', { type: 'number', min: 1, max: 1000000, value: String(DEFAULT_MAX_SATS), inputmode: 'numeric' });
+      const limit = el('input', { type: 'number', id: 'nwc-limit', min: 1, max: 1000000, value: String(DEFAULT_MAX_SATS), inputmode: 'numeric' });
       const go = el('button', { type: 'submit', class: 'btn btn-primary' }, t('nwc.save'));
-      const form = el('form', { class: 'form' }, el('label', { for: 'nwc-uri' }, t('nwc.uri')), uri, el('label', { for: 'nwc-pw' }, t('nwc.newpassword')), pw,
-        el('label', {}, t('nwc.limit'), limit), go);
+      const form = el('form', { class: 'form' }, el('div', { class: 'field' }, el('label', { for: 'nwc-uri' }, t('nwc.uri')), uri), el('div', { class: 'field' }, el('label', { for: 'nwc-pw' }, t('nwc.newpassword')), pw),
+        el('div', { class: 'field' }, el('label', { for: 'nwc-limit' }, t('nwc.limit')), limit), go);
       form.addEventListener('submit', async (e) => {
         e.preventDefault(); go.disabled = true; say('');
         try { await saveWallet(uri.value, pw.value, Number(limit.value)); uri.value = ''; pw.value = ''; say(t('nwc.saved'), 'ok'); draw(); }

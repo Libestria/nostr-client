@@ -44,7 +44,8 @@ function openLoginMenu(opener) {
   const close = closeButton(t('shell.menu.close'));
   close.addEventListener('click', () => dlg.close());
   // Connexion réussie : message vert en bas, le menu se ferme, retour à la page demandée
-  const finish = (method) => { toast(t(`login.connected.${method}`), { kind: 'ok' }); dlg.close(); location.hash = takeReturnTo(); };
+  // Le message vert « Connecté… » est annoncé par main.js une fois les relais connus et la page chargée (après « Connexion aux relais… » puis « Chargement… »)
+  const finish = (method) => { state.set('connectedNotice', method); dlg.close(); location.hash = takeReturnTo(); };
   // Un message d'état par page (rouge : erreur, vert : succès, blanc : en cours)
   const page = () => {
     const msg = el('p', { class: 'status nm-msg', role: 'status' });
