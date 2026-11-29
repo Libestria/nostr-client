@@ -82,14 +82,15 @@ export function openMediaMenu(url, kind, opener = null) {
 }
 
 // Média d'une note avec son bouton « … » en haut à droite. `fallback` : le lien en texte, remis si le média ne se charge pas.
-export function mediaBox(url, kind, fallback) {
+export function mediaBox(url, kind, fallback, dim = null) {
   const more = el('button', { type: 'button', class: 'note-more media-more', 'aria-haspopup': 'dialog', 'aria-label': t('media.more'), title: t('media.more') }, icon('more', 18));
   let node;
   if (kind === 'video') {
     // « #t=0.1 » : Safari charge alors une première image fixe, qui sert d'aperçu et délimite la vidéo
     node = el('video', { class: 'note-video', src: `${url.split('#')[0]}#t=0.1`, controls: true, playsinline: true, preload: 'metadata' });
+    if (dim) node.style.aspectRatio = `${dim.w} / ${dim.h}`;   // place réservée avant le chargement
   } else {
-    const img = el('img', { class: 'note-img', src: url, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+    const img = el('img', { class: 'note-img', src: url, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', ...(dim ? { width: dim.w, height: dim.h } : {}) });   // largeur/hauteur annoncées : la place est réservée avant le chargement
     node = el('div', { class: 'note-media' }, img);   // un appui sur l'image ne fait rien : tout passe par le menu « … »
   }
   more.hidden = true;   // visible seulement une fois le média chargé (avant, le cadre est vide et le bouton flotterait n'importe où)

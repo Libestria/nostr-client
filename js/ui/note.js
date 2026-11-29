@@ -22,6 +22,7 @@ import { icon } from './icons.js';
 import { openStatsDialog } from './statsdialog.js';
 import { openNoteMenu } from './notemenu.js';
 import { mediaBox } from './media.js';
+import { saveData, imetaDims } from '../netinfo.js';
 import { confirmTagFeed } from './tagfeed.js';
 import { isMuted } from '../mute.js';
 import { getPreview, previewsEnabled } from '../linkpreview.js';
@@ -137,14 +138,19 @@ export const updateAuthors = (root) => {
 // Texte d'une note : liens https, mentions, références de notes et hashtags ; le reste est du texte brut.
 export function renderContent(text, opts = {}) { return renderTokens(tokenizeContent(text), opts); }
 
-function renderTokens(tokens, { hideRefs = false } = {}) {
+function renderTokens(tokens, { hideRefs = false, dims = null } = {}) {
   const media = !!state.get('settings')?.loadMedia;
   const nodes = tokens.map((tk) => {
     switch (tk.type) {
       case 'link': {
         const a = el('a', { href: tk.url, target: '_blank', rel: 'noopener noreferrer nofollow ugc', class: 'ext' }, tk.label.length > 40 ? `${tk.label.slice(0, 40)}…` : tk.label);
-        if (tk.video) return media ? mediaBox(tk.url, 'video', a) : a;
-        return tk.image && media ? mediaBox(tk.url, 'image', a) : a;
+        if (!media || !(tk.video || tk.image)) return a;
+        const kind = tk.video ? 'video' : 'image';
+        if (!saveData()) return mediaBox(tk.url, kind, a, dims?.get(tk.url) ?? null);
+        // économie de données : le média n'est chargé qu'au toucher
+        const ask = el('button', { type: 'button', class: 'media-ask' }, t('media.ask'));
+        ask.addEventListener('click', () => ask.replaceWith(mediaBox(tk.url, kind, a, dims?.get(tk.url) ?? null)));
+        return el('span', { class: 'media-ask-wrap' }, ask, ' ', a);
       }
       case 'mention': {
         requestProfile(tk.pubkey);
@@ -303,7 +309,8 @@ function quoteSlot(ref) {
 
 // Corps d'une note : le texte et les contenus insérés (images, cartes des notes citées, aperçu de chaque lien) dans l'ordre
 // exact où l'auteur les a placés. Un contenu inséré coupe le texte en paragraphes.
-function renderBody(text) {
+function renderBody(text, tags = null) {
+  const dims = imetaDims(tags);
   const tokens = tokenizeContent(text);
   const cards = new Map(quoteRefs(tokens).map((r) => [r.id ?? `${r.kind}:${r.pubkey}:${r.identifier}`, r]));
   const keyOf = (tk) => (tk.type === 'note' ? tk.id : `${tk.kind}:${tk.pubkey}:${tk.identifier}`);
@@ -334,9 +341,9 @@ function renderBody(text) {
       shown.add(k);
       flush(); out.push(quoteSlot(cards.get(k)));
     } else if (tk.type === 'link' && (tk.image || tk.video) && media) {
-      flush(); out.push(...renderTokens([tk]));
+      flush(); out.push(...renderTokens([tk], { dims }));
     } else {
-      inline.push(...renderTokens([tk], { hideRefs: false }));
+      inline.push(...renderTokens([tk], { hideRefs: false, dims }));
       if (tk.type === 'link' && !tk.image && !tk.video && previewUrls.delete(tk.url)) { flush(); out.push(linkCard(tk.url)); }
     }
   }
@@ -436,7 +443,7 @@ function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = nu
   const meta = el('p', { class: 'note-meta' },
     el('time', { class: 'note-time', datetime: new Date(ev.created_at * 1000).toISOString() }, agoLabel(ev.created_at)),
     client ? el('span', { class: 'note-client' }, ` ${t('note.via', { client })}`) : null);
-  const body = [el('div', { class: 'note-body' }, ...(ev.kind === ARTICLE_KIND ? articleCard(ev, detail) : renderBody(text)))];
+  const body = [el('div', { class: 'note-body' }, ...(ev.kind === ARTICLE_KIND ? articleCard(ev, detail) : renderBody(text, ev.tags)))];
   const article = el('article', { class: ['note', detail ? 'note-detail' : '', row ? 'note-row' : ''].filter(Boolean).join(' ') },
     context ? contextLine(ev, repostedBy, detail || row) : null,
     el('div', { class: 'note-head' }, author ? authorBlock(ev.pubkey, meta) : el('span'), detail ? null : openBtn, moreBtn),

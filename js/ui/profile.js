@@ -18,6 +18,8 @@ import { isDeletedAccount } from '../nostr/profile.js';
 import { icon } from './icons.js';
 import { toast } from './toast.js';
 import { openSheet } from './listwindow.js';
+import { autoLoad } from './autoload.js';
+import { saveData } from '../netinfo.js';
 import { probeRelay } from '../relays/probe.js';
 import { qrSvg } from './qr.js';
 import { profileEditor } from './profile-edit.js';
@@ -459,6 +461,7 @@ export function renderProfile(main, params) {
         const list = el('div', { class: 'notes' });
         const holder = el('div', {}, stateBlock('loading', 'state.loading'));
         const more = el('button', { type: 'button', class: 'btn' }, t('feed.more')); more.hidden = true;
+        const auto = autoLoad(more, { load: () => page(false), count: () => notes.size + reposts.size, margin: saveData() ? 0 : 1500 });
         const draw = () => {
           drawTimer = null;
           if (!live) return;
@@ -475,7 +478,7 @@ export function renderProfile(main, params) {
           reconcile(list, nodes);
           updateAuthors(list);
         };
-        const shown = () => { got = true; holder.replaceChildren(); more.hidden = false; drawTimer ||= setTimeout(draw, 150); };
+        const shown = () => { got = true; holder.replaceChildren(); auto.shown(); drawTimer ||= setTimeout(draw, 150); };
         const add = (ev) => {
           if (!live || ev.pubkey !== pubkey) return;
           if (ev.kind === 6) {   // repost : la note d'origine est vérifiée avant d'être affichée
@@ -505,6 +508,7 @@ export function renderProfile(main, params) {
         // modèle outbox : les notes d'un compte sont lues sur ses relais d'écriture, en plus des relais du compte connecté
         const page = async (first) => {
           more.disabled = true;
+          if (first) auto.reset();
           const mine = pool.status().filter((r) => r.read && r.scope === 'account').map((r) => r.url);
           let urls = [];
           try { urls = [...(await planFor([pubkey], { mine })).byRelay.keys()]; } catch { /* repli : relais du compte */ }
@@ -513,13 +517,13 @@ export function renderProfile(main, params) {
           const byRelay = new Map([...new Set([...urls, ...mine])].map((u) => [u, filter]));
           subs.push(pool.subscribe(filter, {
             closeOnEose: true, onevent: add, ...(byRelay.size ? { relayFilters: byRelay } : {}),
-            oneose: () => { if (!got) holder.replaceChildren(stateBlock('empty', 'profile.noNotes')); more.disabled = false; },
+            oneose: () => { if (!got) holder.replaceChildren(stateBlock('empty', 'profile.noNotes')); more.disabled = false; auto.settled(); },
           }));
         };
         more.addEventListener('click', () => page(false));
         latest({ kinds: [1, ARTICLE_KIND], limit: 300 }).then((evs) => evs.filter((e) => e.pubkey === pubkey).slice(0, PAGE).forEach(add));
         page(true);
-        return { node: el('div', {}, holder, list, more), stop: () => { live = false; clearTimeout(drawTimer); subs.forEach((s) => s.close()); } };
+        return { node: el('div', {}, holder, list, auto.sentinel, auto.endNote, more), stop: () => { live = false; auto.destroy(); clearTimeout(drawTimer); subs.forEach((s) => s.close()); } };
       }
     };
     const notes = panels.notes();

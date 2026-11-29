@@ -3,7 +3,8 @@ import { state } from '../state.js';
 import { pool } from '../relays/pool.js';
 import { latest, getReplaceable } from '../storage/db.js';
 import { parseContacts } from '../nostr/contacts.js';
-import { onProfiles } from '../profiles.js';
+import { onProfiles, requestProfile } from '../profiles.js';
+import { saveData } from '../netinfo.js';
 import { el, pageTitle, stateBlock, reconcile, scroller, scrollTopNow, scrollToTop } from './common.js';
 import { mountFeedSwitcher } from './feedmenu.js';
 import { noteCard, updateAuthors } from './note.js';
@@ -15,6 +16,7 @@ import { lookupLatest } from '../relays/lookup.js';
 import { planFor } from '../relays/outbox.js';
 import { chunkAuthors } from '../nostr/outbox.js';
 import { normalizeRelayUrl } from '../nostr/relayurl.js';
+import { autoLoad } from './autoload.js';
 
 const PAGE = 30;
 const MAX_SHOWN = 300;
@@ -54,6 +56,7 @@ export function renderFeed(main, params = []) {
   const pill = el('button', { type: 'button', class: 'new-notes', hidden: true });
   const more = el('button', { type: 'button', class: 'btn' }, t('feed.more'));
   more.hidden = true;
+  const auto = autoLoad(more, { load: () => fetchPage(false), count: () => notes.size + reposts.size, margin: saveData() ? 0 : 1500 });
   const extra = [];
   const articles = new Map();
   const reposts = new Map();   // id du repost -> { ev (note d'origine), by, at }
@@ -63,7 +66,7 @@ export function renderFeed(main, params = []) {
     const back = el('button', { type: 'button', class: 'relay-back' }, icon('back', 16), el('span', {}, t('feed.relay.back')));
     back.addEventListener('click', () => history.back());
     const heading = pageTitle(tagMode ? 'feed.tag.title' : 'feed.relay.title');
-    main.replaceChildren(heading, back, el('div', { class: 'relay-gap', 'aria-hidden': 'true' }), reload, pill, holder, list, more);
+    main.replaceChildren(heading, back, el('div', { class: 'relay-gap', 'aria-hidden': 'true' }), reload, pill, holder, list, auto.sentinel, auto.endNote, more);
     if (tagMode ? !tagValid : !relayUrl) { holder.replaceChildren(stateBlock('error', tagMode ? 'feed.tag.invalid' : 'feed.relay.invalid')); return undefined; }
     const label = tagMode ? `#${tag}` : relayUrl.replace(/^wss:\/\//, '');   // titre : adresse du relais sans wss://
     const bar = document.querySelector('.topbar-title');
@@ -73,7 +76,7 @@ export function renderFeed(main, params = []) {
   } else {
     main.replaceChildren(pageTitle('nav.feed'),
       ...(session ? [] : [el('p', {}, t('feed.global'))]),
-      reload, pill, holder, list, more, ...extra);
+      reload, pill, holder, list, auto.sentinel, auto.endNote, more, ...extra);
     if (session) mountFeedSwitcher(FEEDS(), following ? 'following' : 'global');
   }
   // Abonnement du fil global : tous tes relais de lecture, ou le seul relais choisi
@@ -126,10 +129,11 @@ export function renderFeed(main, params = []) {
     }
     if (!following) oldest = Math.min(oldest, ev.created_at);
     notes.set(ev.id, ev);
+    requestProfile(ev.pubkey);   // dès la réception : l'auteur est demandé avec les autres de la page, avant l'affichage
     if (relay) via.set(ev.id, relay);
     got = true;
     setHolder(null);
-    more.hidden = false;
+    auto.shown();
     scheduleDraw();
   }
 
@@ -146,7 +150,7 @@ export function renderFeed(main, params = []) {
     reposts.set(ev.id, { ev: inner, by: ev.pubkey, at: ev.created_at });
     got = true;
     setHolder(null);
-    more.hidden = false;
+    auto.shown();
     scheduleDraw();
   }
 
@@ -188,10 +192,12 @@ export function renderFeed(main, params = []) {
 
   function fetchPage(first, only = null) {
     reload.disabled = more.disabled = true;
+    if (first) auto.reset();
     const done = () => {
       if (!got) setHolder('empty', tagMode ? 'feed.tag.empty' : relayMode ? 'feed.relay.empty' : following ? 'feed.followingEmpty' : 'feed.empty');
       reload.disabled = more.disabled = false;
       if (got) ready = true;
+      auto.settled();
     };
     if (!following) {
       subs.push(globalSub({ kinds: [1], limit: PAGE, ...(first || !Number.isFinite(oldest) ? {} : { until: oldest - 1 }) }, { onevent: add, oneose: done }));
@@ -205,20 +211,21 @@ export function renderFeed(main, params = []) {
       if (!byRelay.has(g.url)) byRelay.set(g.url, []);
       byRelay.get(g.url).push(f);
     });
-    if (!byRelay.size) { reload.disabled = more.disabled = false; return; }
+    if (!byRelay.size) { reload.disabled = more.disabled = false; auto.cancel(); return; }
     subs.push(pool.subscribe([{ kinds: [1, 6, ARTICLE_KIND] }], { closeOnEose: true, relayFilters: byRelay, onevent: add, oneose: done }));
   }
 
   more.addEventListener('click', () => fetchPage(false));
   reload.addEventListener('click', () => { mark = Infinity; fetchPage(true); });
 
-  const stopPublished = state.on('published', (ev) => { if (!relayMode && !tagMode && ev?.kind === 1 && ev.pubkey === session?.pubkey) { mark = Infinity; add(ev); more.hidden = false; } });
+  const stopPublished = state.on('published', (ev) => { if (!relayMode && !tagMode && ev?.kind === 1 && ev.pubkey === session?.pubkey) { mark = Infinity; add(ev); auto.shown(); } });
   const stopProfiles = onProfiles(() => updateAuthors(list));
 
   // --- démarrage
   if (!following) {
     setHolder('loading', 'state.loading');
-    if (!relayMode && !tagMode) latest({ kinds: [1], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));   // cache : seulement hors flux d'un relais ou d'un hashtag
+    if (!relayMode && !tagMode) latest({ kinds: [1], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));   // cache : seulement hors flux d'un relais (son contenu propre)
+    if (tagMode) latest({ kinds: [1], limit: 300 }).then((evs) => evs.filter((e) => e.tags.some((x) => x[0] === 't' && String(x[1]).toLowerCase() === tag)).slice(0, PAGE).forEach((ev) => add(ev)));   // cache : notes déjà vues avec ce hashtag
     if (tagMode) {
       // tes relais de lecture + relais d'amorçage (jamais affichés)
       const mine = pool.status().filter((r) => r.read && r.scope === 'account').map((r) => r.url);
@@ -286,6 +293,7 @@ export function renderFeed(main, params = []) {
     stopPublished(); stopProfiles(); clearTimeout(noRelays); clearTimeout(drawTimer);
     clearInterval(pollTimer); document.removeEventListener('visibilitychange', onVisible); box?.removeEventListener('scroll', onScroll);
     subs.forEach((s) => s.close());
+    auto.destroy();
     contactsSub?.close();
   };
 }
