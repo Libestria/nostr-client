@@ -195,10 +195,6 @@ button.act:disabled { cursor: default; opacity: 1; }
 .act-repost.act-on { color: var(--act-repost); }
 .act-warn { color: var(--danger, #b91c1c); }
 .act-mute, .act-trash { color: var(--muted); }
-.note-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; margin-top: .75rem; padding: .5rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
-.stat { background: none; border: 0; padding: .35rem .25rem; min-height: 44px; font: inherit; color: inherit; cursor: pointer; border-radius: var(--r-lg); }
-.stat:hover, html[data-kbd] .stat:focus-visible { background: var(--line); }
-.stat-n { color: var(--ink); font-weight: 600; }
 
 .act-bookmark.act-on { color: var(--act-like); }
 .act-bookmark.act-on .icon { fill: currentColor; }
@@ -885,3 +881,18 @@ button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .media-ask-wrap > a { display: none; }
 /* image avec dimensions annoncées : la hauteur suit le rapport largeur/hauteur (place réservée avant le chargement) */
 .note-img { height: auto; }
+/* placement d'un bouton seul dans une fenêtre : centré (.btn-center) ou aligné sur le bord droit du champ (.btn-end) */
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) :is(.login-page, .login-field, .login-stack, .nc-body, .nm-page) > .btn.btn-center { justify-self: center; align-self: center; }
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) :is(.login-page, .login-field, .login-stack, .nc-body, .nm-page) > .btn.btn-end { justify-self: end; margin-left: auto; }
+
+/* Barre d'actions : 4 px sous le corps de la note (le corps laisse 8 px) ; collée aux statistiques dans la note ouverte */
+.note-body + .note-actions { margin-top: -4px; }
+
+/* Rangée de chiffres au-dessus de la barre d'icônes : mêmes six colonnes de 40 px, 24 px de haut, chiffres alignés en bas, 4 px sous le corps de la note ; zone tactile étendue de 8 px vers le haut */
+.note-counts { display: flex; justify-content: space-between; align-items: flex-end; height: 24px; margin-top: -4px; padding: 0; }
+.note-counts .cn { position: relative; flex: none; width: 40px; height: 24px; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 3px; border: 0; border-radius: var(--r-lg); background: none; color: var(--ink); font: inherit; font-size: .85rem; font-weight: 600; line-height: 1; }
+.note-counts .cn-zero { color: var(--muted); font-weight: 400; }
+.note-counts button.cn { cursor: pointer; }
+.note-counts button.cn::after { content: ''; position: absolute; inset: -8px 0 0 0; }
+@media (hover: hover) { .note-counts button.cn:hover { background: var(--line); } }
+html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
