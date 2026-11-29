@@ -76,7 +76,7 @@ export function renderFeed(main, params = []) {
     main.replaceChildren(pageTitle('nav.feed'),
       ...(session ? [] : [el('p', {}, t('feed.global'))]),
       reload, pill, holder, list, auto.sentinel, auto.endNote, more, ...extra);
-    if (session) mountFeedSwitcher(FEEDS(), following ? 'following' : 'global');
+    if (session) { list.classList.add('notes-top'); mountFeedSwitcher(FEEDS(), following ? 'following' : 'global'); }   // notes-top : la première note touche l'espace de la barre du haut (28 px de padding), sans marge de page en plus
   }
   // Abonnement du fil global : tous tes relais de lecture, ou le seul relais choisi
   const globalSub = (filter, handlers) => {
