@@ -6,7 +6,7 @@ import { renderFeed, placeholder } from './ui/feed.js';
 import { renderProfile } from './ui/profile.js';
 import { noteNavigation } from './nav.js';
 import { renderThread } from './ui/thread.js';
-import { renderSettings } from './ui/settings.js';
+import { openSettings } from './ui/settingswin.js';
 import { renderLogin } from './ui/login.js';
 import { loadSession } from './storage/session.js';
 import { restoreRemoteSession, rememberReturnTo, getSigner } from './auth.js';
@@ -37,7 +37,13 @@ const routes = {
   profile: renderProfile,
   note: renderThread,
   bookmarks: renderBookmarks,
-  settings: renderSettings,
+  // Les réglages sont une fenêtre Liquid : une adresse #/settings… ouvre la page d'accueil, remplace l'adresse, puis ouvre la fenêtre
+  settings: async (m, params) => {
+    history.replaceState(null, '', '#/feed');
+    const done = await renderFeed(m, []);
+    openSettings(params);
+    return done;
+  },
   login: renderLogin,
 };
 
@@ -171,6 +177,17 @@ async function boot() {
 
   document.getElementById('skip').addEventListener('click', () => main.focus());
   // Changement de page : les fenêtres Liquid ouvertes se ferment (sauf la composition d'une note), la page s'ouvre en haut
+  // Un lien vers les réglages (menu, accueil…) ouvre la fenêtre sans changer de page
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest?.('a[href^="#/settings"]');
+    if (!a) return;
+    e.preventDefault();
+    const path = a.getAttribute('href').replace(/^#\/settings\/?/, '').split('/').filter(Boolean);
+    document.querySelectorAll('dialog[open]:not(.compose-dialog)').forEach((d) => d.close?.());
+    if (!state.get('session')) { location.hash = '#/login'; return; }
+    openSettings(path, a.isConnected ? a : null);
+  });
   addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]:not(.compose-dialog)').forEach((d) => d.close?.()); noteNavigation(); render(true); });
   render();
 }
