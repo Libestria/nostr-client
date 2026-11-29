@@ -190,13 +190,14 @@ button.act:disabled { cursor: default; opacity: 1; }
 .act-static { cursor: default; }
 .act .icon { flex: none; }
 .act-count:empty, .act-label:empty { display: none; }
-.act-like.act-on { color: var(--act-like); }
+.act-on { color: var(--act-done); }
+.act-like.act-on { color: var(--act-done); }
 .act-like.act-on .icon { fill: currentColor; }
-.act-repost.act-on { color: var(--act-repost); }
+.act-repost.act-on { color: var(--act-done); }
 .act-warn { color: var(--danger, #b91c1c); }
 .act-mute, .act-trash { color: var(--muted); }
 
-.act-bookmark.act-on { color: var(--act-like); }
+.act-bookmark.act-on { color: var(--act-done); }
 .act-bookmark.act-on .icon { fill: currentColor; }
 
 
@@ -907,9 +908,15 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .stats-dialog .sd-link:has(.author:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .stats-dialog .sd-age { color: var(--muted); font-size: .85rem; white-space: nowrap; }
 
+.stats-dialog .sd-two { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); column-gap: .5rem; row-gap: 2px; }
+.stats-dialog .sd-two .sd-right { text-align: right; align-self: center; }
+.stats-dialog .sd-two .sd-age { padding-left: 40px; line-height: 1.3; align-self: start; }
+.stats-dialog .sd-two .sd-msg { margin: 0; max-width: none; text-align: right; font-size: .9rem; line-height: 1.4; color: var(--ink); letter-spacing: 0; overflow-wrap: anywhere; }
 .stats-dialog .sd-react { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .stats-dialog .sd-who { display: grid; gap: 2px; min-width: 0; }
 .stats-dialog .sd-who .sd-age { padding-left: 40px; line-height: 1.2; }
 
-.stats-dialog .sd-zap .sd-react { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.stats-dialog .sd-zap .sd-msg { margin: 6px 0 0; padding-left: 40px; max-width: none; font-size: .9rem; line-height: 1.4; color: var(--ink); letter-spacing: 0; overflow-wrap: anywhere; }
+/* Sélecteur de réaction */
+.react-window .emoji-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; padding: .5rem .75rem 1rem; }
+.react-window .emoji-btn { aspect-ratio: 1; min-height: 40px; padding: 0; border: 0; border-radius: var(--r-md); background: none; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.react-window .emoji-btn:hover, .react-window .emoji-btn:active, html[data-kbd] .react-window .emoji-btn:focus-visible { background: var(--sheet-hover); }
