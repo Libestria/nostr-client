@@ -525,12 +525,12 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 .note-content { position: relative; margin-left: 66px; }
 .note-row { border-bottom: 0; padding-bottom: 14px; }
 .note-row.link-next { padding-bottom: 15px; margin-bottom: -1px; }   /* recouvre d'1 px la note suivante : pas de couture sur le trait */
-.note.link-prev::before { content: ''; position: absolute; left: 32px; top: -1px; width: 2px; height: 11px; background: rgb(127 127 127 / .45); }
+.note.link-prev::before { content: ''; position: absolute; left: 32px; top: -1px; width: 2px; height: 11px; background: var(--thread-line); }
 .note.link-prev { padding-top: 10px; }
 /* Trait de liaison d'une seule pièce : part du bas de l'avatar (56 px) et descend jusqu'au bas de la ligne (rognée par overflow: clip), sans coupure */
 .note-row.link-next { overflow: clip; }
 .note-row.link-next .note-head { position: relative; }
-.note-row.link-next .note-head::after { content: ''; position: absolute; left: 27px; top: 58px; width: 2px; height: 20000px; background: rgb(127 127 127 / .45); pointer-events: none; }
+.note-row.link-next .note-head::after { content: ''; position: absolute; left: 27px; top: 56px; width: 2px; height: 20000px; background: var(--thread-line); pointer-events: none; }
 .thread-flatlist .note-focus { outline: none; }
 /* Espace entre l'indication (repost / réponse) et la note */
 .note-context { margin: 0 0 10px 2px; }
@@ -629,7 +629,7 @@ html, body { height: 100%; overflow: hidden; }
 .login-stack { display: grid; grid-template-columns: 1fr; gap: .75rem; }   /* champ puis bouton pleine largeur */
 
 /* Corps d'une note : tous les blocs (texte, image, vidéo, aperçu de lien, note citée…) sont séparés de 8 px, et de 8 px de l'en-tête et des boutons */
-.note-body { display: flex; flex-direction: column; gap: .5rem; margin-block: .5rem; min-width: 0; }
+.note-body { display: flex; flex-direction: column; gap: .5rem; margin-block: 12px .5rem; min-width: 0; }
 .note-body > :is(.note-text, .note-media, .note-video, .quotes, .link-card-slot, .link-card, .article-card, p, div, a) { margin: 0; }
 .note-body > .link-card-slot:empty { display: none; }
 .note-video { display: block; width: 100%; max-height: 32rem; aspect-ratio: auto 16 / 9; border-radius: 12px; border: 1px solid var(--line); background: rgb(127 127 127 / .16); overflow: hidden; }
@@ -899,7 +899,7 @@ button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .note-counts .cn:first-child::after { left: -5px; }   /* sans dépasser du bord de l'écran */
 @media (hover: hover) { .note-counts button.cn:hover { background: var(--line); } }
 html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
-.note-counts .cn-unit { font-size: 12px; font-weight: 400; color: var(--muted); }
+.note-counts .cn-unit { font-size: 12px; font-weight: 400; color: inherit; }
 .note-counts .cn { white-space: nowrap; }
 
 /* Fenêtres de statistiques : lignes entièrement cliquables (réponses, republications, citations) */
