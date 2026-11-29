@@ -198,6 +198,8 @@
   "react.cat.activities": "Activities",
   "react.cat.objects": "Objects",
   "react.cat.symbols": "Symbols",
+  "note.act.signin": "sign in to act",
+  "note.act.self": "not available on your own notes",
   "react.title": "React",
   "react.with": "React with {e}",
   "react.done": "Reaction sent",

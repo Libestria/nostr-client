@@ -198,6 +198,8 @@
   "react.cat.activities": "Activités",
   "react.cat.objects": "Objets",
   "react.cat.symbols": "Symboles",
+  "note.act.signin": "Connecte-toi pour agir",
+  "note.act.self": "indisponible sur tes propres notes",
   "react.title": "Réagir",
   "react.with": "Réagir avec {e}",
   "react.done": "Réaction envoyée",
