@@ -899,3 +899,17 @@ button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset:
 html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .note-counts .cn-unit { font-size: .7rem; font-weight: 400; color: var(--muted); }
 .note-counts .cn { white-space: nowrap; }
+
+/* Fenêtres de statistiques : lignes entièrement cliquables (réponses, republications, citations) */
+.stats-dialog .sd-link { position: relative; }
+.stats-dialog .sd-link .author::after { content: ''; position: absolute; inset: 0; }
+.stats-dialog .sd-link:hover, .stats-dialog .sd-link:active { background: var(--sheet-hover); }
+.stats-dialog .sd-link:has(.author:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.stats-dialog .sd-age { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+
+.stats-dialog .sd-react { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.stats-dialog .sd-who { display: grid; gap: 2px; min-width: 0; }
+.stats-dialog .sd-who .sd-age { padding-left: 40px; line-height: 1.2; }
+
+.stats-dialog .sd-zap .sd-react { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.stats-dialog .sd-zap .sd-msg { margin: 6px 0 0; padding-left: 40px; max-width: none; font-size: .9rem; line-height: 1.4; color: var(--ink); letter-spacing: 0; overflow-wrap: anywhere; }
