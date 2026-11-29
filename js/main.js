@@ -20,7 +20,7 @@ import { initWallet } from './wallet.js';
 import { initMute } from './mute.js';
 import { initBookmarks } from './bookmarks.js';
 import { initShell } from './ui/shell.js';
-import { initToast } from './ui/toast.js';
+import { initToast, toast } from './ui/toast.js';
 import { initSheetAnim } from './ui/sheetanim.js';
 import { renderBookmarks } from './ui/bookmarks.js';
 import { initNotifications } from './notifications.js';
@@ -92,6 +92,18 @@ async function render(focus = false) {
   if (focus && id === renderId) {
     if (name !== 'note') scrollToTop(false);   // le fil de discussion garde son ancre : la note ciblée
     main.focus({ preventScroll: true });
+  }
+  // Connexion réussie : le message vert vient en dernier, quand les relais sont connus et la page affichée
+  if (id === renderId && state.get('connectedNotice')) {
+    const st = state.get('lists').status;
+    if (st === 'ready' && !gated) {
+      const method = state.get('connectedNotice');
+      state.set('connectedNotice', null);
+      // « Chargement… » reste affiché 0,8 s, puis le message vert prend sa place (5 s)
+      toast(t('state.loading'), { kind: 'info' });
+      setTimeout(() => toast(t(`login.connected.${method}`), { kind: 'ok' }), 800);
+    }
+    else if (st === 'error' || st === 'empty') state.set('connectedNotice', null);
   }
   if (id === renderId) document.dispatchEvent(new Event('app:rendered'));   // la page est prête (le menu des réglages attend ce signal pour confirmer un changement de langue)
 }
