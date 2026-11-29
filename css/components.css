@@ -916,10 +916,17 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .stats-dialog .sd-who { display: grid; gap: 2px; min-width: 0; }
 .stats-dialog .sd-who .sd-age { padding-left: 40px; line-height: 1.2; }
 
-/* Sélecteur de réaction */
-.react-window .emoji-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; padding: .5rem .75rem 1rem; }
-.react-window .emoji-btn { aspect-ratio: 1; min-height: 40px; padding: 0; border: 0; border-radius: var(--r-md); background: none; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+/* Sélecteur de réaction : recherche, récents, courants, catégories séparées par un filet */
+.react-window .emoji-bar { padding: .5rem .75rem; }
+.react-window .emoji-search { width: 100%; box-sizing: border-box; min-height: 40px; padding: 0 .9rem; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 1rem; }
+.react-window .emoji-scroll { max-height: min(62vh, 30rem); overflow-y: auto; overscroll-behavior: contain; padding: 0 .75rem 1rem; }
+.react-window .emoji-sec + .emoji-sec { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--sheet-sep); }
+.react-window .emoji-title { margin: 0 0 .35rem .15rem; font-size: .8rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.react-window .emoji-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; }
+.react-window .emoji-sec { content-visibility: auto; contain-intrinsic-size: auto 12rem; }
+.react-window .emoji-btn { aspect-ratio: 1; min-height: 36px; padding: 0; border: 0; border-radius: var(--r-md); background: none; font-size: 1.5rem; line-height: 1; cursor: pointer; }
 .react-window .emoji-btn:hover, .react-window .emoji-btn:active, html[data-kbd] .react-window .emoji-btn:focus-visible { background: var(--sheet-hover); }
+.react-window .emoji-note { margin: .75rem .25rem; text-align: center; }
 
 /* Lignes « a reposté » / « a commenté » : icône + pastille, durée sous la pastille (alignée à gauche sur elle) */
 .note-context { display: grid; grid-template-columns: auto minmax(0, max-content); justify-content: start; align-items: center; column-gap: .5rem; row-gap: 6px; margin-bottom: 16px; }
