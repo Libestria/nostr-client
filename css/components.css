@@ -337,7 +337,7 @@ html[data-kbd] .searchbox:focus-within { outline: 3px solid var(--focus); outlin
 /* Fil continu (style Nostur) : pas de cartes, un simple filet entre les notes */
 #view > .notes { margin-inline: 0; }
 .notes { display: block; }
-.notes > .note, .note { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 20px 5px 0; }
+.notes > .note, .note { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 28px 5px 0; }
 .note-head { align-items: flex-start; gap: 8px; }
 .author-block { flex: 1; align-items: center; gap: 10px; }
 .avatar-note { width: 48px; height: 48px; }
@@ -892,14 +892,14 @@ button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 /* Rangée de chiffres au-dessus de la barre d'icônes : mêmes six colonnes de 40 px, 24 px de haut, chiffres alignés en bas, 8 px sous le corps de la note ; zone tactile étendue (68 × 36 px) */
 .note-counts { display: flex; justify-content: space-between; align-items: flex-end; height: 24px; margin-top: 0; padding: 0; }
-.note-counts .cn { position: relative; flex: none; width: 40px; height: 24px; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 3px; border: 0; border-radius: var(--r-lg); background: none; color: var(--ink); font: inherit; font-size: .85rem; font-weight: 600; line-height: 1; }
+.note-counts .cn { position: relative; flex: none; width: 40px; height: 24px; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 3px; border: 0; border-radius: var(--r-lg); background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; line-height: 1; }
 .note-counts .cn-zero { color: var(--muted); font-weight: 400; }
 .note-counts button.cn { cursor: pointer; }
 .note-counts button.cn::after { content: ''; position: absolute; inset: -12px -14px 0 -14px; }   /* zone tactile 68 × 36 px : toute la largeur de la colonne, 12 px vers le haut */
 .note-counts .cn:first-child::after { left: -5px; }   /* sans dépasser du bord de l'écran */
 @media (hover: hover) { .note-counts button.cn:hover { background: var(--line); } }
 html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
-.note-counts .cn-unit { font-size: .7rem; font-weight: 400; color: var(--muted); }
+.note-counts .cn-unit { font-size: 12px; font-weight: 400; color: var(--muted); }
 .note-counts .cn { white-space: nowrap; }
 
 /* Fenêtres de statistiques : lignes entièrement cliquables (réponses, republications, citations) */
