@@ -16,7 +16,7 @@ function stackOf(dlg) {
   stack.append(root);
   dlg.append(stack);
   dlg.addEventListener('cancel', (e) => {
-    if (stack.querySelectorAll('.sheet-sub').length) { e.preventDefault(); popPage(dlg); }
+    if (!dlg._direct && stack.querySelectorAll('.sheet-sub').length) { e.preventDefault(); popPage(dlg); }
   });
   return stack;
 }
@@ -29,14 +29,16 @@ export function subMenuRow(ic, label, open) {
 }
 
 // Ouvre une page : { title, body (Node|Node[]), opener (bouton à refocaliser au retour) } → { page, pop }
-export function pushPage(dlg, { title, body, opener = null, instant = false }) {
+// noBack : accès direct à cette page (bouton de la page, adresse) : pas de retour vers les menus du dessous, Échap et ✕ ferment la fenêtre
+export function pushPage(dlg, { title, body, opener = null, instant = false, noBack = false }) {
   const stack = stackOf(dlg);
-  const back = el('button', { type: 'button', class: 'sheet-x sheet-back', 'aria-label': t('menu.back') }, icon('back', 18));
+  const back = noBack ? el('span', { class: 'sheet-back-gap', 'aria-hidden': 'true' }) : el('button', { type: 'button', class: 'sheet-x sheet-back', 'aria-label': t('menu.back') }, icon('back', 18));
+  if (noBack) dlg._direct = true;
   const close = closeButton(t('shell.menu.close'));
   const page = el('div', { class: 'sheet-page sheet-sub', role: 'group', 'aria-label': title });
   page.append(el('div', { class: 'sd-head sheet-subhead' }, back, el('h2', {}, title), close), el('div', { class: 'sheet-scroll' }, ...(Array.isArray(body) ? body : [body])));
   page._opener = opener;
-  back.addEventListener('click', () => popPage(dlg));
+  if (!noBack) back.addEventListener('click', () => popPage(dlg));
   close.addEventListener('click', () => dlg.close());
   const below = stack.lastElementChild;
   if (dlg._navBusy) return { page, pop: () => popPage(dlg) };
@@ -45,7 +47,7 @@ export function pushPage(dlg, { title, body, opener = null, instant = false }) {
     below.setAttribute('inert', '');
     below.hidden = true;
     // Au clavier : focus sur « retour » ; au toucher : sur la page elle-même, sans anneau visible
-    if (keyboardActive()) back.focus({ preventScroll: true });
+    if (keyboardActive() && !noBack) back.focus({ preventScroll: true });
     else { page.tabIndex = -1; page.focus({ preventScroll: true }); }
   };
   if (reduced() || instant) show();
