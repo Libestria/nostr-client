@@ -933,3 +933,12 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .note-context > .icon { grid-column: 1; grid-row: 1; }
 .note-context > .ctx-pill { grid-column: 2; grid-row: 1; justify-self: start; width: max-content; max-width: 100%; }
 .note-context .ctx-age { grid-column: 2; grid-row: 2; font-size: .75rem; line-height: 1; padding-left: 3px; color: var(--muted); }
+
+/* Bouton d'action inactif (lecture seule, ou zap sur sa propre note) : icône grisée */
+.act-static:not(.act-on) { color: var(--muted); }
+
+/* Fenêtre des réglages : contenu des rubriques */
+.settings-win .settings-body { padding: .75rem var(--sheet-side) 1rem; }
+.settings-win .settings-body > :first-child { margin-top: 0; }
+.settings-win .relay-list .list-title { display: none; }
+.settings-win .sheet-sub { overflow-y: auto; }
