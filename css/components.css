@@ -804,12 +804,12 @@ body.signed-out .nav { display: none; }
 .p-page > .p-head, .p-page > .status { margin-inline: 5px; }
 
 
-/* Flux d'un relais : bouton « Retour » flottant, espace réservé en haut de page pour la première note */
-.relay-back { position: fixed; z-index: 8; top: calc(var(--topbar-h, 52px) + 10px); left: 10px; height: 36px; padding: 0 14px 0 8px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: var(--sheet-bg, var(--surface)); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
-#view > .relay-gap { height: 36px; margin: 0; }
-#view > .relay-back { margin: 0; }
-@media (min-width: 44rem) { .relay-back { left: max(10px, calc((100vw - 44rem) / 2 + 10px)); } }
-@media (min-width: 75rem) { body.has-sidebar .relay-back { left: calc(17rem + max(10px, (100vw - 17rem - 44rem) / 2 + 10px)); } }
+/* Toutes les pages : bouton « Retour » flottant, espace réservé en haut de page pour la première note */
+.page-back { position: fixed; z-index: 8; top: calc(var(--topbar-h, 52px) + 10px); left: 10px; height: 36px; padding: 0 14px 0 8px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: var(--sheet-bg, var(--surface)); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+#view > .page-gap { height: 36px; margin: 0; }
+#view > .page-back { margin: 0; }
+@media (min-width: 44rem) { .page-back { left: max(10px, calc((100vw - 44rem) / 2 + 10px)); } }
+@media (min-width: 75rem) { body.has-sidebar .page-back { left: calc(17rem + max(10px, (100vw - 17rem - 44rem) / 2 + 10px)); } }
 .compose-dialog .sd-head .btn:not(.btn-primary) { background: none; border: 1px solid var(--sheet-edge-strong); }
 
 /* Boutons ronds Zapper et Message : fond plein, comme Suivre */
