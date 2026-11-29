@@ -583,5 +583,13 @@
   "profile.relays.dm": "Relais de messagerie privée",
   "people.remove": "Retirer",
   "people.confirm": "Confirmer",
-  "profile.deleted": "Compte supprimé"
+  "profile.deleted": "Compte supprimé",
+  "feed.tag.title": "Hashtag",
+  "feed.tag.confirm": "Lire le flux de #{tag} ?",
+  "feed.tag.text": "L’application va interroger tes relais et des relais publics pour afficher les notes qui utilisent ce hashtag.",
+  "feed.tag.ip": "Chaque relais interrogé voit ton adresse IP et le hashtag recherché.",
+  "feed.tag.go": "Lire le flux",
+  "feed.tag.cancel": "Annuler",
+  "feed.tag.empty": "Aucune note trouvée avec ce hashtag.",
+  "feed.tag.invalid": "Hashtag invalide."
 }

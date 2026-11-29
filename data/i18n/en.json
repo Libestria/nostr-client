@@ -583,5 +583,13 @@
   "profile.relays.dm": "Private messaging relays",
   "people.remove": "Remove",
   "people.confirm": "Confirm",
-  "profile.deleted": "Deleted account"
+  "profile.deleted": "Deleted account",
+  "feed.tag.title": "Hashtag",
+  "feed.tag.confirm": "Read the #{tag} feed?",
+  "feed.tag.text": "The app will query your relays and some public relays to show notes using this hashtag.",
+  "feed.tag.ip": "Each queried relay sees your IP address and the hashtag you searched for.",
+  "feed.tag.go": "Read feed",
+  "feed.tag.cancel": "Cancel",
+  "feed.tag.empty": "No notes found with this hashtag.",
+  "feed.tag.invalid": "Invalid hashtag."
 }
