@@ -22,6 +22,7 @@ import { icon } from './icons.js';
 import { openStatsDialog } from './statsdialog.js';
 import { openNoteMenu } from './notemenu.js';
 import { mediaBox } from './media.js';
+import { confirmTagFeed } from './tagfeed.js';
 import { isMuted } from '../mute.js';
 import { getPreview, previewsEnabled } from '../linkpreview.js';
 import { previewLinkUrls } from '../nostr/linkpreview.js';
@@ -153,7 +154,11 @@ function renderTokens(tokens, { hideRefs = false } = {}) {
       }
       case 'note': return hideRefs ? null : el('a', { class: 'note-ref', href: noteHref(tk.id) }, t('note.ref'));
       case 'addr': return hideRefs ? null : t('note.ref');
-      case 'hashtag': return el('span', { class: 'hashtag' }, `#${tk.tag}`);
+      case 'hashtag': {
+        const b = el('button', { type: 'button', class: 'hashtag' }, `#${tk.raw ?? tk.tag}`);
+        b.addEventListener('click', (e) => { e.stopPropagation(); confirmTagFeed(tk.tag, b); });
+        return b;
+      }
       default: return tk.text;
     }
   });

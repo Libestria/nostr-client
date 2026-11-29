@@ -31,7 +31,12 @@ export function renderFeed(main, params = []) {
   // Flux d'un seul relais : #/feed/relay/<adresse> (connexion temporaire, rien n'est enregistré)
   const relayMode = params[0] === 'relay';
   const relayUrl = relayMode ? normalizeRelayUrl(params[1] ?? '') : null;
-  const following = !!session && params[0] !== 'global' && !relayMode;
+  // Flux d'un hashtag : #/feed/tag/<tag> (tes relais + relais d'amorçage, rien n'est enregistré)
+  const tagMode = params[0] === 'tag';
+  const tag = tagMode ? String(params[1] ?? '').toLowerCase() : '';
+  const tagValid = tagMode && /^[\p{L}\p{N}_]{1,100}$/u.test(tag);
+  const following = !!session && params[0] !== 'global' && !relayMode && !tagMode;
+  let tagUrls = [];
 
   const notes = new Map();
   const via = new Map();
@@ -53,14 +58,14 @@ export function renderFeed(main, params = []) {
   const articles = new Map();
   const reposts = new Map();   // id du repost -> { ev (note d'origine), by, at }
   if (!session) extra.push(el('p', {}, el('a', { class: 'btn', href: '#/login' }, t('login.cta'))));
-  if (relayMode) {
+  if (relayMode || tagMode) {
     // Bouton « Retour » flottant (10 px sous la barre du haut, 10 px du bord) ; un espace en haut de page garde la première note sous lui
     const back = el('button', { type: 'button', class: 'relay-back' }, icon('back', 16), el('span', {}, t('feed.relay.back')));
     back.addEventListener('click', () => history.back());
-    const heading = pageTitle('feed.relay.title');
+    const heading = pageTitle(tagMode ? 'feed.tag.title' : 'feed.relay.title');
     main.replaceChildren(heading, back, el('div', { class: 'relay-gap', 'aria-hidden': 'true' }), reload, pill, holder, list, more);
-    if (!relayUrl) { holder.replaceChildren(stateBlock('error', 'feed.relay.invalid')); return undefined; }
-    const label = relayUrl.replace(/^wss:\/\//, '');   // titre : adresse du relais sans wss://
+    if (tagMode ? !tagValid : !relayUrl) { holder.replaceChildren(stateBlock('error', tagMode ? 'feed.tag.invalid' : 'feed.relay.invalid')); return undefined; }
+    const label = tagMode ? `#${tag}` : relayUrl.replace(/^wss:\/\//, '');   // titre : adresse du relais sans wss://
     const bar = document.querySelector('.topbar-title');
     if (bar) bar.textContent = label;
     heading.textContent = label;
@@ -72,7 +77,11 @@ export function renderFeed(main, params = []) {
     if (session) mountFeedSwitcher(FEEDS(), following ? 'following' : 'global');
   }
   // Abonnement du fil global : tous tes relais de lecture, ou le seul relais choisi
-  const globalSub = (filter, handlers) => pool.subscribe([filter], { closeOnEose: true, ...(relayUrl ? { relayFilters: new Map([[relayUrl, [filter]]]) } : {}), ...handlers });
+  const globalSub = (filter, handlers) => {
+    const f = tagMode ? { ...filter, '#t': [tag] } : filter;
+    const targets = tagMode ? tagUrls : relayUrl ? [relayUrl] : null;
+    return pool.subscribe([f], { closeOnEose: true, ...(targets ? { relayFilters: new Map(targets.map((u) => [u, [f]])) } : {}), ...handlers });
+  };
 
   const setHolder = (kind, key) => holder.replaceChildren(...(kind ? [stateBlock(kind, key)] : []));
   const cards = new Map();   // clé -> carte déjà construite (réutilisée à chaque affichage)
@@ -180,7 +189,7 @@ export function renderFeed(main, params = []) {
   function fetchPage(first, only = null) {
     reload.disabled = more.disabled = true;
     const done = () => {
-      if (!got) setHolder('empty', relayMode ? 'feed.relay.empty' : following ? 'feed.followingEmpty' : 'feed.empty');
+      if (!got) setHolder('empty', tagMode ? 'feed.tag.empty' : relayMode ? 'feed.relay.empty' : following ? 'feed.followingEmpty' : 'feed.empty');
       reload.disabled = more.disabled = false;
       if (got) ready = true;
     };
@@ -203,14 +212,22 @@ export function renderFeed(main, params = []) {
   more.addEventListener('click', () => fetchPage(false));
   reload.addEventListener('click', () => { mark = Infinity; fetchPage(true); });
 
-  const stopPublished = state.on('published', (ev) => { if (!relayMode && ev?.kind === 1 && ev.pubkey === session?.pubkey) { mark = Infinity; add(ev); more.hidden = false; } });
+  const stopPublished = state.on('published', (ev) => { if (!relayMode && !tagMode && ev?.kind === 1 && ev.pubkey === session?.pubkey) { mark = Infinity; add(ev); more.hidden = false; } });
   const stopProfiles = onProfiles(() => updateAuthors(list));
 
   // --- démarrage
   if (!following) {
     setHolder('loading', 'state.loading');
-    if (!relayMode) latest({ kinds: [1], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));   // cache : seulement hors flux d'un relais
-    fetchPage(true);
+    if (!relayMode && !tagMode) latest({ kinds: [1], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));   // cache : seulement hors flux d'un relais ou d'un hashtag
+    if (tagMode) {
+      // tes relais de lecture + relais d'amorçage (jamais affichés)
+      const mine = pool.status().filter((r) => r.read && r.scope === 'account').map((r) => r.url);
+      import('../account.js').then((m) => m.bootRelays()).catch(() => []).then((boot) => {
+        if (!alive) return;
+        tagUrls = [...new Set([...mine, ...boot].map(normalizeRelayUrl).filter(Boolean))];
+        fetchPage(true);
+      });
+    } else fetchPage(true);
   } else {
     setHolder('loading', 'state.loading');
     const me = session.pubkey;
@@ -260,7 +277,7 @@ export function renderFeed(main, params = []) {
   }
 
   const noRelays = setTimeout(() => {
-    if (relayMode) { if (!got) setHolder('empty', 'feed.relay.empty'); return; }
+    if (relayMode || tagMode) { if (!got) setHolder('empty', tagMode ? 'feed.tag.empty' : 'feed.relay.empty'); return; }
     if (!got && pool.status().every((r) => r.state !== 'open')) setHolder('error', 'feed.noRelays');
   }, 10000);
 
