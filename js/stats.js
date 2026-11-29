@@ -48,6 +48,6 @@ export function bumpStat(eventId, field) {
   const at = Math.floor(Date.now() / 1000);
   if (field === 'reactions') { s.reactions++; s.reacted = true; if (me) s.reactors.unshift({ from: me, emoji: '+', at }); }
   if (field === 'reposts') { s.reposts++; s.reposted = true; if (me) s.reposters.unshift({ from: me, at }); }
-  if (field === 'replies') s.replies++;
+  if (field === 'replies') { s.replies++; if (me) s.repliers.unshift({ from: me, at }); }
   emit(eventId);
 }
