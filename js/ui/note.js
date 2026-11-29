@@ -385,7 +385,7 @@ function authorBlockSmall(pk) {
 function contextLine(ev, repostedBy, detail, repostedAt = null) {
   // Icône + pilule de l'auteur, durée sous la pilule (sans « il y a »). Le texte (« a reposté » / « a répondu à ») reste lisible pour les lecteurs d'écran.
   const line = (iconName, pk, label, ts) => {
-    const ago = ts ? fullAgo(ts, undefined, t('time.now')) : '';
+    const ago = ts ? agoLabel(ts) : '';
     return el('p', { class: 'note-context' }, icon(iconName, 20), profilePill(pk, `#/profile/${npubEncode(pk)}`),
       el('span', { class: 'sr-only' }, ago ? `${label}, ${ago}` : label), ago ? el('span', { class: 'ctx-age', 'aria-hidden': 'true' }, ago) : null);
   };
