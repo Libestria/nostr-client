@@ -1,7 +1,7 @@
 import { state } from './state.js';
 import { setLang, applyI18n, t } from './i18n.js';
 import { loadSettings } from './storage/settings.js';
-import { stateBlock } from './ui/common.js';
+import { stateBlock, scrollToTop } from './ui/common.js';
 import { renderFeed, placeholder } from './ui/feed.js';
 import { renderProfile } from './ui/profile.js';
 import { noteNavigation } from './nav.js';
@@ -57,6 +57,7 @@ function parseHash() {
 async function render(focus = false) {
   const id = ++renderId;
   if (cleanup) { cleanup(); cleanup = null; }
+  if (focus) scrollToTop(false);   // ouverture d'une page : on part du haut
   const { name, params } = parseHash();
   const view = Object.hasOwn(routes, name) ? routes[name] : null;
   if (view && !OPEN_ROUTES.has(name) && !state.get('session')) {
@@ -82,7 +83,10 @@ async function render(focus = false) {
     console.error(err);
     if (id === renderId) main.replaceChildren(stateBlock('error', 'state.error'));
   }
-  if (focus && id === renderId) main.focus({ preventScroll: true });
+  if (focus && id === renderId) {
+    if (name !== 'note') scrollToTop(false);   // le fil de discussion garde son ancre : la note ciblée
+    main.focus({ preventScroll: true });
+  }
   if (id === renderId) document.dispatchEvent(new Event('app:rendered'));   // la page est prête (le menu des réglages attend ce signal pour confirmer un changement de langue)
 }
 
@@ -166,7 +170,8 @@ async function boot() {
   syncOnline();
 
   document.getElementById('skip').addEventListener('click', () => main.focus());
-  addEventListener('hashchange', () => { noteNavigation(); render(true); });
+  // Changement de page : les fenêtres Liquid ouvertes se ferment (sauf la composition d'une note), la page s'ouvre en haut
+  addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]:not(.compose-dialog)').forEach((d) => d.close?.()); noteNavigation(); render(true); });
   render();
 }
 
