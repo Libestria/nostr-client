@@ -591,5 +591,7 @@
   "feed.tag.go": "Lire le flux",
   "feed.tag.cancel": "Annuler",
   "feed.tag.empty": "Aucune note trouvée avec ce hashtag.",
-  "feed.tag.invalid": "Hashtag invalide."
+  "feed.tag.invalid": "Hashtag invalide.",
+  "feed.end": "Plus aucune note à afficher.",
+  "media.ask": "Afficher le média (économie de données)"
 }
