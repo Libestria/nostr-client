@@ -920,7 +920,7 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .react-window .emoji-bar { padding: .5rem .75rem; }
 .react-window .emoji-search { width: 100%; box-sizing: border-box; min-height: 40px; padding: 0 .9rem; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 1rem; }
 .react-window .emoji-scroll { max-height: min(62vh, 30rem); overflow-y: auto; overscroll-behavior: contain; padding: 0 .75rem 1rem; }
-.react-window .emoji-sec + .emoji-sec { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--sheet-sep); }
+.react-window .emoji-sec + .emoji-sec { margin-top: .6rem; padding-top: var(--lq-gap-before); border-top: 1px solid var(--sheet-sep); }
 .react-window .emoji-title { margin: 0 0 .35rem .15rem; font-size: .8rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
 .react-window .emoji-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; }
 .react-window .emoji-sec { content-visibility: auto; contain-intrinsic-size: auto 12rem; }
@@ -943,18 +943,33 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .settings-win .relay-list .list-title { display: none; }
 
 /* Règle commune des fenêtres Liquid : la barre de titre (titre, retour, ✕ ou boutons) reste fixe quand le contenu défile */
-:is(.note-menu, .compose-dialog) .sd-head { position: sticky; top: 0; z-index: 5; background: var(--sheet-solid); }   /* opaque : le contenu qui défile ne transparaît pas sous le titre */
+/* Barre de titre fixe et transparente : seule la zone .sheet-scroll défile, le contenu est coupé au bord bas de la barre */
+.note-menu:not(.people-window)[open] { display: flex; flex-direction: column; overflow: hidden; }
+.note-menu:not(.people-window) .sheet-pages { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.note-menu:not(.people-window) .sheet-page { display: flex; flex-direction: column; min-height: 0; }
+.note-menu:not(.people-window) .sheet-page[hidden] { display: none; }
+.note-menu .sd-head { flex: none; }
+.sheet-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .stats-dialog .sd-bar { position: sticky; top: 0; z-index: 5; }
 
 /* Règles communes des fenêtres Liquid (suite) : hauteur des lignes, titres de section, texte courant */
-:root { --lq-row: 50px; --lq-row2: 64px; --lq-text: .9375rem; --lq-sec: .8rem; }
+:root { --lq-row: 50px; --lq-row2: 64px; --lq-text: .9375rem; --lq-gap-before: 16px; --lq-gap-after: 8px; }
 /* lignes : simple = 50 px (menus, listes de personnes et de relais), à deux niveaux = 64 px (compteurs) */
 :is(.note-menu, .stats-dialog) :is(.sheet-people li, .sheet-relays li) { min-height: var(--lq-row); box-sizing: border-box; }
 .stats-dialog .sd-item { min-height: var(--lq-row2); box-sizing: border-box; padding-block: 7px; display: flex; flex-direction: column; justify-content: center; }
 .stats-dialog .sd-item.sd-two { display: grid; align-content: center; }
 /* titres de section : un seul style, avec un filet entre deux sections */
-:is(.note-menu, .stats-dialog, .compose-dialog) :is(h3, .sheet-label, .emoji-title, .list-title) { font-size: var(--lq-sec); font-weight: 600; color: var(--muted); letter-spacing: .02em; }
-.note-menu .sheet-rsec + .sheet-rsec { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--sheet-sep); }
+/* titres de section et libellés : un seul style (16 px / 600 / pleine couleur) et un espacement commun (16 px au-dessus, 8 px en dessous) */
+:is(.note-menu, .stats-dialog, .compose-dialog) :is(h3, .sheet-label, .emoji-title, .list-title, .section-title, .field > label, .form > label, .nm-vlabel, .nm-check, .nm-details dt) { font-size: 1rem; font-weight: 600; line-height: 1.5; color: var(--ink); letter-spacing: 0; }
+:is(.note-menu, .stats-dialog, .compose-dialog) :is(h3, .sheet-label, .emoji-title, .list-title, .section-title) { margin: var(--lq-gap-before) 0 var(--lq-gap-after); }
+:is(.note-menu, .stats-dialog, .compose-dialog) :is(h3, .sheet-label, .emoji-title, .list-title, .section-title):first-child { margin-top: 0; }
+:is(.note-menu, .compose-dialog) .field { gap: var(--lq-gap-after); }
+:is(.note-menu, .compose-dialog) .form { gap: var(--lq-gap-before); }
+.note-menu .form > label { display: grid; gap: var(--lq-gap-after); }
+.note-menu .nm-details dt { margin-top: var(--lq-gap-before); }
+.note-menu .nm-details dt:first-child { margin-top: 0; }
+.note-menu .nm-details dt + dd { margin-top: var(--lq-gap-after); }
+.note-menu .sheet-rsec + .sheet-rsec { margin-top: .6rem; padding-top: var(--lq-gap-before); border-top: 1px solid var(--sheet-sep); }
 /* texte courant */
 :is(.note-menu, .stats-dialog, .compose-dialog) :is(p, .hint, .sheet-note):not(.status):not(.nm-msg) { font-size: var(--lq-text); }
 .stats-dialog .sd-item .sd-age { line-height: 1.2; }
