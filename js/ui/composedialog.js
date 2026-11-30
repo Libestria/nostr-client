@@ -10,7 +10,7 @@ export function openCompose({ quote = null, opener = null } = {}) {
   const dlg = el('dialog', { class: 'compose-dialog', 'aria-label': t(quote ? 'note.quote' : 'shell.newPost') });
   const cancel = el('button', { type: 'button', class: 'btn btn-small' }, t('shell.cancel'));
   cancel.addEventListener('click', () => dlg.close());
-  const form = composer({ quote });
+  const form = composer({ quote, onSent: () => dlg.close() });
   const publish = el('button', { type: 'submit', class: 'btn btn-small btn-primary', form: form.id }, t('compose.send'));
   const me = state.get('session')?.pubkey;
   dlg.append(el('div', { class: 'sd-head' }, cancel, publish), el('div', { class: 'compose-row' }, me ? avatarNode(me) : null, form));

@@ -169,9 +169,9 @@ function openRelays({ opener, pubkey, listOf }) {
 // Fenêtre Liquid de l'adresse Lightning : QR code, adresse, copie
 function openLightning(opener, address) {
   const slot = el('div', { class: 'nc-qr' });
-  const copy = el('button', { type: 'button', class: 'btn btn-primary' }, t('profile.ln.copy'));
+  const copy = el('button', { type: 'button', class: 'btn btn-primary btn-center' }, t('profile.ln.copy'));
   copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(address); toast(t('profile.copied'), { kind: 'ok' }); } catch { toast(t('profile.copyFail'), { error: true }); } });
-  const body = el('div', { class: 'nc-body' }, slot, el('code', { class: 'nc-link' }, address), copy);
+  const body = el('div', { class: 'nc-body' }, slot, el('code', { class: 'nc-link nc-center' }, address), copy);
   openSheet({ title: t('profile.ln.title'), opener, body });
   qrSvg(`lightning:${address}`, t('profile.ln.qr')).then((svg) => slot.append(svg)).catch(() => {});   // sans bibliothèque : adresse seule
 }

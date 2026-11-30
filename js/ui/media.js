@@ -57,7 +57,7 @@ async function saveMedia(url, say, done) {
 
 // Menu « … » d'un média : visionneuse, nouvel onglet, copier l'URL, enregistrer.
 export function openMediaMenu(url, kind, opener = null) {
-  const dlg = el('dialog', { class: 'note-menu', 'aria-label': t('media.menu'), tabindex: '-1', autofocus: '' });
+  const dlg = el('dialog', { class: 'note-menu media-menu', 'aria-label': t('media.menu'), tabindex: '-1', autofocus: '' });
   const msg = el('div', { class: 'note-msg', role: 'status' });
   const close = closeButton(t('shell.menu.close'));
   close.addEventListener('click', () => dlg.close());

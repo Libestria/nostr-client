@@ -124,6 +124,7 @@ function buildFab() {
   const refresh = () => { fab.hidden = !(state.get('session') && getSigner()); fab.setAttribute('aria-label', t('shell.newPost')); fab.title = t('shell.newPost'); };
   fab.addEventListener('click', () => openCompose({ opener: fab }));
   state.on('session', refresh);
+  state.on('signerReady', refresh);   // connexion par bunker : le signeur est reconstruit après le premier affichage
   refresh();
 }
 

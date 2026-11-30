@@ -18,6 +18,7 @@ import { chunkAuthors } from '../nostr/outbox.js';
 import { normalizeRelayUrl } from '../nostr/relayurl.js';
 import { autoLoad } from './autoload.js';
 import { backNodes } from './backbutton.js';
+import { signerReady } from '../auth.js';
 
 const PAGE = 30;
 const MAX_SHOWN = 300;
@@ -220,7 +221,8 @@ export function renderFeed(main, params = []) {
   const stopPublished = state.on('published', (ev) => { if (!relayMode && !tagMode && ev?.kind === 1 && ev.pubkey === session?.pubkey) { mark = Infinity; add(ev); auto.shown(); } });
   const stopProfiles = onProfiles(() => updateAuthors(list));
 
-  // --- démarrage
+  // --- démarrage : « Chargement… » reste affiché jusqu'à ce que le signeur distant soit prêt (4 s au plus)
+  function startFeed() {
   if (!following) {
     setHolder('loading', 'state.loading');
     if (!relayMode && !tagMode) latest({ kinds: [1], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));   // cache : seulement hors flux d'un relais (son contenu propre)
@@ -281,6 +283,9 @@ export function renderFeed(main, params = []) {
       },
     });
   }
+  }
+  setHolder('loading', 'state.loading');
+  signerReady(4000).then(() => { if (alive) startFeed(); });
 
   const noRelays = setTimeout(() => {
     if (relayMode || tagMode) { if (!got) setHolder('empty', tagMode ? 'feed.tag.empty' : 'feed.relay.empty'); return; }
