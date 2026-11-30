@@ -37,6 +37,12 @@ const FOLLOWERS_LIMIT = 200;      // demande par relais : au-delà, la liste est
 const COUNT_CAP = 1000;           // « 1000+ » à partir de ce nombre
 
 // Bouton « copier » d'une valeur : confirmation verte, ou erreur rouge
+// Pastille ronde d'un identifiant : l'intitulé n'est plus affiché, il reste en infobulle et en libellé accessible
+function pill(ico, label) {
+  const name = label.replace(/\s*:\s*$/, '');
+  return el('span', { class: 'p-pill', role: 'img', title: name, 'aria-label': name }, icon(ico, 16));
+}
+
 function copyButton(text, label) {
   const b = el('button', { type: 'button', class: 'p-icon', title: label, 'aria-label': label }, icon('copy', 16));
   b.addEventListener('click', async () => {
@@ -275,7 +281,7 @@ export function renderProfile(main, params) {
     const followsListeners = new Set();
 
     // Une ligne « titre / valeur » ; la valeur tient sur une seule ligne (raccourcie au milieu si besoin), suivie d'icônes d'action
-    const idRow = (titleKey, value, actions, ico) => el('div', { class: 'p-row' }, el('dt', {}, icon(ico, 16), t(titleKey)), el('dd', {}, value, ...actions));   // titre et valeur sur la même ligne
+    const idRow = (titleKey, value, actions, ico) => el('div', { class: 'p-row' }, el('dt', {}, pill(ico, t(titleKey))), el('dd', {}, value, ...actions));   // pastille d'icône (intitulé en infobulle et pour les lecteurs d'écran) puis valeur
     const keyRow = (titleKey, full, label, ico) => {
       return idRow(titleKey, el('span', { class: 'p-val p-white', title: full }, full), [copyButton(full, label)], ico);
     };
