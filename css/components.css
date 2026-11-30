@@ -244,11 +244,12 @@ button.act:disabled { cursor: default; opacity: 1; }
 .drawer-sep { height: 0; margin: .4rem .75rem; border-top: 1px solid var(--sheet-sep); }
 .drawer-foot { margin-top: auto; padding: .5rem .5rem calc(.75rem + env(safe-area-inset-bottom, 0)); border-top: 1px solid var(--line); }
 
-.fab { position: fixed; z-index: 11; right: 1rem; bottom: calc(52px + 1rem + env(safe-area-inset-bottom, 0)); width: 56px; height: 56px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 28px; background: var(--accent); color: var(--accent-ink, #fff); box-shadow: 0 4px 14px rgba(0, 0, 0, .45); cursor: pointer; }
+.fab { position: fixed; z-index: 11; right: 10px; bottom: calc(var(--nav-h, 56px) + 10px); width: 56px; height: 56px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--sheet-edge); border-radius: 50%; background: var(--sheet-bg); color: var(--accent); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--sheet-shadow); cursor: pointer; }   /* style Liquid, à 10 px du bord et de la barre du bas */
+@media (hover: hover) { .fab:hover { background: color-mix(in srgb, var(--sheet-bg), var(--sheet-hover)); } }
 .fab[hidden] { display: none; }
 html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 /* « + » : à droite de la colonne centrée */
-.fab { right: max(1rem, calc((100vw - 44rem) / 2 + 1rem)); }
+.fab { right: max(10px, calc((100vw - 44rem) / 2 + 10px)); }
 .compose-dialog { width: min(94vw, 34rem); max-height: 90dvh; padding: 0 1rem calc(var(--win-gap) - 4px); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--ink); overflow-y: auto; }
 .compose-dialog::backdrop { background: rgba(0, 0, 0, .65); }
 .compose-dialog .sd-head { margin: 0 -1rem; }
@@ -461,8 +462,8 @@ html[data-kbd] .searchbox:focus-within { outline: 3px solid var(--focus); outlin
 
 /* Fenêtres : en haut de l'écran, marge de 10 px à gauche, à droite et en haut, 4 coins arrondis */
 .note-menu, .stats-dialog, .compose-dialog {
-  position: fixed; inset: calc(var(--topbar-h, 52px) + 10px) 10px auto 10px; margin: 0; width: auto; max-width: none; height: auto;
-  max-height: calc(100dvh - var(--topbar-h, 52px) - 20px); border: 1px solid var(--sheet-edge); border-radius: 22px; padding-top: 0;
+  position: fixed; inset: calc(env(safe-area-inset-top, 0px) + 10px) 10px auto 10px; margin: 0; width: auto; max-width: none; height: auto;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--nav-h, 56px) - 20px); border: 1px solid var(--sheet-edge); border-radius: 22px; padding-top: 0;
 }
 @media (min-width: 48rem) { .note-menu, .stats-dialog, .compose-dialog { inset-inline: 0; margin-inline: auto; width: min(calc(100% - 20px), 34rem); } }
 /* Grand écran avec barre latérale : les fenêtres sont centrées sur la zone de contenu (à droite de la barre), pas sur tout l'écran */
@@ -591,7 +592,7 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
   body.has-sidebar .topbar { margin-left: 17rem; padding-inline: max(.75rem, calc((100vw - 17rem - 44rem) / 2 + .75rem)); }
   body.has-sidebar .topbar-avatar { display: none; }
   body.has-sidebar .nav { left: 17rem; }
-  body.has-sidebar .fab { right: max(1rem, calc((100vw - 17rem - 44rem) / 2 + 1rem)); }
+  body.has-sidebar .fab { right: max(10px, calc((100vw - 17rem - 44rem) / 2 + 10px)); }
 }
 
 /* Barre du haut de l'accueil : liste déroulante des fils (nom + chevron rond), fenêtre « verre » à l'ouverture */
@@ -660,8 +661,9 @@ html, body { height: 100%; overflow: hidden; }
 .media-more:not([hidden]) { animation: media-more-in .2s ease-out; }
 @keyframes media-more-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .media-more:not([hidden]) { animation: none; } }
-.media-more { position: absolute; top: 10px; right: 10px; z-index: 2; width: 28px; height: 28px; min-width: 28px; min-height: 28px; color: var(--accent); background: rgb(0 0 0 / .45); border: 1px solid var(--accent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.media-more:hover, html[data-kbd] .media-more:focus-visible { background: rgb(0 0 0 / .65); color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.media-box .media-more { position: absolute; top: 3px; right: 3px; z-index: 2; width: 28px; height: 28px; min-width: 28px; min-height: 28px; color: var(--bg); background: var(--ink); border: 1px solid transparent; box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 55%, transparent); }   /* style des boutons ronds du profil + liseré pour rester visible sur tout média */
+html[data-kbd] .media-box .media-more:focus-visible { background: var(--ink); color: var(--bg); }
+@media (hover: hover) { .media-box .media-more:hover { background: var(--ink-2); color: var(--bg); } }
 .sheet-x .icon { display: block; flex: none; }
 /* Visionneuse plein écran */
 .media-viewer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; overflow: hidden; }
@@ -712,7 +714,8 @@ html, body { height: 100%; overflow: hidden; }
 body.signed-out .nav { display: none; }
 .topbar-btn { border: 0; background: none; font: inherit; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 50%; color: var(--accent); text-decoration: none; }
 .topbar-btn[hidden] { display: none; }
-.topbar-gear { margin-left: auto; }
+.topbar-gear { margin-left: auto; margin-right: calc(10px - .75rem); width: 44px; height: 44px; padding: 0; background: var(--ink); color: var(--bg); }   /* même style que les boutons ronds du profil, même taille que l'avatar */
+@media (hover: hover) { .topbar-gear:hover { background: var(--ink-2); } }
 
 /* Page de connexion : logo qui grandit avec l'écran, message d'accueil, bouton « Se connecter » (largeur limitée sur grand écran) */
 .login-logo img { width: 128px; height: 128px; }
@@ -736,10 +739,10 @@ body.signed-out .nav { display: none; }
 /* Page de profil : identifiants (titre au-dessus, valeur sur une ligne), barre de statistiques, notes */
 .p-head { gap: 10px; }
 .p-head .p-stats { margin: 6px 0; }
-.p-ids { display: grid; gap: 2px; margin: 4px 0 0; }
+.p-ids { display: grid; gap: 6px; margin: 4px 0 0; }
 .p-row { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; color: var(--muted); font-size: .9rem; }
-.p-row dt { flex: none; margin: 0; display: inline-flex; align-items: center; gap: 6px; }
-.p-row dt svg { color: var(--muted); flex: none; }
+.p-row dt { flex: none; margin: 0; display: inline-flex; align-items: center; margin-right: 4px; }
+.p-pill { width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--line); color: var(--ink); }
 .p-row dd { flex: 1 1 0; margin: 0; display: flex; align-items: center; gap: 2px; min-width: 0; }
 .p-val { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-white { color: var(--ink); }
@@ -841,8 +844,6 @@ body.signed-out .nav { display: none; }
 /* Boutons ronds de l'en-tête des notes (ouvrir le fil, « … ») : contour sans remplissage, comme Zapper et Message du profil */
 .note-open, .note-more { background: none; border: 1px solid var(--sheet-edge-strong); color: var(--ink); }
 .note-open:hover, .note-more:hover, html[data-kbd] .note-open:focus-visible, html[data-kbd] .note-more:focus-visible { background: none; }
-.media-more { background: rgb(0 0 0 / .45); border: 1px solid var(--accent); color: var(--accent); }
-.media-more:hover, html[data-kbd] .media-more:focus-visible { background: rgb(0 0 0 / .65); color: var(--accent); }
 
 /* Hashtag cliquable : bouton en ligne qui garde l'aspect du texte cyan */
 button.hashtag { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--accent, inherit); cursor: pointer; text-align: inherit; }
