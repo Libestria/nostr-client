@@ -27,5 +27,6 @@ export const state = createStore({
   settings: null, session: null, online: navigator.onLine,
   lists: { status: 'idle', pub: null, search: null, dm: null },   // listes de relais du compte
   listsProgress: { running: false, done: 0, total: 0 },
+  signerReady: false,                                           // signeur distant reconstruit au démarrage (ou aucun à reconstruire)
   published: null,                                              // dernier événement publié par l'utilisateur
 });

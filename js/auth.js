@@ -56,7 +56,18 @@ async function notice(key) {
   try { const { toast } = await import('./ui/toast.js'); const { t } = await import('./i18n.js'); toast(t(key), { error: true }); } catch { /* sans interface */ }
 }
 
-export async function restoreRemoteSession() {
+let restoring = null;
+export function restoreRemoteSession() {
+  restoring = restoreRemote().finally(() => state.set('signerReady', true));   // signale : le bouton « + » et le fil peuvent compter sur le signeur
+  return restoring;
+}
+// Attend (au plus ms) la fin de la reprise du signeur distant ; tout de suite sans connexion distante
+export function signerReady(ms = 4000) {
+  if (!restoring) return Promise.resolve();
+  return Promise.race([restoring, new Promise((r) => setTimeout(r, ms))]);
+}
+
+async function restoreRemote() {
   if (state.get('session')?.method !== 'nip46') return;
   let saved = loadNip46(), fromKept = false;
   if (!saved) {
