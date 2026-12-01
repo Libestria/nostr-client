@@ -2,7 +2,7 @@
 // Module sans DOM ni réseau : il ne produit que des modèles d'événements non signés.
 import { decode } from './nip19.js';
 
-export const MAX_NOTE_CHARS = 10000;
+export const MAX_NOTE_CHARS = 6000;
 const MAX_HASHTAGS = 10;
 const MAX_MENTIONS = 20;
 const HEX64 = /^[0-9a-f]{64}$/;
