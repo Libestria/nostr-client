@@ -348,18 +348,18 @@ export function renderProfile(main, params) {
       b.title = title; b.setAttribute('aria-label', title);
     };
     const follow = el('button', { type: 'button', class: 'p-abtn', disabled: true });
-    setAbtn(follow, 'plus', t('profile.follow'), { fill: true });
+    setAbtn(follow, 'userplus', t('profile.follow'), { fill: true });
     const isFollowingPk = (pk) => !!mine && parseContacts(mine).includes(pk);
     const isFollowing = () => isFollowingPk(pubkey);
     const paintFollow = () => {
       const signer = getSigner();
-      if (!signer) { follow.disabled = true; setAbtn(follow, 'plus', t('profile.follow'), { fill: true }); return; }
+      if (!signer) { follow.disabled = true; setAbtn(follow, 'userplus', t('profile.follow'), { fill: true }); return; }
       const unavailable = mineReady && !mine && mineRelays === 0;
       follow.disabled = busy || (!mine && !mineReady) || unavailable;
       const on = isFollowing() && !confirmEmpty;
       const full = busy ? t('state.loading') : unavailable ? t('profile.follow.unavailable') : confirmEmpty ? t('profile.follow.confirm') : on ? t('profile.unfollow') : t('profile.follow');
       const short = busy ? '…' : confirmEmpty ? t('people.confirm') : on ? t('people.remove') : t('profile.follow');
-      setAbtn(follow, on ? 'userx' : 'plus', short, { fill: !on, title: full });
+      setAbtn(follow, on ? 'userminus' : 'userplus', short, { fill: !on, title: full });
     };
     const repaintFollow = () => { paintFollow(); followWatchers.forEach((fn) => fn()); };
     async function toggleFollow(target) {

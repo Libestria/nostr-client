@@ -99,7 +99,7 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
     const { list, add, addValue } = makeList();
     add('user', withPill('note.viewProfile', author), null, { href: `#/profile/${npubEncode(author)}`, group: 1 });
     if (signer) {
-      const follow = add('users', '', async () => {
+      const follow = add('userplus', '', async () => {
         if (busy || !contacts) return;
         busy = true; paint(); say('lists.publishing');
         try {
@@ -116,10 +116,23 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
       paintFollow = paint;
       function paint() {
         follow.disabled = busy || !contacts;
+        follow.querySelector('svg').replaceWith(icon(isFollowing() ? 'userminus' : 'userplus', 20));
         follow.querySelector('span').replaceChildren(...(followReady && !contacts ? [t('profile.follow.unavailable')]
           : withPill(isFollowing() ? 'note.unfollow' : 'note.follow', author)));
       }
       paint();
+    }
+    if (signer) {
+      const muted = () => muteList().pubkeys.includes(author);
+      add(muted() ? 'eye' : 'userban', withPill(muted() ? 'mute.unmuteNamed' : 'mute.accountNamed', author), async (b) => {
+        b.disabled = true; say('lists.publishing');
+        const wasMuted = muted();
+        try {
+          const res = await editMute([{ type: wasMuted ? 'remove' : 'add', kind: 'pubkey', value: author }]);
+          if (res.ok) { if (wasMuted) done(t('mute.unmuted')); else { dlg.close(); onHidden?.('mute.done'); } }
+          else { b.disabled = false; sayText(t('lists.publish.failed', { ok: res.ok, total: res.total }), 'error'); }
+        } catch { b.disabled = false; say('compose.err.generic', 'error'); }
+      }, { group: 1 });
     }
     const nip05 = nip05Of(author);
     if (nip05) addValue(t('note.author.nip05'), nip05, 2);
@@ -149,6 +162,15 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
     if (typeof navigator.share === 'function') add('send', t('note.share'), async () => {
       try { await navigator.share({ url: linkOf() }); done(t('media.urlShared')); } catch (e) { if (e?.name !== 'AbortError') say('compose.err.generic', 'error'); }
     }, { group: 1 });
+    if (signer && !mine) {
+      add('bubbleoff', t('note.muteThread'), async (b) => {
+        b.disabled = true; say('lists.publishing');
+        try {
+          const res = await editMute([{ type: 'add', kind: 'event', value: ev.id }]);
+          if (res.ok) { dlg.close(); onHidden?.('mute.threadDone'); } else { b.disabled = false; sayText(t('lists.publish.failed', { ok: res.ok, total: res.total }), 'error'); }
+        } catch { b.disabled = false; say('compose.err.generic', 'error'); }
+      }, { group: 1 });
+    }
     openPage(t('note.sec.note'), [list, newMsg()], node);
   };
 
@@ -193,30 +215,6 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
     openPage(t('note.republish.title'), [list, newMsg()], node);
   };
 
-  // ── Modération (compte connecté, note d'un autre) ──
-  const moderationPage = (node) => {
-    const { list, add } = makeList();
-    const muted = () => muteList().pubkeys.includes(author);
-    add(muted() ? 'eye' : 'userban', withPill(muted() ? 'mute.unmuteNamed' : 'mute.accountNamed', author), async (b) => {
-      b.disabled = true; say('lists.publishing');
-      const wasMuted = muted();
-      try {
-        const res = await editMute([{ type: wasMuted ? 'remove' : 'add', kind: 'pubkey', value: author }]);
-        if (res.ok) { if (wasMuted) done(t('mute.unmuted')); else { dlg.close(); onHidden?.('mute.done'); } }
-        else { b.disabled = false; sayText(t('lists.publish.failed', { ok: res.ok, total: res.total }), 'error'); }
-      } catch { b.disabled = false; say('compose.err.generic', 'error'); }
-    }, { group: 1 });
-    add('bubbleoff', t('note.muteThread'), async (b) => {
-      b.disabled = true; say('lists.publishing');
-      try {
-        const res = await editMute([{ type: 'add', kind: 'event', value: ev.id }]);
-        if (res.ok) { dlg.close(); onHidden?.('mute.threadDone'); } else { b.disabled = false; sayText(t('lists.publish.failed', { ok: res.ok, total: res.total }), 'error'); }
-      } catch { b.disabled = false; say('compose.err.generic', 'error'); }
-    }, { group: 1 });
-    add('lock', t('note.report'), (b) => reportPage(b), { group: 2, sub: true });
-    openPage(t('note.sec.moderation'), [list, newMsg()], node);
-  };
-
   const reportPage = (node) => {
     const radio = (id, key, checked) => {
       const input = el('input', { type: 'radio', name: 'report-scope', id, checked });
@@ -246,7 +244,7 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
   const root = makeList();
   if (!mine) root.add('user', t('note.sec.author'), authorPage, { sub: true });
   root.add('page', t('note.sec.note'), notePage, { sub: true });
-  if (signer && !mine) root.add('lock', t('note.sec.moderation'), moderationPage, { sub: true });
+  if (signer && !mine) root.add('flag', t('note.report'), (b) => reportPage(b), { sub: true });
   if (mine) {
     let armed = false, deleting = false;
     root.add('trash', t('note.deleteMine'), async (b) => {
