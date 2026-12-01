@@ -335,12 +335,12 @@ function quoteSlot(ref) {
 
 // Corps d'une note : le texte et les contenus insérés (images, cartes des notes citées, aperçu de chaque lien) dans l'ordre
 // exact où l'auteur les a placés. Un contenu inséré coupe le texte en paragraphes.
-function renderBody(text, tags = null) {
+function renderBody(text, tags = null, { links = true } = {}) {
   const dims = imetaDims(tags);
   const tokens = tokenizeContent(text);
   const cards = new Map(quoteRefs(tokens).map((r) => [r.id ?? `${r.kind}:${r.pubkey}:${r.identifier}`, r]));
   const keyOf = (tk) => (tk.type === 'note' ? tk.id : `${tk.kind}:${tk.pubkey}:${tk.identifier}`);
-  const previewUrls = new Set(previewsEnabled() ? previewLinkUrls(tokens) : []);
+  const previewUrls = new Set(links && previewsEnabled() ? previewLinkUrls(tokens) : []);
   const out = [];
   let inline = [];
   // Chaque ligne vide laissée par l'auteur sépare deux paragraphes ; l'écart entre blocs est géré par le CSS (8 px partout)
@@ -464,23 +464,23 @@ export function noteCard(ev, opts = {}) {
 
 // Options : detail (note ouverte), repostedBy, nested ({ row: true } : ligne compacte du fil plat ou note parente, contenu décalé,
 // sans barre d'actions), actions (barre d'actions), context (ligne « a reposté » / « En réponse à »).
-function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = null, repostedAt = null, nested, actions: withActions = true, context = true } = {}) {
+function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = null, repostedAt = null, nested, actions: withActions = true, context = true, preview = false } = {}) {   // preview : aperçu avant publication (note non signée : ni menu, ni lien, ni carte d'aperçu de lien)
   const row = !!nested?.row;
   const indent = row;
-  const moreBtn = el('button', { type: 'button', class: 'note-more', 'aria-haspopup': 'dialog', 'aria-label': t('menu.note.more'), title: t('menu.note.more') }, icon('more', 20));
-  const openBtn = el('a', { class: 'note-open', href: noteHref(ev.id), 'aria-label': t('note.open'), title: t('note.open') }, icon('thread', 18));
+  const moreBtn = preview ? null : el('button', { type: 'button', class: 'note-more', 'aria-haspopup': 'dialog', 'aria-label': t('menu.note.more'), title: t('menu.note.more') }, icon('more', 20));
+  const openBtn = preview ? null : el('a', { class: 'note-open', href: noteHref(ev.id), 'aria-label': t('note.open'), title: t('note.open') }, icon('thread', 18));
   const text = ev.content;   // contenu affiché en intégralité (flux comme fil)
   const client = clientName(ev);
   const meta = el('p', { class: 'note-meta' },
     el('time', { class: 'note-time', datetime: new Date(ev.created_at * 1000).toISOString() }, agoLabel(ev.created_at)),
     client ? el('span', { class: 'note-client' }, ` ${t('note.via', { client })}`) : null);
-  const body = [el('div', { class: 'note-body' }, ...(ev.kind === ARTICLE_KIND ? articleCard(ev, detail) : renderBody(text, ev.tags)))];
+  const body = [el('div', { class: 'note-body' }, ...(ev.kind === ARTICLE_KIND ? articleCard(ev, detail) : renderBody(text, ev.tags, { links: !preview })))];
   const article = el('article', { class: ['note', detail ? 'note-detail' : '', row ? 'note-row' : ''].filter(Boolean).join(' ') },
-    context ? contextLine(ev, repostedBy, detail || row, repostedAt) : null,
+    context && !preview ? contextLine(ev, repostedBy, detail || row, repostedAt) : null,
     el('div', { class: 'note-head' }, author ? authorBlock(ev.pubkey, meta) : el('span'), detail ? null : openBtn, moreBtn),
     author ? null : meta,
     ...(indent ? [el('div', { class: 'note-content' }, ...body)] : body));
-  moreBtn.addEventListener('click', () => openNoteMenu(ev, { via, opener: moreBtn,
+  moreBtn?.addEventListener('click', () => openNoteMenu(ev, { via, opener: moreBtn,
     onHidden: (key) => article.replaceChildren(el('p', { class: 'hint' }, t(key))),
     onDeleted: () => { article.classList.add('note-deleted'); article.replaceChildren(el('p', { class: 'hint' }, t('note.deleted'))); } }));
   if (withActions && !row) article.append(...noteActions(ev, article, detail, via).filter(Boolean));

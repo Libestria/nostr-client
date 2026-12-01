@@ -77,5 +77,7 @@ export function composer({ reply = null, onPublished, onSent, quote = null } = {
     } catch (err) { showError(err); } finally { busy = false; send.disabled = false; }
   });
   function showError(err) { out.replaceChildren(el('span', { class: 'status status-error' }, t(errorKey(err)))); }
+  form.buildPreview = () => buildNote(area.value, { reply, client: state.get('settings')?.shareClient === false ? null : CLIENT_NAME });   // modèle non signé pour l'aperçu ; lève une erreur si la note est invalide
+  form.countNode = count;   // le compteur peut être déplacé hors du formulaire (pied de la fenêtre de rédaction)
   return form;
 }
