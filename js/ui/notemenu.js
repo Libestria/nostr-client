@@ -138,28 +138,18 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
   // ── Note ──
   const notePage = (node) => {
     const { list, add } = makeList();
+    add('info', t('note.details'), (b) => detailsPage(b), { group: 1, sub: true });
     add('thread', t('note.thread'), null, { href: noteHref(ev.id), group: 1 });
     add('copy', t('note.copyText'), () => copied(ev.content), { group: 1 });
-    add('eye', t('note.json.view'), (b) => {
+    add('json', t('note.json.view'), (b) => {
       const copyBtn = el('button', { type: 'button', class: 'btn btn-primary' }, t('note.copyOne'));
       copyBtn.addEventListener('click', () => copied(JSON.stringify(ev)));
       openPage(t('note.json.title'), [el('pre', { class: 'nm-json' }, JSON.stringify(ev, null, 2)), el('div', { class: 'nm-json-actions' }, copyBtn)], b);
     }, { group: 1, sub: true });
-    add('send', t('note.share'), (b) => sharePage(b), { group: 2, sub: true });
-    add('info', t('note.details'), (b) => detailsPage(b), { group: 2, sub: true });
+    if (typeof navigator.share === 'function') add('send', t('note.share'), async () => {
+      try { await navigator.share({ url: linkOf() }); done(t('media.urlShared')); } catch (e) { if (e?.name !== 'AbortError') say('compose.err.generic', 'error'); }
+    }, { group: 1 });
     openPage(t('note.sec.note'), [list, newMsg()], node);
-  };
-
-  const sharePage = (node) => {
-    const { list, valueRow, sep, add } = makeList();
-    list.append(valueRow(t('note.share.id'), nevent()), valueRow(t('note.share.link'), linkOf()));
-    if (typeof navigator.share === 'function') {
-      sep(1);
-      add('send', t('note.share.action'), async () => {
-        try { await navigator.share({ url: linkOf() }); dlg.close(); } catch { /* annulé : le menu reste ouvert */ }
-      }, { group: 1 });
-    }
-    openPage(t('note.share'), [list, newMsg()], node);
   };
 
   const detailsPage = (node) => {
@@ -168,7 +158,7 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
     const seen = relaysOf(ev, via);
     const dl = el('dl', { class: 'nm-details' }, ...row('note.d.date', new Date(ev.created_at * 1000).toLocaleString(document.documentElement.lang || 'fr')), ...row('note.d.kind', String(ev.kind)),
       ...(seen.length ? [el('dt', {}, t('note.d.seen')), el('dd', {}, ...seen.map((r) => el('div', {}, r.replace(/^wss:\/\//, ''))))] : []));
-    list.append(el('li', { class: 'nm-gap', role: 'presentation' }), valueRow(t('note.d.nevent'), nevent()), valueRow(t('note.d.note1'), noteEncode(ev.id)), valueRow(t('note.d.hex'), ev.id));
+    list.append(el('li', { class: 'nm-gap', role: 'presentation' }), valueRow(t('note.d.nevent'), nevent()), valueRow(t('note.d.note1'), noteEncode(ev.id)), valueRow(t('note.d.hex'), ev.id), valueRow(t('note.share.link'), linkOf()));
     if (mine) add('broadcast', t('note.republish'), (b) => republishPage(b), { group: 1, sub: true });
     const body = [dl, list];
     body.push(newMsg());
