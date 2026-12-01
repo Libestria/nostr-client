@@ -5,9 +5,9 @@ import { el, returnFocus } from './common.js';
 import { composer } from './composer.js';
 import { avatarNode } from './note.js';
 
-// quote : { id, text } pour citer une note ; opener : élément à refocaliser à la fermeture
+// quote : { id, text, label? } pour citer une note (ou un média : label = clé du titre) ; opener : élément à refocaliser à la fermeture
 export function openCompose({ quote = null, opener = null } = {}) {
-  const dlg = el('dialog', { class: 'compose-dialog', 'aria-label': t(quote ? 'note.quote' : 'shell.newPost') });
+  const dlg = el('dialog', { class: 'compose-dialog', 'aria-label': t(quote?.label ?? (quote ? 'note.quote' : 'shell.newPost')) });
   const cancel = el('button', { type: 'button', class: 'btn btn-small' }, t('shell.cancel'));
   cancel.addEventListener('click', () => dlg.close());
   const form = composer({ quote, onSent: () => dlg.close() });

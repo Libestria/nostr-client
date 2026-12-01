@@ -4,8 +4,13 @@ import { t } from '../i18n.js';
 import { el, returnFocus, closeButton, setStatus } from './common.js';
 import { toast } from './toast.js';
 import { icon } from './icons.js';
+import { enableZoom } from './zoom.js';
+import { getSigner } from '../auth.js';
 
 const MAX_SAVE_BYTES = 200 * 1024 * 1024;   // au-delà, on n'essaie pas de télécharger en mémoire : ouverture dans un onglet
+
+// Clé courte et stable d'une adresse (identifiant du brouillon du composeur)
+const urlKey = (u) => { let h = 5381; for (let i = 0; i < u.length; i++) h = ((h * 33) ^ u.charCodeAt(i)) >>> 0; return h.toString(36); };
 
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
@@ -18,11 +23,16 @@ export function openViewer(url, kind, opener = null) {
   close.addEventListener('click', () => dlg.close());
   const media = kind === 'video'
     ? el('video', { class: 'mv-media', src: url, controls: true, autoplay: true, playsinline: true })
-    : el('img', { class: 'mv-media', src: url, alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
+    : el('img', { class: 'mv-media mv-zoomable', src: url, alt: '', decoding: 'async', referrerpolicy: 'no-referrer', draggable: 'false' });
   const stage = el('div', { class: 'mv-stage' }, media);
+  const zoom = kind === 'video' ? null : enableZoom(stage, media);   // pincement, double appui, molette
   media.addEventListener('error', () => stage.replaceChildren(el('a', { class: 'mv-fail', href: url, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, t('media.loadFailed'))));
   dlg.append(close, stage);
-  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target === stage) dlg.close(); });
+  dlg.addEventListener('click', (e) => { if ((e.target === dlg || e.target === stage) && !zoom?.busy()) dlg.close(); });
+  dlg.addEventListener('keydown', (e) => {
+    if (!zoom || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoom.in(); } else if (e.key === '-') { e.preventDefault(); zoom.out(); } else if (e.key === '0') { e.preventDefault(); zoom.reset(true); }
+  });
   dlg.addEventListener('close', () => { if (media instanceof HTMLVideoElement) media.pause(); dlg.remove(); returnFocus(opener); });
   document.body.append(dlg);
   dlg.showModal?.() ?? dlg.setAttribute('open', '');
@@ -55,7 +65,7 @@ async function saveMedia(url, say, done) {
   done('media.downloaded');
 }
 
-// Menu « … » d'un média : visionneuse, nouvel onglet, copier l'URL, enregistrer.
+// Menu « … » d'un média : visionneuse, nouvel onglet, publier dans une note, copier ou partager l'URL, enregistrer.
 export function openMediaMenu(url, kind, opener = null) {
   const dlg = el('dialog', { class: 'note-menu media-menu', 'aria-label': t('media.menu'), tabindex: '-1', autofocus: '' });
   const msg = el('div', { class: 'note-msg', role: 'status' });
@@ -72,7 +82,17 @@ export function openMediaMenu(url, kind, opener = null) {
   };
   row('expand', t('media.viewer'), () => { dlg.close(); openViewer(url, kind, opener); });
   row('external', t('media.newTab'), () => { window.open(url, '_blank', 'noopener,noreferrer'); dlg.close(); });
+  // Publier le média dans une note : le composeur s'ouvre avec l'adresse du média ; il faut une application de signature
+  if (getSigner()) row('quote', t('media.publish'), async () => {
+    const { openCompose } = await import('./composedialog.js');
+    dlg.close();
+    openCompose({ quote: { id: `media-${urlKey(url)}`, text: `\n\n${url}`, label: 'media.publish' }, opener });
+  });
   row('copy', t('media.copyUrl'), async () => (await copy(url)) ? done('note.copied') : say('compose.err.generic', 'error'));
+  // Partager l'adresse : feuille de partage du système, seulement si l'appareil la propose
+  if (typeof navigator.share === 'function') row('send', t('media.shareUrl'), async () => {
+    try { await navigator.share({ url }); done('media.urlShared'); } catch (e) { if (e?.name !== 'AbortError') say('compose.err.generic', 'error'); }
+  });
   row('download', t('media.save'), async (b) => { b.disabled = true; try { await saveMedia(url, say, done); } finally { b.disabled = false; } });
   dlg.append(el('div', { class: 'sd-head' }, el('h2', {}, t('media.menu')), close), list, msg);
   dlg.addEventListener('close', () => { dlg.remove(); returnFocus(opener); });

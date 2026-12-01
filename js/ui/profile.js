@@ -40,7 +40,7 @@ const COUNT_CAP = 1000;           // « 1000+ » à partir de ce nombre
 // Pastille ronde d'un identifiant : l'intitulé n'est plus affiché, il reste en infobulle et en libellé accessible
 function pill(ico, label) {
   const name = label.replace(/\s*:\s*$/, '');
-  return el('span', { class: 'p-pill', role: 'img', title: name, 'aria-label': name }, icon(ico, 16));
+  return el('span', { class: 'p-pill', role: 'img', title: name, 'aria-label': name }, icon(ico, 14));
 }
 
 function copyButton(text, label) {
