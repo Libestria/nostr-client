@@ -23,6 +23,8 @@
 | 57 | Zaps | Reçus vérifiés (clé du fournisseur, montant) |
 | 59 | Gift wrap | Clé éphémère par message |
 | 65 | Relais (kind 10002) | Modèle outbox |
+| 92 | Métadonnées de médias (imeta) | Ajoutées aux notes avec un média envoyé ; dimensions lues par le fil |
+| Blossom | BUD-02 / BUD-11 (envoi, autorisation kind 24242), BUD-04 (copie), BUD-03 (liste kind 10063) | Liste ordonnée avec repli ; copie facultative ; liste publiable et récupérable sur action explicite |
 
-Non pris en charge en v1 : Blossom / NIP-96 (téléversement), aperçus de liens, QR code de facture, NIP-04 pour NWC.
+Non pris en charge en v1 : NIP-96, lecture de secours Blossom côté fil, aperçus de liens, QR code de facture, NIP-04 pour NWC.
 Les NIP évoluent : revérifier cette liste à chaque version.
