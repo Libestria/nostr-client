@@ -338,10 +338,16 @@ html[data-kbd] .searchbox:focus-within { outline: 3px solid var(--focus); outlin
 .compose-dialog .composer textarea { border: 0; background: none; padding: .25rem 0; min-height: 8rem; resize: none; }
 .compose-count { margin-left: auto; color: var(--muted); font-size: .8rem; }
 .compose-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 1.1rem; border-bottom: 1px solid var(--sheet-sep); }
-.compose-foot { flex: none; padding: .5rem 1.1rem 1rem; }
+.compose-foot { flex: none; display: flex; justify-content: flex-end; padding: .5rem 1.1rem 1rem; }
 .compose-foot .compose-count { margin: 0; }
+.media-sync { margin-top: 1rem; }
+.media-confirm { margin-top: .75rem; }
+.compose-tools { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.compose-media { display: inline-flex; align-items: center; gap: .35rem; }
+.compose-count.count-warn { color: var(--warn); }
+.compose-count.count-max { color: var(--danger); }
 .compose-row[hidden], .compose-preview[hidden] { display: none; }
-.compose-preview { padding: calc(var(--win-gap) - .25rem) 1.1rem 0; }
+.compose-preview { padding: calc(var(--win-gap) - .25rem) 1.1rem 0; pointer-events: none; user-select: none; -webkit-user-select: none; }   /* secours si l'attribut inert n'existe pas */
 .compose-preview .note { margin: 0; padding: 0; border: 0; background: none; }
 .btn-primary { background: var(--accent); color: var(--accent-ink, #000); border-color: var(--accent); font-weight: 600; }
 
