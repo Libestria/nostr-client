@@ -13,6 +13,7 @@ import { restoreRemoteSession, rememberReturnTo, getSigner } from './auth.js';
 import { pool } from './relays/pool.js';
 import { putEvent, prune } from './storage/db.js';
 import { loadAccountLists, resetAccount } from './account.js';
+import { initMediaSync } from './mediasync.js';
 import { renderGate } from './ui/gate.js';
 import { renderDms } from './ui/dms.js';
 import { initDms } from './dms.js';
@@ -166,6 +167,7 @@ async function boot() {
   initWallet();
   initMute();
   initBookmarks();
+  initMediaSync();
   initShell();
   initToast();
   initSheetAnim();
