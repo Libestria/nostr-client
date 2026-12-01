@@ -17,6 +17,7 @@ import { planFor } from '../relays/outbox.js';
 import { chunkAuthors } from '../nostr/outbox.js';
 import { normalizeRelayUrl } from '../nostr/relayurl.js';
 import { autoLoad } from './autoload.js';
+import { createPrefetch } from './prefetch.js';
 import { backNodes } from './backbutton.js';
 import { signerReady } from '../auth.js';
 
@@ -44,6 +45,7 @@ export function renderFeed(main, params = []) {
 
   const notes = new Map();
   const via = new Map();
+  const pre = createPrefetch();   // préparation des nouvelles notes du dessus (cartes construites et images chargées avant l'insertion)
   const subs = [];
   let alive = true, got = false, drawTimer = null;
   let oldest = Infinity;                 // mode global
@@ -66,7 +68,7 @@ export function renderFeed(main, params = []) {
   if (relayMode || tagMode) {
     // Bouton « Retour » flottant (10 px sous la barre du haut, 10 px du bord) ; un espace en haut de page garde la première note sous lui
     const heading = pageTitle(tagMode ? 'feed.tag.title' : 'feed.relay.title');
-    main.replaceChildren(heading, ...backNodes('#/feed/global'), reload, pill, holder, list, auto.sentinel, auto.endNote, more);
+    main.replaceChildren(heading, ...backNodes('#/feed/global'), reload, pill, holder, list, pre.stash, auto.sentinel, auto.endNote, more);
     if (tagMode ? !tagValid : !relayUrl) { holder.replaceChildren(stateBlock('error', tagMode ? 'feed.tag.invalid' : 'feed.relay.invalid')); return undefined; }
     const label = tagMode ? `#${tag}` : relayUrl.replace(/^wss:\/\//, '');   // titre : adresse du relais sans wss://
     const bar = document.querySelector('.topbar-title');
@@ -76,7 +78,7 @@ export function renderFeed(main, params = []) {
   } else {
     main.replaceChildren(pageTitle('nav.feed'),
       ...(session ? [] : [el('p', {}, t('feed.global'))]),
-      reload, pill, holder, list, auto.sentinel, auto.endNote, more, ...extra);
+      reload, pill, holder, list, pre.stash, auto.sentinel, auto.endNote, more, ...extra);
     if (session) { list.classList.add('notes-top'); mountFeedSwitcher(FEEDS(), following ? 'following' : 'global'); }   // notes-top : la première note touche l'espace de la barre du haut (28 px de padding), sans marge de page en plus
   }
   // Abonnement du fil global : tous tes relais de lecture, ou le seul relais choisi
@@ -94,22 +96,41 @@ export function renderFeed(main, params = []) {
     if (!alive) return;
     const all = [...notes.values()].map((ev) => ({ ev, at: ev.created_at, by: null, key: ev.id }));
     reposts.forEach((r, key) => { if (r) all.push({ ...r, key }); });
-    const entries = all.filter((e) => e.at <= mark);
-    const held = all.length - entries.length;
-    pill.hidden = held === 0;
-    if (held) pill.textContent = t(held === 1 ? 'feed.newOne' : 'feed.newMany', { n: held >= NEW_CAP ? `${NEW_CAP}+` : String(held) });
-    entries.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
-    const shown = entries.slice(0, MAX_SHOWN);
-    const nodes = shown.map((e) => {
+    const build = (e) => {
       let card = cards.get(e.key);
       if (!card) { card = noteCard(e.ev, { via: via.get(e.ev.id), repostedBy: e.by, repostedAt: e.at, parent: true }); cards.set(e.key, card); }
       return card;
-    });
+    };
+    const entries = [], held = [];
+    let pending = 0;
+    for (const e of all) {
+      if (e.at > mark) { held.push(e); continue; }
+      if (pre.live(e.key) && !pre.ready(e.key, e.ev, build(e))) { pending++; continue; }   // note reçue en direct : elle s'insère quand elle est prête
+      entries.push(e);
+    }
+    pill.hidden = held.length === 0;
+    if (held.length) pill.textContent = t(held.length === 1 ? 'feed.newOne' : 'feed.newMany', { n: held.length >= NEW_CAP ? `${NEW_CAP}+` : String(held.length) });
+    entries.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
+    const shown = entries.slice(0, MAX_SHOWN);
+    const nodes = shown.map(build);
+    const waiting = [...held, ...all.filter((e) => e.at <= mark && pre.live(e.key))];   // retenues derrière la pastille ou en cours de préparation : cartes construites à l'avance
     const keep = new Set(shown.map((e) => e.key));
-    for (const k of cards.keys()) if (!keep.has(k)) cards.delete(k);
+    waiting.forEach((e) => { keep.add(e.key); pre.stage(build(e)); });
+    for (const [k, card] of cards) if (!keep.has(k)) { cards.delete(k); pre.release(card); }
     reconcile(list, nodes);
     updateAuthors(list);
+    pre.refresh();
+    if (pending) scheduleDraw();
   }
+
+  // Événement reçu par la vérification périodique : sa carte est préparée avant d'être affichée
+  const addLive = (ev, relay) => {
+    const fresh = !notes.has(ev.id) && !reposts.has(ev.id);
+    if (fresh) pre.receive(ev.id);
+    const r = add(ev, relay);
+    if (fresh && !notes.has(ev.id) && !reposts.has(ev.id)) pre.drop(ev.id);   // événement écarté : rien à attendre
+    return r;
+  };
 
   function add(ev, relay) {
     if (!alive) return;
@@ -171,7 +192,7 @@ export function renderFeed(main, params = []) {
     if (mark === Infinity && !atTop()) mark = since;   // lecteur plus bas dans le fil : rien ne bouge, la pastille compte
     subs.splice(0, subs.length, ...subs.filter((x) => !x.closed));
     if (!following) {
-      subs.push(globalSub({ kinds: [1], since, limit: 50 }, { onevent: add, oneose: () => { if (atTop()) release(); } }));
+      subs.push(globalSub({ kinds: [1], since, limit: 50 }, { onevent: addLive, oneose: () => { if (atTop()) release(); } }));
       return;
     }
     const byRelay = new Map();
@@ -179,7 +200,7 @@ export function renderFeed(main, params = []) {
       if (!byRelay.has(g.url)) byRelay.set(g.url, []);
       byRelay.get(g.url).push({ kinds: [1, 6, ARTICLE_KIND], authors: [...g.authors], since, limit: 50 });
     });
-    subs.push(pool.subscribe([{ kinds: [1, 6, ARTICLE_KIND] }], { closeOnEose: true, relayFilters: byRelay, onevent: add, oneose: () => { if (atTop()) release(); } }));
+    subs.push(pool.subscribe([{ kinds: [1, 6, ARTICLE_KIND] }], { closeOnEose: true, relayFilters: byRelay, onevent: addLive, oneose: () => { if (atTop()) release(); } }));
   }
   const pollTimer = setInterval(pollNew, POLL_MS);
   const onVisible = () => { if (!document.hidden && Date.now() - lastPoll > 10000) pollNew(); };
@@ -219,7 +240,7 @@ export function renderFeed(main, params = []) {
   reload.addEventListener('click', () => { mark = Infinity; fetchPage(true); });
 
   const stopPublished = state.on('published', (ev) => { if (!relayMode && !tagMode && ev?.kind === 1 && ev.pubkey === session?.pubkey) { mark = Infinity; add(ev); auto.shown(); } });
-  const stopProfiles = onProfiles(() => updateAuthors(list));
+  const stopProfiles = onProfiles(() => { updateAuthors(list); pre.refresh(); if (pre.waiting) scheduleDraw(); });
 
   // --- démarrage : « Chargement… » reste affiché jusqu'à ce que le signeur distant soit prêt (4 s au plus)
   function startFeed() {
