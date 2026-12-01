@@ -250,9 +250,8 @@ button.act:disabled { cursor: default; opacity: 1; }
 html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 /* « + » : à droite de la colonne centrée */
 .fab { right: max(10px, calc((100vw - 44rem) / 2 + 10px)); }
-.compose-dialog { width: min(94vw, 34rem); max-height: 90dvh; padding: 0 1rem calc(var(--win-gap) - 4px); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--ink); overflow-y: auto; }
+.compose-dialog { width: min(94vw, 34rem); max-height: 90dvh; padding: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--ink); }
 .compose-dialog::backdrop { background: rgba(0, 0, 0, .65); }
-.compose-dialog .sd-head { margin: 0 -1rem; }
 
 /* Sous-onglets de l'accueil : texte, trait sous l'onglet actif */
 .tabs { gap: 0; flex-wrap: nowrap; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
@@ -287,7 +286,7 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .settings-menu a span { flex: 1; }
 .settings-menu a .icon:last-child { color: var(--muted); }
 .note-menu .sd-head, .compose-dialog .sd-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
-.note-menu .sd-head h2, .compose-dialog .sd-head h2 { margin: 0; font-size: 1.05rem; }
+.note-menu .sd-head h2 { margin: 0; font-size: 1.05rem; }
 
 /* Profil : avatar qui chevauche la bannière, « Vous suit » */
 .p-id-over { margin-top: -40px; padding-left: 12px; align-items: flex-start; }   /* l'avatar chevauche la bannière ; le nom commence 10 px sous elle (écart de la grille 10 px + marge -40 px + 40 px) */
@@ -332,12 +331,18 @@ html[data-kbd] .searchbox:focus-within { outline: 3px solid var(--focus); outlin
 .searchbox input:focus { outline: 0; }
 
 /* Fenêtre « Nouvelle note » : Annuler / Publier en haut, avatar à gauche, compteur */
-.compose-row { display: flex; align-items: flex-start; gap: .75rem; padding-top: calc(var(--win-gap) - .25rem); }
+.compose-row { display: flex; align-items: flex-start; gap: .75rem; padding: calc(var(--win-gap) - .25rem) 1.1rem 0; }
 .compose-row > .avatar { margin-top: .25rem; }
 .compose-row .composer { flex: 1; min-width: 0; margin-block: 0; }
 .compose-dialog .composer .row .btn { display: none; }
 .compose-dialog .composer textarea { border: 0; background: none; padding: .25rem 0; min-height: 8rem; resize: none; }
 .compose-count { margin-left: auto; color: var(--muted); font-size: .8rem; }
+.compose-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 1.1rem; border-bottom: 1px solid var(--sheet-sep); }
+.compose-foot { flex: none; padding: .5rem 1.1rem 1rem; }
+.compose-foot .compose-count { margin: 0; }
+.compose-row[hidden], .compose-preview[hidden] { display: none; }
+.compose-preview { padding: calc(var(--win-gap) - .25rem) 1.1rem 0; }
+.compose-preview .note { margin: 0; padding: 0; border: 0; background: none; }
 .btn-primary { background: var(--accent); color: var(--accent-ink, #000); border-color: var(--accent); font-weight: 600; }
 
 /* Fil continu (style Nostur) : pas de cartes, un simple filet entre les notes */
@@ -439,7 +444,6 @@ html[data-kbd] .searchbox:focus-within { outline: 3px solid var(--focus); outlin
 .stats-dialog .sd-bar, .compose-dialog .sd-head { background: none; border-bottom: 1px solid var(--sheet-sep); }
 :is(.note-menu .sd-head, .stats-dialog .sd-bar, .compose-dialog .sd-head) .btn { min-height: 32px; padding: 0 .85rem; border: 0; border-radius: 999px; background: var(--sheet-hover); color: var(--ink); }
 :is(.note-menu .sd-head, .stats-dialog .sd-bar, .compose-dialog .sd-head) .btn:hover { background: var(--sheet-sep); }
-.compose-dialog .sd-head .btn-primary { background: var(--accent); color: var(--accent-ink, #000); }
 
 /* Détails (réactions, reposts, citations, zaps) : liste groupée à filets */
 .stats-dialog { width: min(92vw, 28rem); overflow: hidden; }
@@ -829,7 +833,6 @@ body.signed-out .nav { display: none; }
 #view > .page-back { margin: 0; }
 @media (min-width: 44rem) { .page-back { left: max(10px, calc((100vw - 44rem) / 2 + 10px)); } }
 @media (min-width: 75rem) { body.has-sidebar .page-back { left: calc(17rem + max(10px, (100vw - 17rem - 44rem) / 2 + 10px)); } }
-.compose-dialog .sd-head .btn:not(.btn-primary) { background: none; border: 1px solid var(--sheet-edge-strong); }
 
 /* Boutons ronds Zapper et Message : fond plein, comme Suivre */
 .p-rbtn { background: var(--ink); border-color: transparent; color: var(--bg); }
@@ -889,7 +892,7 @@ button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 /* Titres principaux des fenêtres Liquid : dégradé Libestria (--grad-title, selon le thème) */
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  :is(.note-menu .sd-head, .stats-dialog .sd-bar) h2 { background-image: var(--grad-title); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; padding-block: .1em; }
+  :is(.note-menu .sd-head, .stats-dialog .sd-bar, .compose-dialog .sd-head) h2 { background-image: var(--grad-title); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; padding-block: .1em; }
 }
 
 /* Chargement automatique : repère invisible sous la liste, message de fin de flux */
@@ -966,11 +969,11 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 
 /* Règle commune des fenêtres Liquid : la barre de titre (titre, retour, ✕ ou boutons) reste fixe quand le contenu défile */
 /* Barre de titre fixe et transparente : seule la zone .sheet-scroll défile, le contenu est coupé au bord bas de la barre */
-.note-menu:not(.people-window)[open] { display: flex; flex-direction: column; overflow: hidden; }
+:is(.note-menu:not(.people-window), .compose-dialog)[open] { display: flex; flex-direction: column; overflow: hidden; }
 .note-menu:not(.people-window) .sheet-pages { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .note-menu:not(.people-window) .sheet-page { display: flex; flex-direction: column; min-height: 0; }
 .note-menu:not(.people-window) .sheet-page[hidden] { display: none; }
-.note-menu .sd-head { flex: none; }
+:is(.note-menu, .compose-dialog) .sd-head { flex: none; }
 .sheet-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .stats-dialog .sd-bar { position: sticky; top: 0; z-index: 5; }
 
