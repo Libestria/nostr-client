@@ -1,6 +1,6 @@
 // Normalise une adresse de relais et refuse celles qui visent le réseau local
 // (une liste de relais hostile ne doit pas faire sonder l'intranet de l'utilisateur).
-function isPrivateIPv4(h) {
+export function isPrivateIPv4(h) {
   const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
   if (!m) return false;
   const [a, b] = [Number(m[1]), Number(m[2])];
