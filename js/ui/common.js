@@ -24,6 +24,17 @@ export function stateBlock(kind, key, vars) {
 
 // Conteneur de défilement : la zone entre les barres fixes défile seule (sa barre de défilement ne passe pas sous les barres).
 export const scroller = () => (typeof document !== 'undefined' ? document.querySelector('.app') : null);
+// Image proche de l'écran : elle se charge dès qu'elle est à moins d'un écran et demi (au-dessus ou en dessous). Le chargement
+// paresseux du navigateur seul se déclenche trop tard : l'image apparaîtrait après la note, dans la partie visible.
+let nearIO = null;
+export function nearImg(img) {
+  if (typeof IntersectionObserver !== 'function') return img;
+  nearIO ??= new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (e.isIntersecting) { e.target.loading = 'eager'; nearIO.unobserve(e.target); }
+  }), { root: scroller(), rootMargin: '150% 0px' });
+  nearIO.observe(img);
+  return img;
+}
 export const scrollTopNow = () => scroller()?.scrollTop ?? window.scrollY;
 export function scrollToTop(smooth = true) {
   const s = scroller(), opts = { top: 0, behavior: smooth ? 'smooth' : 'auto' };

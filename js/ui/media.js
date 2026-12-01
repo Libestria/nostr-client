@@ -1,7 +1,7 @@
 // Médias d'une note (images, vidéos) : visionneuse plein écran et menu « … » (fenêtres natives <dialog>).
 // Aucun contenu externe n'est inséré en HTML : le média est un élément <img> / <video> créé par el().
 import { t } from '../i18n.js';
-import { el, returnFocus, closeButton, setStatus } from './common.js';
+import { el, returnFocus, closeButton, setStatus, nearImg } from './common.js';
 import { toast } from './toast.js';
 import { icon } from './icons.js';
 import { enableZoom } from './zoom.js';
@@ -83,7 +83,7 @@ export function openMediaMenu(url, kind, opener = null) {
   row('expand', t('media.viewer'), () => { dlg.close(); openViewer(url, kind, opener); });
   row('external', t('media.newTab'), () => { window.open(url, '_blank', 'noopener,noreferrer'); dlg.close(); });
   // Publier le média dans une note : le composeur s'ouvre avec l'adresse du média ; il faut une application de signature
-  if (getSigner()) row('quote', t('media.publish'), async () => {
+  if (getSigner()) row('imageplus', t('media.publish'), async () => {
     const { openCompose } = await import('./composedialog.js');
     dlg.close();
     openCompose({ quote: { id: `media-${urlKey(url)}`, text: `\n\n${url}`, label: 'media.publish' }, opener });
@@ -110,7 +110,7 @@ export function mediaBox(url, kind, fallback, dim = null) {
     node = el('video', { class: 'note-video', src: `${url.split('#')[0]}#t=0.1`, controls: true, playsinline: true, preload: 'metadata' });
     if (dim) node.style.aspectRatio = `${dim.w} / ${dim.h}`;   // place réservée avant le chargement
   } else {
-    const img = el('img', { class: 'note-img', src: url, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', ...(dim ? { width: dim.w, height: dim.h } : {}) });   // largeur/hauteur annoncées : la place est réservée avant le chargement
+    const img = nearImg(el('img', { class: 'note-img', src: url, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', ...(dim ? { width: dim.w, height: dim.h } : {}) }));   // largeur/hauteur annoncées : la place est réservée avant le chargement
     node = el('div', { class: 'note-media' }, img);   // un appui sur l'image ne fait rien : tout passe par le menu « … »
   }
   more.hidden = true;   // visible seulement une fois le média chargé (avant, le cadre est vide et le bouton flotterait n'importe où)

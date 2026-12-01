@@ -138,14 +138,15 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
   // ── Note ──
   const notePage = (node) => {
     const { list, add } = makeList();
-    if (signer) add('reply', t('note.quote'), () => {
-      dlg.close();
-      openCompose({ quote: { id: ev.id, text: `\n\nnostr:${nevent()}` }, opener });
-    }, { group: 1 });
     add('thread', t('note.thread'), null, { href: noteHref(ev.id), group: 1 });
     add('copy', t('note.copyText'), () => copied(ev.content), { group: 1 });
-    add('repost', t('note.share'), (b) => sharePage(b), { group: 2, sub: true });
-    add('settings', t('note.details'), (b) => detailsPage(b), { group: 2, sub: true });
+    add('eye', t('note.json.view'), (b) => {
+      const copyBtn = el('button', { type: 'button', class: 'btn btn-primary' }, t('note.copyOne'));
+      copyBtn.addEventListener('click', () => copied(JSON.stringify(ev)));
+      openPage(t('note.json.title'), [el('pre', { class: 'nm-json' }, JSON.stringify(ev, null, 2)), el('div', { class: 'nm-json-actions' }, copyBtn)], b);
+    }, { group: 1, sub: true });
+    add('send', t('note.share'), (b) => sharePage(b), { group: 2, sub: true });
+    add('info', t('note.details'), (b) => detailsPage(b), { group: 2, sub: true });
     openPage(t('note.sec.note'), [list, newMsg()], node);
   };
 
@@ -154,7 +155,7 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
     list.append(valueRow(t('note.share.id'), nevent()), valueRow(t('note.share.link'), linkOf()));
     if (typeof navigator.share === 'function') {
       sep(1);
-      add('repost', t('note.share.action'), async () => {
+      add('send', t('note.share.action'), async () => {
         try { await navigator.share({ url: linkOf() }); dlg.close(); } catch { /* annulé : le menu reste ouvert */ }
       }, { group: 1 });
     }
@@ -168,9 +169,7 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
     const dl = el('dl', { class: 'nm-details' }, ...row('note.d.date', new Date(ev.created_at * 1000).toLocaleString(document.documentElement.lang || 'fr')), ...row('note.d.kind', String(ev.kind)),
       ...(seen.length ? [el('dt', {}, t('note.d.seen')), el('dd', {}, ...seen.map((r) => el('div', {}, r.replace(/^wss:\/\//, ''))))] : []));
     list.append(el('li', { class: 'nm-gap', role: 'presentation' }), valueRow(t('note.d.nevent'), nevent()), valueRow(t('note.d.note1'), noteEncode(ev.id)), valueRow(t('note.d.hex'), ev.id));
-    add('eye', t('note.json.view'), (b) => openPage(t('note.json.title'), el('pre', { class: 'nm-json' }, JSON.stringify(ev, null, 2)), b), { group: 1, sub: true });
-    add('copy', t('note.copyJson'), () => copied(JSON.stringify(ev)), { group: 1 });
-    if (mine) add('send', t('note.republish'), (b) => republishPage(b), { group: 1, sub: true });
+    if (mine) add('broadcast', t('note.republish'), (b) => republishPage(b), { group: 1, sub: true });
     const body = [dl, list];
     body.push(newMsg());
     openPage(t('note.details'), body, node);
@@ -208,7 +207,7 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
   const moderationPage = (node) => {
     const { list, add } = makeList();
     const muted = () => muteList().pubkeys.includes(author);
-    add('mute', withPill(muted() ? 'mute.unmuteNamed' : 'mute.accountNamed', author), async (b) => {
+    add(muted() ? 'eye' : 'userban', withPill(muted() ? 'mute.unmuteNamed' : 'mute.accountNamed', author), async (b) => {
       b.disabled = true; say('lists.publishing');
       const wasMuted = muted();
       try {
@@ -217,7 +216,7 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
         else { b.disabled = false; sayText(t('lists.publish.failed', { ok: res.ok, total: res.total }), 'error'); }
       } catch { b.disabled = false; say('compose.err.generic', 'error'); }
     }, { group: 1 });
-    add('mute', t('note.muteThread'), async (b) => {
+    add('bubbleoff', t('note.muteThread'), async (b) => {
       b.disabled = true; say('lists.publishing');
       try {
         const res = await editMute([{ type: 'add', kind: 'event', value: ev.id }]);
@@ -256,7 +255,7 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
   // ── Racine : 4 rubriques ──
   const root = makeList();
   if (!mine) root.add('user', t('note.sec.author'), authorPage, { sub: true });
-  root.add('thread', t('note.sec.note'), notePage, { sub: true });
+  root.add('page', t('note.sec.note'), notePage, { sub: true });
   if (signer && !mine) root.add('lock', t('note.sec.moderation'), moderationPage, { sub: true });
   if (mine) {
     let armed = false, deleting = false;

@@ -414,7 +414,7 @@ export function renderProfile(main, params) {
         });
         const dm = roundBtn(el('a', { class: 'p-rbtn', href: `#/messages/${npubEncode(pubkey)}` }), 'mail', t('profile.message'));
         const hide = el('button', { type: 'button', class: 'p-abtn' });
-        const paintHide = () => { const m = muteList().pubkeys.includes(pubkey); setAbtn(hide, m ? 'eye' : 'mute', t(m ? 'profile.unhide' : 'profile.hide'), { fill: m, title: t(m ? 'mute.unmute' : 'mute.account') }); };
+        const paintHide = () => { const m = muteList().pubkeys.includes(pubkey); setAbtn(hide, m ? 'eye' : 'userban', t(m ? 'profile.unhide' : 'profile.hide'), { fill: m, title: t(m ? 'mute.unmute' : 'mute.account') }); };
         paintHide();
         stops.push(state.on('mute', paintHide));
         hide.addEventListener('click', async () => {

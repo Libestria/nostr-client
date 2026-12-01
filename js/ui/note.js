@@ -9,7 +9,7 @@ import { replyInfo } from '../nostr/noteinfo.js';
 import { fetchRef } from '../embed.js';
 import { buildReaction, buildRepost } from '../nostr/compose.js';
 import { publishEvent } from '../publish.js';
-import { el, shortNpub, fullAgo, clientName } from './common.js';
+import { el, shortNpub, fullAgo, clientName, nearImg } from './common.js';
 import { profilePill } from './pill.js';
 import { checkNip05, cachedNip05 } from '../nip05check.js';
 import { composer, showResult, errorKey } from './composer.js';
@@ -40,7 +40,7 @@ export function fillAuthor(node) {
   if (flag) flag.hidden = !isDeletedAccount(p);
   const av = node.querySelector('.avatar');
   if (av && !av.hidden && p?.picture && state.get('settings')?.loadMedia && !av.firstChild) {
-    const img = el('img', { src: p.picture, alt: '', width: 32, height: 32, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+    const img = nearImg(el('img', { src: p.picture, alt: '', width: 32, height: 32,  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
     img.addEventListener('error', () => img.remove());
     av.append(img);
   }
@@ -50,7 +50,7 @@ export function fillAuthor(node) {
 export function fillAvatar(av) {
   const p = getCached(av.dataset.av);
   if (p?.picture && state.get('settings')?.loadMedia && !av.firstChild) {
-    const img = el('img', { src: p.picture, alt: '', width: 44, height: 44, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+    const img = nearImg(el('img', { src: p.picture, alt: '', width: 44, height: 44,  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
     img.addEventListener('error', () => img.remove());
     av.append(img);
   }
@@ -116,7 +116,7 @@ function authorBlock(pk, meta) {
     const p = getCached(pk);
     name.textContent = p?.displayName || p?.name || shortNpub(pk);
     if (p?.picture && state.get('settings')?.loadMedia && !av.firstChild) {
-      const img = el('img', { src: p.picture, alt: '', width: 56, height: 56, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+      const img = nearImg(el('img', { src: p.picture, alt: '', width: 56, height: 56,  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
       img.addEventListener('error', () => img.remove());
       av.append(img);
     }
@@ -406,7 +406,7 @@ function linkCard(url) {
     const body = el('div', { class: 'lc-body' }, p.title ? el('strong', { class: 'lc-title' }, p.title) : null,
       p.description ? el('span', { class: 'lc-desc' }, p.description) : null, p.host ? el('span', { class: 'lc-host' }, p.host) : null);
     let img = null;
-    if (p.image) { img = el('img', { class: 'lc-img', src: p.image, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }); img.addEventListener('error', () => img.remove()); }
+    if (p.image) { img = nearImg(el('img', { class: 'lc-img', src: p.image, alt: '',  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })); img.addEventListener('error', () => img.remove()); }
     slot.append(el('a', { class: 'link-card', href: url, target: '_blank', rel: 'noopener noreferrer nofollow ugc', 'aria-label': `${t('link.preview')} : ${p.title || p.host}` }, img, body));
   });
   return slot;
@@ -417,7 +417,7 @@ function articleCard(ev, detail) {
   const m = articleMeta(ev);
   const media = state.get('settings')?.loadMedia !== false;
   let img = null;
-  if (m.image && media) { img = el('img', { class: 'lc-img', src: m.image, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }); img.addEventListener('error', () => img.remove()); }
+  if (m.image && media) { img = nearImg(el('img', { class: 'lc-img', src: m.image, alt: '',  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })); img.addEventListener('error', () => img.remove()); }
   const chips = m.tags.length ? el('ul', { class: 'chips' }, ...m.tags.map((x) => el('li', {}, x))) : null;
   const body = el('div', { class: 'lc-body' }, el('strong', { class: 'lc-title lc-title-big' }, m.title || t('article.untitled')),
     m.summary ? el('span', { class: 'lc-desc' }, m.summary) : null, chips);
