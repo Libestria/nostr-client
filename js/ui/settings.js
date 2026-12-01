@@ -11,6 +11,7 @@ import { walletSection } from './wallet.js';
 import { muteSection } from './mute.js';
 import { muteList } from '../mute.js';
 import { backupSection } from './backup.js';
+import { mediaServersSection } from './mediaservers.js';
 import { el, publishKind } from './common.js';
 
 function select(id, labelKey, options, value, onChange) {
@@ -188,6 +189,7 @@ const SECTIONS = [
   { id: 'appearance', icon: 'settings', needs: null },
   { id: 'general', icon: 'search', needs: null },
   { id: 'relays', icon: 'repost', needs: 'session' },
+  { id: 'media', icon: 'imageplus', needs: null },
   { id: 'mute', icon: 'mute', needs: 'session' },
   { id: 'wallet', icon: 'wallet', needs: 'signer' },
   { id: 'backup', icon: 'copy', needs: 'session' },
@@ -233,6 +235,7 @@ export function buildSection(id) {
     const subs = ['accounts', 'words', 'hashtags', 'threads'].map((k) => ({ id: k, label: t(`mute.${k}`, { n: { accounts: m.pubkeys, words: m.words, hashtags: m.hashtags, threads: m.events }[k].length }), build: () => muteSection(k) }));
     return { node: el('p', { class: 'hint' }, t('mute.hint')), subs };
   }
+  if (id === 'media') return { node: mediaServersSection() };
   if (id === 'wallet') return { node: walletSection() };
   return { node: backupSection() };
 }

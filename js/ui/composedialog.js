@@ -5,6 +5,7 @@ import { el, returnFocus, closeButton } from './common.js';
 import { composer, errorKey } from './composer.js';
 import { toast } from './toast.js';
 import { avatarNode, noteCard } from './note.js';
+import { icon } from './icons.js';
 
 // quote : { id, text, label? } pour citer une note (ou un média : label = clé du titre) ; opener : élément à refocaliser à la fermeture
 export function openCompose({ quote = null, opener = null } = {}) {
@@ -17,8 +18,11 @@ export function openCompose({ quote = null, opener = null } = {}) {
   const me = state.get('session')?.pubkey;
   // Aperçu : la note telle qu'elle apparaîtra dans le fil, construite avec le même rendu (rien n'est signé ni envoyé)
   const previewBtn = el('button', { type: 'button', class: 'btn' }, t('compose.preview'));
+  const mediaBtn = el('button', { type: 'button', class: 'btn compose-media', 'aria-label': t('media.add') }, icon('imageplus', 18), el('span', {}, t('media.add.short')));
+  mediaBtn.addEventListener('click', () => form.openPicker());
+  form.onBusy = (b) => { mediaBtn.disabled = b; publish.disabled = b; previewBtn.disabled = b; };
   const row = el('div', { class: 'compose-row' }, me ? avatarNode(me) : null, form);
-  const view = el('div', { class: 'compose-preview', hidden: '' });
+  const view = el('div', { class: 'compose-preview', hidden: '', inert: '' });   // aperçu purement visuel : aucun clic, lien ni bouton
   const scroll = el('div', { class: 'sheet-scroll' }, row, view);
   let previewing = false;
   previewBtn.addEventListener('click', () => {
@@ -32,7 +36,7 @@ export function openCompose({ quote = null, opener = null } = {}) {
     previewing = true; row.hidden = true; view.hidden = false; previewBtn.textContent = t('compose.edit'); scroll.scrollTop = 0;
   });
   dlg.append(el('div', { class: 'sd-head sheet-subhead' }, el('span', { class: 'sheet-back-gap', 'aria-hidden': 'true' }), title, close),
-    el('div', { class: 'compose-bar' }, previewBtn, publish), scroll,
+    el('div', { class: 'compose-bar' }, el('div', { class: 'compose-tools' }, previewBtn, mediaBtn), publish), scroll,
     el('div', { class: 'compose-foot' }, form.countNode));
   dlg.addEventListener('close', () => { dlg.remove(); returnFocus(opener); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });

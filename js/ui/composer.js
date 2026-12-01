@@ -6,6 +6,7 @@ import { buildNote, MAX_NOTE_CHARS, CLIENT_NAME } from '../nostr/compose.js';
 import { publishEvent, republishEvent } from '../publish.js';
 import { el, publishKind } from './common.js';
 import { toast } from './toast.js';
+import { uploadMedia, uploadErrorText } from './upload.js';
 
 const ERR = { EMPTY: 'compose.err.empty', TOO_LONG: 'compose.err.long', PRIVATE_KEY: 'compose.err.private',
   NO_SIGNER: 'lists.err.signer', SIGN_FAILED: 'lists.err.sign', NOT_OWN: 'compose.err.notown' };
@@ -49,16 +50,23 @@ export function composer({ reply = null, onPublished, onSent, quote = null } = {
   const send = el('button', { type: 'submit', class: 'btn' }, t(reply ? 'compose.reply.send' : 'compose.send'));
   const out = el('div', { class: 'compose-result', role: 'status' });
   const count = el('span', { class: 'compose-count', 'aria-hidden': 'true' });
-  const paintCount = () => { count.textContent = `${[...area.value].length} / ${MAX_NOTE_CHARS}`; };
+  const paintCount = () => {
+    const n = [...area.value].length;
+    count.textContent = `${n} / ${MAX_NOTE_CHARS}`;
+    count.classList.toggle('count-warn', n >= MAX_NOTE_CHARS * 0.9 && n < MAX_NOTE_CHARS);   // orange à partir de 90 %, rouge à la limite
+    count.classList.toggle('count-max', n >= MAX_NOTE_CHARS);
+  };
   area.addEventListener('input', paintCount); paintCount();
   const form = el('form', { class: 'composer', id: `composer-form-${id}` },
     el('label', { for: area.id, class: 'sr-only' }, t(reply ? 'compose.reply.label' : 'compose.label')), area, el('div', { class: 'row' }, send, count), out);
   let busy = false;
+  const attachments = new Map();   // adresse → balise imeta des médias envoyés (publiées seulement si l'adresse reste dans le texte)
+  let uploading = false;
   // Succès : le champ est vidé, un message court (vert ; orange si des relais ont refusé) remplace le détail, la fenêtre peut se fermer.
   // Échec : le détail par relais et « Réessayer » restent affichés.
   function finish(res) {
     if (res.ok || res.queued) {
-      area.value = ''; saveDraft(id, ''); paintCount(); out.replaceChildren();
+      area.value = ''; attachments.clear(); saveDraft(id, ''); paintCount(); out.replaceChildren();
       toast(res.queued ? t('compose.queued') : t('lists.published', { ok: res.ok, total: res.total }), { kind: res.queued ? 'info' : res.ok === res.total ? 'ok' : 'warn' });
       if (res.ok) onPublished?.(res);
       onSent?.(res);
@@ -69,15 +77,54 @@ export function composer({ reply = null, onPublished, onSent, quote = null } = {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy || !getSigner()) return;
+    if (uploading) { toast(t('media.busy'), { kind: 'info' }); return; }
     let tpl;
-    try { tpl = buildNote(area.value, { reply, client: state.get('settings')?.shareClient === false ? null : CLIENT_NAME }); } catch (err) { showError(err); return; }
+    try { tpl = buildNote(area.value, { reply, media: [...attachments.values()], client: state.get('settings')?.shareClient === false ? null : CLIENT_NAME }); } catch (err) { showError(err); return; }
     busy = true; send.disabled = true; out.replaceChildren(t('lists.publishing'));
     try {
       finish(await publishEvent(tpl));
     } catch (err) { showError(err); } finally { busy = false; send.disabled = false; }
   });
   function showError(err) { out.replaceChildren(el('span', { class: 'status status-error' }, t(errorKey(err)))); }
-  form.buildPreview = () => buildNote(area.value, { reply, client: state.get('settings')?.shareClient === false ? null : CLIENT_NAME });   // modèle non signé pour l'aperçu ; lève une erreur si la note est invalide
+  form.buildPreview = () => buildNote(area.value, { reply, media: [...attachments.values()], client: state.get('settings')?.shareClient === false ? null : CLIENT_NAME });   // modèle non signé pour l'aperçu ; lève une erreur si la note est invalide
+  // Médias : sélecteur, collage et glisser-déposer. L'adresse du fichier envoyé est insérée à la position du curseur.
+  const picker = el('input', { type: 'file', accept: 'image/*,video/*', multiple: true, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
+  const insertUrl = (url) => {
+    const v = area.value, a = area.selectionStart ?? v.length, b = area.selectionEnd ?? v.length;
+    const before = v.slice(0, a), after = v.slice(b);
+    const text = `${before && !/\s$/.test(before) ? '\n' : ''}${url}${after && !/^\s/.test(after) ? '\n' : ''}`;
+    if ([...(before + text + after)].length > MAX_NOTE_CHARS) throw new Error('TOO_LONG');
+    area.value = before + text + after;
+    const pos = (before + text).length;
+    area.setSelectionRange(pos, pos);
+    area.dispatchEvent(new Event('input'));
+  };
+  async function attach(list) {
+    const files = [...list].filter((f) => f && /^(image|video)\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic|heif|avif|mp4|m4v|mov|webm)$/i.test(f?.name ?? ''));
+    if (!files.length || uploading) return;
+    if (!getSigner()) { toast(t('lists.err.signer'), { kind: 'error' }); return; }
+    uploading = true; form.onBusy?.(true);
+    try {
+      for (const f of files) {
+        try {
+          const r = await uploadMedia(f, { signer: getSigner(), onStatus: (k, v) => out.replaceChildren(t(k, v)) });
+          insertUrl(r.url); attachments.set(r.url, r.tag);
+          const m = r.mirrors;
+          toast(m ? t('media.added.mirror', { server: new URL(r.server).host, ok: m.ok, total: m.total }) : t('media.added', { server: new URL(r.server).host }), { kind: m && m.ok < m.total ? 'warn' : 'ok' });
+        } catch (err) { toast(err?.message === 'TOO_LONG' ? t('compose.err.long') : uploadErrorText(err), { kind: 'error' }); }
+      }
+    } finally { out.replaceChildren(); uploading = false; form.onBusy?.(false); }
+  }
+  picker.addEventListener('change', () => { const f = [...picker.files]; picker.value = ''; attach(f); });
+  area.addEventListener('paste', (e) => {
+    const files = [...(e.clipboardData?.files ?? [])];
+    if (files.some((f) => /^(image|video)\//.test(f.type))) { e.preventDefault(); attach(files); }
+  });
+  form.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types ?? [])].includes('Files')) e.preventDefault(); });
+  form.addEventListener('drop', (e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); attach(e.dataTransfer.files); } });
+  form.append(picker);
+  form.openPicker = () => { if (!getSigner()) { toast(t('lists.err.signer'), { kind: 'error' }); return; } picker.click(); };
+  form.onBusy = null;   // la fenêtre de rédaction y branche l'état des boutons pendant un envoi
   form.countNode = count;   // le compteur peut être déplacé hors du formulaire (pied de la fenêtre de rédaction)
   return form;
 }
