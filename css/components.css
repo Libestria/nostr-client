@@ -308,6 +308,10 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .dm-preview { color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dm-unread .dm-preview { color: var(--ink); font-weight: 600; }
 .pill-inline { position: static; flex: none; }
+/* Compteurs : le navigateur rogne la ligne à la hauteur des chiffres, donc l'encre est centrée dans la pastille (ignoré par les navigateurs qui ne connaissent pas encore text-box) */
+@supports (text-box: trim-both cap alphabetic) and (padding: 1cap) {
+  .pill { height: auto; line-height: normal; padding-block: calc((18px - 1cap) / 2); text-box: trim-both cap alphabetic; }
+}
 .dm-msg { border: 0; border-radius: 18px; padding: .5rem .9rem; }
 .dm-msg:not(.dm-mine) { border-bottom-left-radius: 4px; background: var(--surface); }
 .dm-mine { border-bottom-right-radius: 4px; background: var(--accent); color: var(--accent-ink, #000); }
@@ -416,7 +420,7 @@ html[data-kbd] .searchbox:focus-within { outline: 3px solid var(--focus); outlin
 /* Menu « … » : titre actuel, puis liste groupée */
 .note-menu { width: min(78vw, 19rem); max-height: none; padding: 0; overflow-y: auto; overscroll-behavior: contain; }
 /* Règle unique des fenêtres Liquid : espace sous le filet / au-dessus du premier bloc, et marge latérale */
-:root { --win-gap: 16px; --sheet-space: calc(var(--win-gap) + 1px); --sheet-side: 18px; --sheet-top: var(--win-gap); --win-top-text: calc(var(--win-gap) - 6px); --win-bottom-text: calc(var(--win-gap) - 2px); --sheet-label-size: 1rem; --sheet-label-weight: 600; --sheet-label-color: var(--muted); --sheet-edge-strong: rgb(127 127 127 / .55); }   /* titres de section des fenêtres Liquid : une seule règle (.sheet-label) */   /* --sheet-top : même écart visible quand le bloc commence par un texte (l'interligne ajoute ~3 px) */
+:root { --win-gap: 16px; --sheet-space: calc(var(--win-gap) + 1px); --sheet-side: 18px; --sheet-top: var(--win-gap); --win-top-text: calc(var(--win-gap) - 6px); --win-bottom-text: calc(var(--win-gap) - 2px); --sheet-label-size: 1rem; --sheet-label-weight: 600; --sheet-label-color: var(--label-color); --sheet-edge-strong: rgb(127 127 127 / .55); }   /* titres de section des fenêtres Liquid : une seule règle (.sheet-label) */   /* --sheet-top : même écart visible quand le bloc commence par un texte (l'interligne ajoute ~3 px) */
 .note-menu .sd-head { padding: .7rem .75rem .7rem var(--sheet-side); border-bottom: 1px solid var(--sheet-sep); }
 .note-menu .sd-head h2 { font-size: 1.2rem; font-weight: 600; }
 .nm-list { list-style: none; margin: 0; padding: 0; }
@@ -671,6 +675,9 @@ html[data-kbd] .media-box .media-more:focus-visible { background: var(--ink); co
 .media-viewer::backdrop { background: #000; }
 .mv-stage { flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-width: 0; min-height: 0; }
 .mv-media { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.mv-zoomable { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; cursor: zoom-in; will-change: transform; }
+.mv-stage.mv-zoomed .mv-zoomable { cursor: grab; }
+.mv-zoomable.mv-anim { transition: transform .22s ease; }
 .mv-fail { color: #fff; text-decoration: underline; padding: 1rem; }
 .media-viewer-x { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; z-index: 3; background: rgb(0 0 0 / .6); border-color: rgb(255 255 255 / .35); color: #fff; }
 /* Dans le cadre d'un média, l'image démarre exactement au bord du cadre : le bouton « … » est à 10 px du haut comme de la droite */
@@ -714,7 +721,7 @@ html[data-kbd] .media-box .media-more:focus-visible { background: var(--ink); co
 body.signed-out .nav { display: none; }
 .topbar-btn { border: 0; background: none; font: inherit; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 50%; color: var(--accent); text-decoration: none; }
 .topbar-btn[hidden] { display: none; }
-.topbar-gear { margin-left: auto; margin-right: calc(10px - .75rem); width: 44px; height: 44px; padding: 0; background: var(--ink); color: var(--bg); }   /* même style que les boutons ronds du profil, même taille que l'avatar */
+.topbar-gear { margin-left: auto; margin-right: calc(10px - .75rem); width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; background: var(--ink); color: var(--bg); }   /* même style que les boutons ronds du profil, même taille que l'avatar */
 @media (hover: hover) { .topbar-gear:hover { background: var(--ink-2); } }
 
 /* Page de connexion : logo qui grandit avec l'écran, message d'accueil, bouton « Se connecter » (largeur limitée sur grand écran) */
@@ -742,7 +749,8 @@ body.signed-out .nav { display: none; }
 .p-ids { display: grid; gap: 6px; margin: 4px 0 0; }
 .p-row { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; color: var(--muted); font-size: .9rem; }
 .p-row dt { flex: none; margin: 0; display: inline-flex; align-items: center; margin-right: 4px; }
-.p-pill { width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--line); color: var(--ink); }
+.p-pill { width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--line); color: var(--ink); }
+.p-pill svg { stroke-width: 2; }   /* l'épaisseur du trait (en unités du dessin) augmente un peu pour garder le même poids visuel à 14 px */
 .p-row dd { flex: 1 1 0; margin: 0; display: flex; align-items: center; gap: 2px; min-width: 0; }
 .p-val { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-white { color: var(--ink); }
@@ -969,7 +977,8 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .stats-dialog .sd-item.sd-react { flex-direction: row; align-items: center; justify-content: space-between; }   /* lignes réponses / reposts / citations : nom et ancienneté à gauche */
 /* titres de section : un seul style, avec un filet entre deux sections */
 /* titres de section et libellés : un seul style (16 px / 600 / pleine couleur) et un espacement commun (16 px au-dessus, 8 px en dessous) */
-:is(.note-menu, .stats-dialog, .compose-dialog) :is(h3, .sheet-label, .emoji-title, .list-title, .section-title, .field > label, .form > label, .nm-vlabel, .nm-check, .nm-details dt) { font-size: 1rem; font-weight: 600; line-height: 1.5; color: var(--ink); letter-spacing: 0; }
+:is(.note-menu, .stats-dialog, .compose-dialog) :is(h3, .sheet-label, .emoji-title, .list-title, .section-title, .field > label, .form > label, .nm-vlabel, .nm-check, .nm-details dt) { font-size: 1rem; font-weight: 600; line-height: 1.5; color: var(--label-color); letter-spacing: 0; }
+:is(.note-menu, .stats-dialog, .compose-dialog) :is(.nm-check, .field.check > label) { color: var(--ink); }   /* texte des cases à cocher : reste blanc */
 :is(.note-menu, .stats-dialog, .compose-dialog) :is(h3, .sheet-label, .emoji-title, .list-title, .section-title) { margin: var(--lq-gap-before) 0 var(--lq-gap-after); }
 :is(.note-menu, .stats-dialog, .compose-dialog) :is(h3, .sheet-label, .emoji-title, .list-title, .section-title):first-child { margin-top: 0; }
 :is(.note-menu, .compose-dialog) .field { gap: var(--lq-gap-after); }
