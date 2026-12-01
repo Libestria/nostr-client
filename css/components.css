@@ -279,6 +279,7 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .nm-warn, .nm-warn .icon { color: var(--danger, #fca5a5) !important; }
 .nm-details { margin: .5rem 1rem 0; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: var(--r-md); font-size: .85rem; }
 .nm-details[hidden] { display: none; }
+.nm-json-actions { display: flex; justify-content: flex-end; padding: .25rem 1.1rem .5rem; }
 .nm-details dt { color: var(--muted); margin-top: .35rem; }
 .nm-details dd { margin: 0; overflow-wrap: anywhere; }
 
