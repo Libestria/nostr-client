@@ -42,7 +42,7 @@ function retryMissing(authors) {
     const n = attempts.get(pk) ?? 0;
     if (n >= RETRY_MS.length) continue;
     attempts.set(pk, n + 1);
-    setTimeout(() => { if (!cache.has(pk)) { queue.add(pk); flushTimer ||= setTimeout(flush, 150); } }, RETRY_MS[n]);
+    setTimeout(() => { if (!cache.has(pk)) { queue.add(pk); flushTimer ||= setTimeout(flush, 40); } }, RETRY_MS[n]);
   }
 }
 
@@ -71,5 +71,5 @@ export function requestProfile(pk, { force = false } = {}) {
   if (!/^[0-9a-f]{64}$/.test(pk) || (asked.has(pk) && !force)) return;
   asked.add(pk);
   queue.add(pk);
-  flushTimer ||= setTimeout(flush, 150);
+  flushTimer ||= setTimeout(flush, 40);
 }

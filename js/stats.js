@@ -38,7 +38,7 @@ export function watchStats(eventId, cb) {
   watchers.get(eventId).add(cb);
   if (stats.get(eventId)?.loaded) { emit(eventId); return; }
   pending.add(eventId);
-  timer ||= setTimeout(flush, 400);
+  timer ||= setTimeout(flush, 120);
 }
 
 // Après une action de l'utilisateur : met à jour tout de suite le compteur (sans attendre le relais).
