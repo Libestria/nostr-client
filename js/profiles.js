@@ -14,6 +14,9 @@ let notifyTimer = null;
 
 export const getCached = (pk) => cache.get(pk)?.profile ?? null;
 
+// Tous les profils connus (suggestions de mentions)
+export const cachedProfiles = () => [...cache].map(([pk, v]) => ({ pk, profile: v.profile }));
+
 export function onProfiles(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
 function notify() {
