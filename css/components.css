@@ -1079,14 +1079,10 @@ dialog.compose-dialog.compose-sheet {
 .compose-parent { padding: .5rem 12px 0; }
 .compose-parent[hidden] { display: none; }
 .compose-parent-body { position: relative; }
-.compose-parent.is-clamped .compose-parent-body { max-height: 12.5rem; overflow: hidden; }
-.compose-parent.is-clamped .compose-parent-body { -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
 .compose-parent .note-more, .compose-parent .note-open { display: none; }
-.compose-parent-foot { position: relative; padding: .25rem 0 .5rem 66px; }
-.compose-parent-foot[hidden] { display: none; }
-.compose-parent-foot::before { content: ''; position: absolute; left: 32px; top: 0; bottom: 0; width: 2px; background: var(--thread-line); }
 .compose-row.link-prev { position: relative; padding-left: 23px; }
 .compose-row.link-prev::before { content: ''; position: absolute; left: 44px; top: -1px; width: 2px; height: calc(var(--win-gap) - .25rem + .25rem + 1px); background: var(--thread-line); }
-.reply-to { margin: 0 0 .15rem; color: var(--muted); }
+.reply-to { position: relative; margin: -3px 0 0; padding: .1rem 12px calc(.35rem + 3px) 78px; color: var(--muted); }
+.reply-to::before { content: ''; position: absolute; left: 44px; top: 0; bottom: 0; width: 2px; background: var(--thread-line); }
 .reply-to .mention { color: var(--accent); font-weight: 500; }
 .compose-sheet .cs-right .btn { display: inline-flex; align-items: center; gap: .4rem; }
