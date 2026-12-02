@@ -677,5 +677,6 @@
   "media.srv.confirm": "Confirm",
   "media.srv.cancel": "Cancel",
   "media.srv.imported": "Media servers loaded from your Nostr list ({n}).",
+  "mention.close": "Close suggestions",
   "mention.list": "Account suggestions"
 }

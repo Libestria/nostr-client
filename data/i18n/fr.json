@@ -677,5 +677,6 @@
   "media.srv.confirm": "Confirmer",
   "media.srv.cancel": "Annuler",
   "media.srv.imported": "Serveurs de médias repris de votre liste Nostr ({n}).",
+  "mention.close": "Fermer les suggestions",
   "mention.list": "Suggestions de comptes"
 }
