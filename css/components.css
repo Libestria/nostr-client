@@ -1057,3 +1057,16 @@ dialog.compose-dialog.compose-sheet {
   bottom: 12px; margin: 0 12px 12px; padding: .35rem .6rem .35rem .4rem; border: 1px solid var(--sheet-edge); border-radius: 999px;
   background: color-mix(in srgb, var(--sheet-solid) 82%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--sheet-shadow);
 }
+
+/* Suggestions de comptes (« @… ») : sous le champ ; dans la feuille de rédaction, au-dessus de la pilule */
+.compose-sheet .compose-dock { position: sticky; bottom: 0; z-index: 5; flex: none; }
+.compose-sheet .compose-dock[hidden] { display: none !important; }
+.mention-list { list-style: none; margin: 0 0 6px; padding: 4px; max-height: 15rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--sheet-edge); border-radius: 16px; background: color-mix(in srgb, var(--sheet-solid) 94%, transparent); box-shadow: var(--sheet-shadow); }
+.mention-list[hidden] { display: none; }
+.compose-sheet .mention-list { margin: 0 12px 6px; }
+.mention-opt { display: flex; align-items: center; gap: .6rem; min-height: 48px; padding: .3rem .5rem; border-radius: 12px; cursor: pointer; }
+.mention-opt[aria-selected="true"] { background: var(--line); }
+.mention-opt .avatar { flex: none; }
+.mo-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.mo-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-sub { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
