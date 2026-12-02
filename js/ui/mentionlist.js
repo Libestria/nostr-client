@@ -3,6 +3,7 @@
 import { t } from '../i18n.js';
 import { state } from '../state.js';
 import { el, closeButton } from './common.js';
+import { icon } from './icons.js';
 import { cachedProfiles, requestProfile, onProfiles } from '../profiles.js';
 import { getReplaceable } from '../storage/db.js';
 import { parseContacts } from '../nostr/contacts.js';
@@ -35,7 +36,7 @@ export function attachMentions(area) {
   const list = el('ul', { class: 'mention-list', role: 'listbox', id: `${area.id}-mentions` });
   const word = el('span', { class: 'mention-word', 'aria-hidden': 'true' });
   const closeBtn = closeButton(t('mention.close'), { cls: 'mention-close' });
-  const box = el('div', { class: 'mention-box', hidden: '' }, el('div', { class: 'mention-head' }, word, closeBtn), list);
+  const box = el('div', { class: 'mention-box', hidden: '' }, el('div', { class: 'mention-head' }, el('span', { class: 'mention-pen', 'aria-hidden': 'true' }, icon('pencil', 20)), word, closeBtn), list);
   let items = [], active = 0, token = null, stopProfiles = null, dismissed = null;
   area.setAttribute('aria-controls', list.id); area.setAttribute('aria-autocomplete', 'list'); area.setAttribute('aria-expanded', 'false');
 

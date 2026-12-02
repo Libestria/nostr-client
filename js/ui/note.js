@@ -12,7 +12,7 @@ import { publishEvent } from '../publish.js';
 import { el, shortNpub, fullAgo, clientName, nearImg } from './common.js';
 import { profilePill } from './pill.js';
 import { checkNip05, cachedNip05 } from '../nip05check.js';
-import { composer, showResult, errorKey } from './composer.js';
+import { showResult, errorKey } from './composer.js';
 import { zapPanel } from './zap.js';
 import { watchZaps } from '../zap.js';
 import { watchStats, bumpStat } from '../stats.js';
@@ -228,13 +228,9 @@ function noteActions(ev, article, detail, via) {
       if (res.ok) mark?.(); else b.disabled = false;
     } catch (e) { msg.replaceChildren(el('span', { class: 'status status-error' }, t(errorKey(e)))); b.disabled = false; } finally { busy = false; }
   };
-  let form = null;
   let repliedHere = false;
-  const reply = actionItem({ name: 'reply', label: t('note.reply'), interactive: live, why: needSigner, onClick: () => {
-    if (form) { form.remove(); form = null; return; }
-    form = composer({ reply: ev, onPublished: () => { form?.remove(); form = null; bumpStat(ev.id, 'replies'); repliedHere = true; tag(reply, true, 'note.replied'); } });
-    article.append(form);
-    form.querySelector('textarea').focus();
+  const reply = actionItem({ name: 'reply', label: t('note.reply'), interactive: live, why: needSigner, onClick: (b) => {
+    import('./composedialog.js').then(({ openCompose }) => openCompose({ reply: ev, opener: b, onPublished: () => { bumpStat(ev.id, 'replies'); repliedHere = true; tag(reply, true, 'note.replied'); } }));   // import différé : composedialog.js importe déjà ce module
   } });
   const quote = actionItem({ name: 'quote', label: t('note.quote'), interactive: live, why: needSigner, onClick: (b) => quoteNote(ev, via, b) });
   const repost = actionItem({ name: 'repost', label: t('note.repost'), interactive: live, why: needSigner, onClick: (b) => act(b, () => buildRepost(ev),
