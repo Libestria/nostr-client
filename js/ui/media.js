@@ -86,7 +86,7 @@ export function openMediaMenu(url, kind, opener = null) {
   if (getSigner()) row('imageplus', t('media.publish'), async () => {
     const { openCompose } = await import('./composedialog.js');
     dlg.close();
-    openCompose({ quote: { id: `media-${urlKey(url)}`, text: `\n\n${url}`, label: 'media.publish' }, opener });
+    openCompose({ quote: { id: `media-${urlKey(url)}`, text: `\n\n${url}` }, opener });
   });
   row('copy', t('media.copyUrl'), async () => (await copy(url)) ? done('note.copied') : say('compose.err.generic', 'error'));
   // Partager l'adresse : feuille de partage du système, seulement si l'appareil la propose
