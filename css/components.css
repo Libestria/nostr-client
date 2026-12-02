@@ -1061,9 +1061,12 @@ dialog.compose-dialog.compose-sheet {
 /* Suggestions de comptes (« @… ») : sous le champ ; dans la feuille de rédaction, au-dessus de la pilule */
 .compose-sheet .compose-dock { position: sticky; bottom: 0; z-index: 5; flex: none; }
 .compose-sheet .compose-dock[hidden] { display: none !important; }
-.mention-list { list-style: none; margin: 0 0 6px; padding: 4px; max-height: 15rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--sheet-edge); border-radius: 16px; background: color-mix(in srgb, var(--sheet-solid) 94%, transparent); box-shadow: var(--sheet-shadow); }
-.mention-list[hidden] { display: none; }
-.compose-sheet .mention-list { margin: 0 12px 6px; }
+.mention-box { display: flex; flex-direction: column; margin: 0 0 6px; max-height: calc(var(--vv-h, 100dvh) - env(safe-area-inset-top, 0px) - 9.5rem); min-height: 0; overflow: hidden; border: 1px solid var(--sheet-edge); border-radius: 16px; background: color-mix(in srgb, var(--sheet-solid) 94%, transparent); box-shadow: var(--sheet-shadow); }
+.mention-box[hidden] { display: none; }
+.compose-sheet .mention-box { margin: 0 12px 6px; }
+.mention-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex: none; height: 40px; padding: 0 .4rem 0 .9rem; background: color-mix(in srgb, var(--ink) 14%, var(--sheet-solid)); border-bottom: 1px solid var(--sheet-edge); }
+.mention-word { color: var(--accent, #39c8ff); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention-list { list-style: none; margin: 0; padding: 4px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .mention-opt { display: flex; align-items: center; gap: .6rem; min-height: 48px; padding: .3rem .5rem; border-radius: 12px; cursor: pointer; }
 .mention-opt[aria-selected="true"] { background: var(--line); }
 .mention-opt .avatar { flex: none; }
