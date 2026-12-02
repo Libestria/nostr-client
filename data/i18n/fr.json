@@ -676,5 +676,6 @@
   "media.srv.fetch.confirm": "Remplacer la liste de cet appareil par : {servers} ?",
   "media.srv.confirm": "Confirmer",
   "media.srv.cancel": "Annuler",
-  "media.srv.imported": "Serveurs de médias repris de votre liste Nostr ({n})."
+  "media.srv.imported": "Serveurs de médias repris de votre liste Nostr ({n}).",
+  "mention.list": "Suggestions de comptes"
 }

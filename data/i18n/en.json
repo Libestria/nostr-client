@@ -676,5 +676,6 @@
   "media.srv.fetch.confirm": "Replace this device's list with: {servers}?",
   "media.srv.confirm": "Confirm",
   "media.srv.cancel": "Cancel",
-  "media.srv.imported": "Media servers loaded from your Nostr list ({n})."
+  "media.srv.imported": "Media servers loaded from your Nostr list ({n}).",
+  "mention.list": "Account suggestions"
 }
