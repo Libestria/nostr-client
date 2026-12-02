@@ -2,7 +2,7 @@
 // la mention nostr:npub… n'est écrite qu'à la publication (voir expand). Recherche locale (cache des profils) : aucune requête par lettre.
 import { t } from '../i18n.js';
 import { state } from '../state.js';
-import { el } from './common.js';
+import { el, closeButton } from './common.js';
 import { cachedProfiles, requestProfile, onProfiles } from '../profiles.js';
 import { getReplaceable } from '../storage/db.js';
 import { parseContacts } from '../nostr/contacts.js';
@@ -32,11 +32,14 @@ function rowAvatar(pk, profile) {
 
 export function attachMentions(area) {
   const labels = new Map();   // « @Nom » choisi → clé publique
-  const list = el('ul', { class: 'mention-list', role: 'listbox', id: `${area.id}-mentions`, hidden: '' });
-  let items = [], active = 0, token = null, stopProfiles = null;
+  const list = el('ul', { class: 'mention-list', role: 'listbox', id: `${area.id}-mentions` });
+  const word = el('span', { class: 'mention-word', 'aria-hidden': 'true' });
+  const closeBtn = closeButton(t('mention.close'), { cls: 'mention-close' });
+  const box = el('div', { class: 'mention-box', hidden: '' }, el('div', { class: 'mention-head' }, word, closeBtn), list);
+  let items = [], active = 0, token = null, stopProfiles = null, dismissed = null;
   area.setAttribute('aria-controls', list.id); area.setAttribute('aria-autocomplete', 'list'); area.setAttribute('aria-expanded', 'false');
 
-  const hide = () => { list.hidden = true; area.setAttribute('aria-expanded', 'false'); area.removeAttribute('aria-activedescendant'); };
+  const hide = () => { box.hidden = true; area.setAttribute('aria-expanded', 'false'); area.removeAttribute('aria-activedescendant'); };
   const stop = () => { stopProfiles?.(); stopProfiles = null; token = null; items = []; hide(); };
   const paint = () => {
     [...list.children].forEach((li, i) => li.setAttribute('aria-selected', i === active ? 'true' : 'false'));
@@ -52,21 +55,41 @@ export function attachMentions(area) {
       li.addEventListener('click', () => pick(i));
       return li;
     }));
-    list.hidden = false; area.setAttribute('aria-expanded', 'true');
+    word.textContent = `@${token.query}`;
+    box.hidden = false; area.setAttribute('aria-expanded', 'true');
     paint();
+    requestAnimationFrame(keepCaretVisible);
   };
+
+  // La liste couvre le bas de la feuille : on fait défiler la feuille pour que la ligne du curseur reste au-dessus.
+  function keepCaretVisible() {
+    const sc = area.closest('.sheet-scroll');
+    if (!sc || box.hidden) return;
+    const mirror = document.createElement('div'), cs = getComputedStyle(area);
+    for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderLeftWidth', 'borderRightWidth', 'boxSizing', 'tabSize']) mirror.style[k] = cs[k];
+    Object.assign(mirror.style, { position: 'absolute', visibility: 'hidden', top: '0', left: '-9999px', width: `${area.offsetWidth}px`, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' });
+    const mark = document.createElement('span');
+    mark.textContent = '\u200b';
+    mirror.append(document.createTextNode(area.value.slice(0, area.selectionStart)), mark);
+    document.body.append(mirror);
+    const lineBottom = area.getBoundingClientRect().top + mark.offsetTop + mark.offsetHeight - area.scrollTop;
+    mirror.remove();
+    const dock = box.closest('.compose-dock') || box;
+    const over = lineBottom - (dock.getBoundingClientRect().top - 8);
+    if (over > 0) sc.scrollTop += over;
+  }
 
   function update() {
     const caret = area.selectionStart;
     const q = area.selectionEnd === caret ? mentionQuery(area.value, caret) : null;
-    if (!q) { stop(); return; }
+    if (!q) { dismissed = null; stop(); return; }
     const me = state.get('session')?.pubkey;
     if (me && followsFor !== me) loadFollows(me).then(() => { if (token) update(); });
     if (!token || token.start !== q.start || token.query !== q.query) active = 0;
     token = q;
     stopProfiles ||= onProfiles(update);
-    items = rankProfiles(cachedProfiles(), q.query, follows ?? new Set());
-    if (!items.length) { hide(); return; }
+    items = rankProfiles(cachedProfiles(), q.query, follows ?? new Set(), 30);
+    if (!items.length || (dismissed && dismissed.start === q.start && dismissed.query === q.query)) { hide(); return; }
     active = Math.min(active, items.length - 1);
     render();
   }
@@ -88,12 +111,14 @@ export function attachMentions(area) {
     area.focus();
   }
 
+  closeBtn.addEventListener('mousedown', (e) => e.preventDefault());   // le champ garde le focus
+  closeBtn.addEventListener('click', () => { dismissed = token ? { start: token.start, query: token.query } : null; hide(); area.focus(); });
   area.addEventListener('input', update);
   area.addEventListener('click', update);
   area.addEventListener('keyup', (e) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) update(); });
   area.addEventListener('blur', () => { setTimeout(stop, 120); });
   area.addEventListener('keydown', (e) => {
-    if (list.hidden || e.isComposing) return;
+    if (box.hidden || e.isComposing) return;
     const n = items.length;
     if (e.key === 'ArrowDown') { e.preventDefault(); active = (active + 1) % n; paint(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); active = (active - 1 + n) % n; paint(); }
@@ -101,5 +126,5 @@ export function attachMentions(area) {
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(); }
   });
 
-  return { list, expand: (text) => expandMentions(text, labels), clear: () => { labels.clear(); stop(); } };
+  return { list: box, expand: (text) => expandMentions(text, labels), clear: () => { labels.clear(); dismissed = null; stop(); } };
 }
