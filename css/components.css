@@ -337,12 +337,17 @@ html[data-kbd] .searchbox:focus-within { outline: 3px solid var(--focus); outlin
 .compose-dialog .composer .row .btn { display: none; }
 .compose-dialog .composer textarea { border: 0; background: none; padding: .25rem 0; min-height: 8rem; resize: none; }
 .compose-count { margin-left: auto; color: var(--muted); font-size: .8rem; }
-.compose-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 1.1rem; border-bottom: 1px solid var(--sheet-sep); }
-.compose-foot { flex: none; display: flex; justify-content: flex-end; padding: .5rem 1.1rem 1rem; }
-.compose-foot .compose-count { margin: 0; }
+/* Fond de la fenêtre de rédaction : 90 % opaque pour un contraste de lecture stable (le verre dépoli reste visible sur les bords) */
+dialog.compose-dialog { background: color-mix(in srgb, var(--sheet-solid) 90%, transparent); }
+.compose-scroll { display: flex; flex-direction: column; }
+.compose-content { flex: 1 0 auto; }
+.compose-bar, .compose-foot { position: sticky; z-index: 5; flex: none; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 1.1rem; border: 0 solid transparent; background: transparent; }
+.compose-bar { top: 0; border-bottom-width: 1px; }
+.compose-foot { bottom: 0; padding-bottom: 1rem; border-top-width: 1px; }
+.compose-bar.is-stuck, .compose-foot.is-stuck { background: color-mix(in srgb, var(--sheet-solid) 82%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-color: var(--sheet-sep); }
+.compose-foot .compose-count { margin: 0 0 0 auto; }
 .media-sync { margin-top: 1rem; }
 .media-confirm { margin-top: .75rem; }
-.compose-tools { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .compose-media { display: inline-flex; align-items: center; gap: .35rem; }
 .compose-count.count-warn { color: var(--warn); }
 .compose-count.count-max { color: var(--danger); }
