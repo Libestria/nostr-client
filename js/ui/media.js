@@ -101,6 +101,37 @@ export function openMediaMenu(url, kind, opener = null) {
   dlg.showModal?.() ?? dlg.setAttribute('open', '');
 }
 
+// Menu « … » d'un aperçu de lien : nouvel onglet, publier le lien dans une note, copier ou partager l'URL.
+export function openLinkMenu(url, opener = null) {
+  const dlg = el('dialog', { class: 'note-menu media-menu', 'aria-label': t('link.menu'), tabindex: '-1', autofocus: '' });
+  const msg = el('div', { class: 'note-msg', role: 'status' });
+  const close = closeButton(t('shell.menu.close'));
+  close.addEventListener('click', () => dlg.close());
+  const list = el('ul', { class: 'drawer-list nm-list' });
+  const say = (key, kind = 'info') => setStatus(msg, key ? t(key) : '', kind);
+  const done = (key) => { toast(t(key), { kind: 'ok' }); dlg.close(); };
+  const row = (ic, label, run) => {
+    const b = el('button', { type: 'button' }, icon(ic, 20), el('span', {}, label));
+    b.addEventListener('click', () => run(b));
+    list.append(el('li', {}, b));
+  };
+  row('external', t('media.newTab'), () => { window.open(url, '_blank', 'noopener,noreferrer'); dlg.close(); });
+  if (getSigner()) row('imageplus', t('link.publish'), async () => {
+    const { openCompose } = await import('./composedialog.js');
+    dlg.close();
+    openCompose({ quote: { id: `link-${urlKey(url)}`, text: `\n\n${url}` }, opener });
+  });
+  row('copy', t('link.copyUrl'), async () => (await copy(url)) ? done('note.copied') : say('compose.err.generic', 'error'));
+  if (typeof navigator.share === 'function') row('send', t('link.shareUrl'), async () => {
+    try { await navigator.share({ url }); done('media.urlShared'); } catch (e) { if (e?.name !== 'AbortError') say('compose.err.generic', 'error'); }
+  });
+  dlg.append(el('div', { class: 'sd-head' }, el('h2', {}, t('link.menu')), close), list, msg);
+  dlg.addEventListener('close', () => { dlg.remove(); returnFocus(opener); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  document.body.append(dlg);
+  dlg.showModal?.() ?? dlg.setAttribute('open', '');
+}
+
 // Média d'une note avec son bouton « … » en haut à droite. `fallback` : le lien en texte, remis si le média ne se charge pas.
 export function mediaBox(url, kind, fallback, dim = null) {
   const more = el('button', { type: 'button', class: 'note-more media-more', 'aria-haspopup': 'dialog', 'aria-label': t('media.more'), title: t('media.more') }, icon('more', 18));

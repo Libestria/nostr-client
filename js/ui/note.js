@@ -21,7 +21,7 @@ import { compact } from '../nostr/stats.js';
 import { icon } from './icons.js';
 import { openStatsDialog } from './statsdialog.js';
 import { openNoteMenu, quoteNote } from './notemenu.js';
-import { mediaBox } from './media.js';
+import { mediaBox, openLinkMenu } from './media.js';
 import { saveData, imetaDims } from '../netinfo.js';
 import { openReactionPicker } from './reactpicker.js';
 import { toast } from './toast.js';
@@ -394,7 +394,7 @@ function contextLine(ev, repostedBy, detail, repostedAt = null) {
   return line('reply', ev.pubkey, t('note.replyTo'), ev.created_at);
 }
 
-// Carte d'aperçu d'un lien web de la note (jusqu'à 5 par note) : image en haut, titre puis description. Absente si le service n'a rien renvoyé.
+// Carte d'aperçu d'un lien web de la note (jusqu'à 10 par note) : image en haut, titre puis description. Absente si le service n'a rien renvoyé.
 function linkCard(url) {
   const slot = el('div', { class: 'link-card-slot' });
   getPreview(url).then((p) => {
@@ -403,7 +403,13 @@ function linkCard(url) {
       p.description ? el('span', { class: 'lc-desc' }, p.description) : null, p.host ? el('span', { class: 'lc-host' }, p.host) : null);
     let img = null;
     if (p.image) { img = nearImg(el('img', { class: 'lc-img', src: p.image, alt: '',  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })); img.addEventListener('error', () => img.remove()); }
-    slot.append(el('a', { class: 'link-card', href: url, target: '_blank', rel: 'noopener noreferrer nofollow ugc', 'aria-label': `${t('link.preview')} : ${p.title || p.host}` }, img, body));
+    const card = el('a', { class: 'link-card', href: url, target: '_blank', rel: 'noopener noreferrer nofollow ugc', 'aria-label': `${t('link.preview')} : ${p.title || p.host}` }, img, body);
+    // « … » à côté de la carte (jamais dedans : un bouton ne se glisse pas dans un lien)
+    const more = el('button', { type: 'button', class: 'note-more link-more', 'aria-haspopup': 'dialog', 'aria-label': t('link.more'), title: t('link.more') }, icon('more', 18));
+    more.addEventListener('click', () => openLinkMenu(url, more));
+    const box = el('div', { class: `link-card-box${img ? '' : ' no-img'}` }, card, more);
+    if (img) img.addEventListener('error', () => box.classList.add('no-img'));   // image absente : le bouton passe sur le texte, on lui laisse la place
+    slot.append(box);
   });
   return slot;
 }
