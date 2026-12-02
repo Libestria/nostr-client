@@ -17,7 +17,8 @@ test('types de fichiers : images, GIF, vidéos ; SVG et autres refusés ; type v
   assert.deepEqual(mediaKind({ type: '', name: 'IMG_1.HEIC' }), { kind: 'image', type: 'image/heic' });
   assert.deepEqual(mediaKind({ type: 'image/gif' }), { kind: 'gif', type: 'image/gif' });
   assert.deepEqual(mediaKind({ type: 'video/quicktime', name: 'a.mov' }), { kind: 'video', type: 'video/quicktime' });
-  for (const f of [{ type: 'image/svg+xml', name: 'a.svg' }, { type: 'application/pdf', name: 'a.pdf' }, { type: '', name: 'a.txt' }]) assert.equal(mediaKind(f), null);
+  for (const [type, name] of [['video/mp4', 'a.mp4'], ['', 'a.m4v'], ['video/webm', 'a.webm'], ['', 'A.MOV']]) assert.equal(mediaKind({ type, name }).kind, 'video', name);
+  for (const f of [{ type: 'video/x-matroska', name: 'a.mkv' }, { type: '', name: 'a.avi' }, { type: 'video/x-msvideo', name: 'a.avi' }, { type: 'image/svg+xml', name: 'a.svg' }, { type: 'application/pdf', name: 'a.pdf' }, { type: '', name: 'a.txt' }]) assert.equal(mediaKind(f), null);
 });
 test('empreinte SHA-256 (vecteur connu)', async () => {
   assert.equal(await sha256Hex(new Blob(['abc'])), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
