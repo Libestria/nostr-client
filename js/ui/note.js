@@ -464,6 +464,13 @@ export function noteCard(ev, opts = {}) {
 
 // Options : detail (note ouverte), repostedBy, nested ({ row: true } : ligne compacte du fil plat ou note parente, contenu décalé,
 // sans barre d'actions), actions (barre d'actions), context (ligne « a reposté » / « En réponse à »).
+// Aperçu avant publication : mêmes compteurs (à zéro) et mêmes icônes que sur une note publiée, mais statiques — aucun abonnement, aucun clic
+function previewActions() {
+  const stats = countRow(() => {});
+  const bar = el('div', { class: 'note-actions' }, ...['reply', 'repost', 'quote', 'like', 'zap'].map((name) => actionItem({ name, label: t(`note.${name}`), interactive: false }).node));
+  return [stats.node, bar];
+}
+
 function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = null, repostedAt = null, nested, actions: withActions = true, context = true, preview = false } = {}) {   // preview : aperçu avant publication (note non signée : ni menu, ni lien, ni carte d'aperçu de lien)
   const row = !!nested?.row;
   const indent = row;
@@ -483,6 +490,6 @@ function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = nu
   moreBtn?.addEventListener('click', () => openNoteMenu(ev, { via, opener: moreBtn,
     onHidden: (key) => article.replaceChildren(el('p', { class: 'hint' }, t(key))),
     onDeleted: () => { article.classList.add('note-deleted'); article.replaceChildren(el('p', { class: 'hint' }, t('note.deleted'))); } }));
-  if (withActions && !row) article.append(...noteActions(ev, article, detail, via).filter(Boolean));
+  if (withActions && !row) article.append(...(preview ? previewActions() : noteActions(ev, article, detail, via)).filter(Boolean));
   return article;
 }
