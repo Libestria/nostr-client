@@ -1064,12 +1064,29 @@ dialog.compose-dialog.compose-sheet {
 .mention-box { display: flex; flex-direction: column; margin: 0 0 6px; max-height: calc(var(--vv-h, 100dvh) - env(safe-area-inset-top, 0px) - 9.5rem); min-height: 0; overflow: hidden; border: 1px solid var(--sheet-edge); border-radius: 16px; background: color-mix(in srgb, var(--sheet-solid) 94%, transparent); box-shadow: var(--sheet-shadow); }
 .mention-box[hidden] { display: none; }
 .compose-sheet .mention-box { margin: 0 12px 6px; }
-.mention-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex: none; height: 40px; padding: 0 .4rem 0 .9rem; background: color-mix(in srgb, var(--ink) 14%, var(--sheet-solid)); border-bottom: 1px solid var(--sheet-edge); }
-.mention-word { color: var(--accent, #39c8ff); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mention-list { list-style: none; margin: 0; padding: 4px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.mention-head { display: flex; align-items: center; gap: .5rem; flex: none; height: 40px; padding: 0 .4rem 0 .9rem; background: color-mix(in srgb, var(--ink) 14%, var(--sheet-solid)); border-bottom: 1px solid var(--sheet-edge); }
+.mention-pen { display: inline-flex; flex: none; color: var(--ink); }
+.mention-word { flex: 1 1 auto; color: var(--accent, #39c8ff); font-size: 1.25rem; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention-list { list-style: none; margin: 0; padding: 4px; flex: 0 1 152px; height: 152px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .mention-opt { display: flex; align-items: center; gap: .6rem; min-height: 48px; padding: .3rem .5rem; border-radius: 12px; cursor: pointer; }
 .mention-opt[aria-selected="true"] { background: var(--line); }
 .mention-opt .avatar { flex: none; }
 .mo-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .mo-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mo-sub { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Réponse dans la feuille de rédaction : note parente en ligne compacte du fil (inerte), trait vers la zone de saisie, ligne « En réponse à » */
+.compose-parent { padding: .5rem 12px 0; }
+.compose-parent[hidden] { display: none; }
+.compose-parent-body { position: relative; }
+.compose-parent.is-clamped .compose-parent-body { max-height: 12.5rem; overflow: hidden; }
+.compose-parent.is-clamped .compose-parent-body { -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
+.compose-parent .note-more, .compose-parent .note-open { display: none; }
+.compose-parent-foot { position: relative; padding: .25rem 0 .5rem 66px; }
+.compose-parent-foot[hidden] { display: none; }
+.compose-parent-foot::before { content: ''; position: absolute; left: 32px; top: 0; bottom: 0; width: 2px; background: var(--thread-line); }
+.compose-row.link-prev { position: relative; padding-left: 23px; }
+.compose-row.link-prev::before { content: ''; position: absolute; left: 44px; top: -1px; width: 2px; height: calc(var(--win-gap) - .25rem + .25rem + 1px); background: var(--thread-line); }
+.reply-to { margin: 0 0 .15rem; color: var(--muted); }
+.reply-to .mention { color: var(--accent); font-weight: 500; }
+.compose-sheet .cs-right .btn { display: inline-flex; align-items: center; gap: .4rem; }
