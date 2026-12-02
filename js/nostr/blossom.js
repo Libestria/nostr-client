@@ -23,15 +23,16 @@ export function normalizeServerUrl(input) {
 
 const EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif', avif: 'image/avif',
   mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
+const VIDEO_TYPES = new Set(['video/mp4', 'video/x-m4v', 'video/quicktime', 'video/webm']);   // liste fermée : .mp4 .m4v .mov .webm
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif', 'image/avif']);
 
-// Classe un fichier : { kind: 'image' | 'gif' | 'video', type } ou null s'il n'est pas accepté (SVG compris : il peut contenir du script).
+// Classe un fichier : { kind: 'image' | 'gif' | 'video', type } ou null s'il n'est pas accepté (SVG compris : il peut contenir du script ; vidéos : MP4, M4V, MOV, WebM seulement).
 export function mediaKind({ type = '', name = '' } = {}) {
   let mime = String(type).toLowerCase().split(';')[0].trim();
   if (!mime || mime === 'application/octet-stream') mime = EXT[(/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? '').toLowerCase()] ?? '';
   if (mime === 'image/gif') return { kind: 'gif', type: mime };
   if (IMAGE_TYPES.has(mime)) return { kind: 'image', type: mime };
-  if (/^video\/[a-z0-9.+-]+$/.test(mime)) return { kind: 'video', type: mime };
+  if (VIDEO_TYPES.has(mime)) return { kind: 'video', type: mime };
   return null;
 }
 
