@@ -35,6 +35,31 @@ function checkTarget(raw) {
   return u;
 }
 
+// YouTube refuse ou détourne (page de consentement) les robots de partage : on passe par son interface officielle « oEmbed »
+// (titre, chaîne, miniature). Si elle ne répond pas (vidéo privée ou supprimée), on retombe sur la lecture normale de la page.
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be']);
+const isYouTube = (u) => YOUTUBE_HOSTS.has(u.hostname.toLowerCase());
+
+async function youtubePreview(target) {
+  try {
+    const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(target.href)}`, {
+      headers: { 'user-agent': UA, accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cf: { cacheTtl: 86400, cacheEverything: true },
+    });
+    if (!res.ok) return null;
+    const d = await res.json();
+    const title = clean(d.title, 160);
+    const description = clean(d.author_name, 300);
+    let image = '';
+    try {
+      const u = new URL(d.thumbnail_url);
+      if (u.protocol === 'https:' && /(^|\.)ytimg\.com$/.test(u.hostname)) image = u.href;   // miniatures YouTube seulement
+    } catch { /* pas d'image */ }
+    return title || image ? { title, description, image } : null;
+  } catch { return null; }
+}
+
 async function readHead(res) {
   const reader = res.body.getReader();
   const chunks = [];
@@ -59,6 +84,11 @@ export default {
 
     const target = checkTarget(new URL(request.url).searchParams.get('url') || '');
     if (!target) return json({ error: 'url' }, 400, origin);
+
+    if (isYouTube(target)) {
+      const yt = await youtubePreview(target);
+      if (yt) return json(yt, 200, origin);
+    }
 
     let res;
     try {
@@ -90,9 +120,12 @@ export default {
     const title = clean(meta['og:title'] || meta['twitter:title'] || titleTag, 160);
     const description = clean(meta['og:description'] || meta['twitter:description'] || meta.description, 300);
     let image = '';
+    const rawImage = meta['og:image'] || meta['og:image:url'] || meta['twitter:image'] || '';
     try {
-      const u = new URL(meta['og:image'] || meta['og:image:url'] || meta['twitter:image'] || '', res.url || target.href);
-      if (/^https?:$/.test(u.protocol)) { u.protocol = 'https:'; image = u.href; }
+      if (rawImage) {   // sans balise image, on n'invente rien (une valeur vide se résoudrait en l'adresse de la page elle-même)
+        const u = new URL(rawImage, res.url || target.href);
+        if (/^https?:$/.test(u.protocol)) { u.protocol = 'https:'; image = u.href; }
+      }
     } catch { /* pas d'image */ }
 
     if (!title && !image) return json({ error: 'empty' }, 404, origin);
