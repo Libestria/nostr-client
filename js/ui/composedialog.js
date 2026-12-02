@@ -30,7 +30,8 @@ export function openCompose({ quote = null, opener = null } = {}) {
   const heading = el('h2', { class: 'cs-title', hidden: '' }, t('compose.preview'));
   const bar = el('div', { class: 'compose-bar' }, el('div', { class: 'cs-left' }, closeX, backBtn), heading, el('div', { class: 'cs-right' }, previewBtn, publish));
   const foot = el('div', { class: 'compose-foot' }, mediaBtn, form.countNode);
-  const scroll = el('div', { class: 'sheet-scroll compose-scroll' }, bar, el('div', { class: 'compose-content' }, row, view), foot);
+  const dock = el('div', { class: 'compose-dock' }, form.mentionList, foot);   // suggestions de comptes au-dessus de la pilule
+  const scroll = el('div', { class: 'sheet-scroll compose-scroll' }, bar, el('div', { class: 'compose-content' }, row, view), dock);
   // L'en-tête ne prend un fond (verre dépoli) que lorsque du contenu passe dessous
   const paintStuck = () => bar.classList.toggle('is-stuck', scroll.scrollTop > 1);
   const refit = () => { grow(); paintStuck(); };
@@ -50,7 +51,7 @@ export function openCompose({ quote = null, opener = null } = {}) {
   let previewing = false;
   const setPreview = (on) => {
     previewing = on;
-    row.hidden = on; view.hidden = !on; foot.hidden = on;
+    row.hidden = on; view.hidden = !on; dock.hidden = on;
     closeX.hidden = on; backBtn.hidden = !on; heading.hidden = !on; previewBtn.hidden = on;
   };
   const edit = () => { setPreview(false); refit(); area.focus(); };

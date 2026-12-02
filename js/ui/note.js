@@ -464,10 +464,15 @@ export function noteCard(ev, opts = {}) {
 
 // Options : detail (note ouverte), repostedBy, nested ({ row: true } : ligne compacte du fil plat ou note parente, contenu décalé,
 // sans barre d'actions), actions (barre d'actions), context (ligne « a reposté » / « En réponse à »).
-// Aperçu avant publication : mêmes compteurs (à zéro) et mêmes icônes que sur une note publiée, mais statiques — aucun abonnement, aucun clic
+// Aperçu avant publication : copie statique des compteurs et de la barre d'une note publiée (mêmes briques, mêmes styles, valeurs à zéro).
+// Aucun abonnement, aucune requête : la fenêtre d'aperçu est de toute façon inerte (rien n'y répond au toucher).
 function previewActions() {
   const stats = countRow(() => {});
-  const bar = el('div', { class: 'note-actions' }, ...['reply', 'repost', 'quote', 'like', 'zap'].map((name) => actionItem({ name, label: t(`note.${name}`), interactive: false }).node));
+  for (const key of ['replies', 'reposts', 'quotes', 'reactions']) stats.show(stats.c[key], 0, '0');
+  stats.show(stats.c.zaps, 0, '0', `0 ${t('zap.unit')}`, t('zap.unit'));
+  const names = ['reply', 'repost', 'quote', 'like', 'zap'];
+  if (getSigner()) names.push('bookmark');   // comme sur une vraie note : le favori n'existe qu'avec une application de signature
+  const bar = el('div', { class: 'note-actions' }, ...names.map((name) => actionItem({ name, label: t(name === 'bookmark' ? 'bookmark.add' : `note.${name}`), interactive: true, onClick: () => {} }).node));
   return [stats.node, bar];
 }
 

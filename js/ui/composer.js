@@ -7,6 +7,7 @@ import { publishEvent, republishEvent } from '../publish.js';
 import { el, publishKind } from './common.js';
 import { toast } from './toast.js';
 import { uploadMedia, uploadErrorText } from './upload.js';
+import { attachMentions } from './mentionlist.js';
 
 const ERR = { EMPTY: 'compose.err.empty', TOO_LONG: 'compose.err.long', PRIVATE_KEY: 'compose.err.private',
   NO_SIGNER: 'lists.err.signer', SIGN_FAILED: 'lists.err.sign', NOT_OWN: 'compose.err.notown' };
@@ -60,13 +61,14 @@ export function composer({ reply = null, onPublished, onSent, quote = null } = {
   const form = el('form', { class: 'composer', id: `composer-form-${id}` },
     el('label', { for: area.id, class: 'sr-only' }, t(reply ? 'compose.reply.label' : 'compose.label')), area, el('div', { class: 'row' }, send, count), out);
   let busy = false;
+  const mentions = attachMentions(area);   // suggestions « @… » ; la liste se place sous le champ (la feuille de rédaction la déplace au-dessus de la pilule)
   const attachments = new Map();   // adresse → balise imeta des médias envoyés (publiées seulement si l'adresse reste dans le texte)
   let uploading = false;
   // Succès : le champ est vidé, un message court (vert ; orange si des relais ont refusé) remplace le détail, la fenêtre peut se fermer.
   // Échec : le détail par relais et « Réessayer » restent affichés.
   function finish(res) {
     if (res.ok || res.queued) {
-      area.value = ''; attachments.clear(); saveDraft(id, ''); paintCount(); out.replaceChildren();
+      area.value = ''; attachments.clear(); mentions.clear(); saveDraft(id, ''); paintCount(); out.replaceChildren();
       toast(res.queued ? t('compose.queued') : t('lists.published', { ok: res.ok, total: res.total }), { kind: res.queued ? 'info' : res.ok === res.total ? 'ok' : 'warn' });
       if (res.ok) onPublished?.(res);
       onSent?.(res);
@@ -79,14 +81,14 @@ export function composer({ reply = null, onPublished, onSent, quote = null } = {
     if (busy || !getSigner()) return;
     if (uploading) { toast(t('media.busy'), { kind: 'info' }); return; }
     let tpl;
-    try { tpl = buildNote(area.value, { reply, media: [...attachments.values()], client: state.get('settings')?.shareClient === false ? null : CLIENT_NAME }); } catch (err) { showError(err); return; }
+    try { tpl = buildNote(mentions.expand(area.value), { reply, media: [...attachments.values()], client: state.get('settings')?.shareClient === false ? null : CLIENT_NAME }); } catch (err) { showError(err); return; }
     busy = true; send.disabled = true; out.replaceChildren(t('lists.publishing'));
     try {
       finish(await publishEvent(tpl));
     } catch (err) { showError(err); } finally { busy = false; send.disabled = false; }
   });
   function showError(err) { out.replaceChildren(el('span', { class: 'status status-error' }, t(errorKey(err)))); }
-  form.buildPreview = () => buildNote(area.value, { reply, media: [...attachments.values()], client: state.get('settings')?.shareClient === false ? null : CLIENT_NAME });   // modèle non signé pour l'aperçu ; lève une erreur si la note est invalide
+  form.buildPreview = () => buildNote(mentions.expand(area.value), { reply, media: [...attachments.values()], client: state.get('settings')?.shareClient === false ? null : CLIENT_NAME });   // modèle non signé pour l'aperçu ; lève une erreur si la note est invalide
   // Médias : sélecteur, collage et glisser-déposer. L'adresse du fichier envoyé est insérée à la position du curseur.
   const picker = el('input', { type: 'file', accept: 'image/*,video/*', multiple: true, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
   const insertUrl = (url) => {
@@ -125,6 +127,8 @@ export function composer({ reply = null, onPublished, onSent, quote = null } = {
   form.append(picker);
   form.openPicker = () => { if (!getSigner()) { toast(t('lists.err.signer'), { kind: 'error' }); return; } picker.click(); };
   form.onBusy = null;   // la fenêtre de rédaction y branche l'état des boutons pendant un envoi
+  form.append(mentions.list);
+  form.mentionList = mentions.list;
   form.countNode = count;   // le compteur peut être déplacé hors du formulaire (pied de la fenêtre de rédaction)
   return form;
 }
