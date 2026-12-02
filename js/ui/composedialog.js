@@ -27,27 +27,20 @@ export function openCompose({ quote = null, reply = null, opener = null, onPubli
   form.onBusy = (b) => { mediaBtn.disabled = b; publish.disabled = b; previewBtn.disabled = b; };
   const row = el('div', { class: 'compose-row' }, me ? avatarNode(me) : null, form);
   // Réponse : la note parente s'affiche en ligne compacte du fil (même rendu), reliée par un trait à la zone de saisie ; purement visuelle (inerte)
-  let parentBox = null, measureParent = () => {};
+  let parentBox = null, replyLine = null;
   if (reply) {
     requestProfile(reply.pubkey);
     const body = el('div', { class: 'compose-parent-body', inert: '' });
     const parentRow = noteCard(reply, { nested: { row: true }, force: true });
     parentRow.classList.add('link-next');
     body.append(parentRow);
-    const more = el('button', { type: 'button', class: 'btn btn-small compose-parent-more' }, t('compose.parent.more'));
-    const foot = el('div', { class: 'compose-parent-foot', hidden: '' }, more);
-    parentBox = el('div', { class: 'compose-parent is-clamped' }, body, foot);
-    measureParent = () => {
-      const clamped = parentBox.classList.contains('is-clamped');
-      if (clamped) foot.hidden = body.scrollHeight <= body.clientHeight + 1;
-    };
-    more.addEventListener('click', () => { const on = parentBox.classList.toggle('is-clamped'); more.textContent = t(on ? 'compose.parent.more' : 'compose.parent.less'); foot.hidden = false; });
+    parentBox = el('div', { class: 'compose-parent' }, body);
     row.classList.add('link-prev');
     const who = el('span', { class: 'mention', 'data-pk': reply.pubkey }, '@');
-    form.insertBefore(el('p', { class: 'reply-to' }, `${t('compose.reply.to')} `, who), form.querySelector('textarea'));
-    const stop = onProfiles(() => { updateAuthors(dlg); measureParent(); });
+    replyLine = el('p', { class: 'reply-to' }, `${t('compose.reply.to')} `, who);
+    const stop = onProfiles(() => updateAuthors(dlg));
     dlg.addEventListener('close', stop, { once: true });
-    updateAuthors(row); updateAuthors(body);
+    updateAuthors(row); updateAuthors(body); updateAuthors(replyLine);
   }
   const view = el('div', { class: 'compose-preview', hidden: '', inert: '' });   // aperçu purement visuel : aucun clic, lien ni bouton
   const area = form.querySelector('textarea');
@@ -57,10 +50,10 @@ export function openCompose({ quote = null, reply = null, opener = null, onPubli
   const bar = el('div', { class: 'compose-bar' }, el('div', { class: 'cs-left' }, closeX, backBtn), heading, el('div', { class: 'cs-right' }, previewBtn, publish));
   const foot = el('div', { class: 'compose-foot' }, mediaBtn, form.countNode);
   const dock = el('div', { class: 'compose-dock' }, form.mentionList, foot);   // suggestions de comptes au-dessus de la pilule
-  const scroll = el('div', { class: 'sheet-scroll compose-scroll' }, bar, el('div', { class: 'compose-content' }, parentBox, row, view), dock);
+  const scroll = el('div', { class: 'sheet-scroll compose-scroll' }, bar, el('div', { class: 'compose-content' }, parentBox, replyLine, row, view), dock);
   // L'en-tête ne prend un fond (verre dépoli) que lorsque du contenu passe dessous
   const paintStuck = () => bar.classList.toggle('is-stuck', scroll.scrollTop > 1);
-  const refit = () => { grow(); paintStuck(); measureParent(); };
+  const refit = () => { grow(); paintStuck(); };
   // Clavier : sur iPhone il se pose par-dessus la page ; la feuille suit la zone réellement visible (hauteur et décalage)
   const vv = window.visualViewport;
   const fit = () => {
@@ -98,5 +91,11 @@ export function openCompose({ quote = null, reply = null, opener = null, onPubli
   document.body.append(dlg);
   fit();
   dlg.showModal?.() ?? dlg.setAttribute('open', '');
-  refit(); setTimeout(measureParent, 400); area.focus();
+  refit(); area.focus({ preventScroll: true });
+  // Réponse : la note parente est affichée en entier ; on amène la ligne « En réponse à » juste sous l'en-tête (le début de la note reste au-dessus)
+  if (reply) {
+    const toLine = replyLine;
+    const place = () => { const need = toLine.getBoundingClientRect().top - bar.getBoundingClientRect().bottom - 8; if (need > 0) scroll.scrollTop += need; };
+    requestAnimationFrame(place); setTimeout(place, 350);   // une seconde passe : l'image ou l'aperçu de la note peut changer la hauteur
+  }
 }
