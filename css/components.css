@@ -381,7 +381,11 @@ dialog.compose-dialog { background: color-mix(in srgb, var(--sheet-solid) 90%, t
 
 /* Aperçu de lien : image en haut, texte dessous */
 .link-card-slot:empty { display: none; }
-.link-card { display: block; margin-top: .5rem; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); color: var(--ink); text-decoration: none; }
+.link-card-box { position: relative; margin-top: .5rem; }
+.link-card-box > .link-card { margin-top: 0; }
+.article-card { border: 1px solid var(--line); }   /* les articles (NIP-23) gardent leur trait ; seuls les aperçus de liens n'en ont plus */
+.link-card-box.no-img .lc-body { padding-right: 40px; }
+.link-card { display: block; margin-top: .5rem; border-radius: 12px; overflow: hidden; background: var(--surface); color: var(--ink); text-decoration: none; }
 @media (hover: hover) { .link-card:hover { background: var(--sheet-hover); } }
 .lc-img { display: block; width: 100%; max-height: 16rem; aspect-ratio: 1.91 / 1; object-fit: cover; background: var(--line); }
 .lc-body { display: grid; gap: .25rem; padding: .6rem .75rem .75rem; }
@@ -654,7 +658,7 @@ html, body { height: 100%; overflow: hidden; }
 .note-body { display: flex; flex-direction: column; gap: .5rem; margin-block: 12px .5rem; min-width: 0; }
 .note-body > :is(.note-text, .note-media, .note-video, .quotes, .link-card-slot, .link-card, .article-card, p, div, a) { margin: 0; }
 .note-body > .link-card-slot:empty { display: none; }
-.note-video { display: block; width: 100%; max-height: 32rem; aspect-ratio: auto 16 / 9; border-radius: 12px; border: 1px solid var(--line); background: rgb(127 127 127 / .16); overflow: hidden; }
+.note-video { display: block; width: 100%; max-height: 32rem; aspect-ratio: auto 16 / 9; border-radius: 12px; background: rgb(127 127 127 / .16); overflow: hidden; }
 .note-actions { margin-top: 0; }
 /* Compensation de l'interligne : un paragraphe a une demi-interligne (≈ 5 px) au-dessus et au-dessous de ses lettres ; les autres blocs la reçoivent en marge pour que l'écart visible soit le même partout */
 .note-body > :not(.note-text) { margin-block: .325rem; }
@@ -680,9 +684,9 @@ html, body { height: 100%; overflow: hidden; }
 .media-more:not([hidden]) { animation: media-more-in .2s ease-out; }
 @keyframes media-more-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .media-more:not([hidden]) { animation: none; } }
-.media-box .media-more { position: absolute; top: 3px; right: 3px; z-index: 2; width: 28px; height: 28px; min-width: 28px; min-height: 28px; color: var(--bg); background: var(--ink); border: 1px solid transparent; box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 55%, transparent); }   /* style des boutons ronds du profil + liseré pour rester visible sur tout média */
-html[data-kbd] .media-box .media-more:focus-visible { background: var(--ink); color: var(--bg); }
-@media (hover: hover) { .media-box .media-more:hover { background: var(--ink-2); color: var(--bg); } }
+.media-box .media-more, .link-card-box .link-more { position: absolute; top: 3px; right: 3px; z-index: 2; width: 28px; height: 28px; min-width: 28px; min-height: 28px; color: var(--bg); background: var(--ink); border: 1px solid transparent; box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 55%, transparent); }   /* style des boutons ronds du profil + liseré pour rester visible sur tout média */
+html[data-kbd] :is(.media-box .media-more, .link-card-box .link-more):focus-visible { background: var(--ink); color: var(--bg); }
+@media (hover: hover) { :is(.media-box .media-more, .link-card-box .link-more):hover { background: var(--ink-2); color: var(--bg); } }
 .sheet-x .icon { display: block; flex: none; }
 /* Visionneuse plein écran */
 .media-viewer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; overflow: hidden; }
@@ -1082,7 +1086,7 @@ dialog.compose-dialog.compose-sheet {
 .compose-parent .note-more, .compose-parent .note-open { display: none; }
 .compose-row.link-prev { position: relative; padding-left: 23px; }
 .compose-row.link-prev::before { content: ''; position: absolute; left: 44px; top: -1px; width: 2px; height: calc(var(--win-gap) - .25rem + .25rem + 1px); background: var(--thread-line); }
-.reply-to { position: relative; margin: -3px 0 0; padding: .1rem 12px calc(.35rem + 3px) 78px; color: var(--muted); }
+.reply-to { position: relative; margin: -3px 0 0; padding: .1rem 12px calc(.35rem + 3px) 78px; color: var(--ink); font-size: 1.125rem; font-weight: 600; line-height: 1.3; }
 .reply-to::before { content: ''; position: absolute; left: 44px; top: 0; bottom: 0; width: 2px; background: var(--thread-line); }
-.reply-to .mention { color: var(--accent); font-weight: 500; }
+.reply-to .mention { color: var(--accent); font-weight: 600; }
 .compose-sheet .cs-right .btn { display: inline-flex; align-items: center; gap: .4rem; }
