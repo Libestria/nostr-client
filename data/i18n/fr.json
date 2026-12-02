@@ -636,7 +636,7 @@
   "media.status.hash": "Calcul de l'empreinte du fichier…",
   "media.status.sign": "Signature de l'autorisation d'envoi…",
   "media.status.send": "Envoi vers {server}…",
-  "media.err.unsupported": "Ce type de fichier n'est pas pris en charge (images et vidéos uniquement, SVG exclu).",
+  "media.err.unsupported": "Fichier non accepté. Images : JPEG, PNG, WebP, GIF, HEIC, AVIF. Vidéos : MP4, M4V, MOV, WebM.",
   "media.err.bigImage": "Image trop lourde : 10 Mo au maximum après préparation.",
   "media.err.bigVideo": "Vidéo trop lourde : 50 Mo au maximum.",
   "media.err.decode": "Ce navigateur ne sait pas lire cette image.",

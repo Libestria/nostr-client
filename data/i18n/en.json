@@ -636,7 +636,7 @@
   "media.status.hash": "Computing the file fingerprint…",
   "media.status.sign": "Signing the upload authorization…",
   "media.status.send": "Uploading to {server}…",
-  "media.err.unsupported": "This file type is not supported (images and videos only, SVG excluded).",
+  "media.err.unsupported": "File not accepted. Images: JPEG, PNG, WebP, GIF, HEIC, AVIF. Videos: MP4, M4V, MOV, WebM.",
   "media.err.bigImage": "Image too large: 10 MB maximum after preparation.",
   "media.err.bigVideo": "Video too large: 50 MB maximum.",
   "media.err.decode": "This browser cannot read this image.",
