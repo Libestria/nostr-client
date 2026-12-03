@@ -7,6 +7,7 @@ import { el, closeButton, returnFocus } from './common.js';
 import { icon } from './icons.js';
 import { toast } from './toast.js';
 import { pushPage } from './sheetnav.js';
+import { choiceList } from './choice.js';
 
 const THEMES = [['auto', 'theme.auto'], ['light', 'theme.light'], ['dark', 'theme.dark']];
 const LANGS = [['fr', 'lang.fr'], ['en', 'lang.en']];
@@ -44,13 +45,7 @@ export function openSettingsMenu(opener) {
     const b = el('button', { type: 'button', 'aria-haspopup': 'true' }, icon(r.ic, 20), el('span', {}, t(r.labelKey)),
       el('span', { class: 'nm-chev' }, el('span', { class: 'nm-val' }, label), icon('chevron', 18)));
     b.addEventListener('click', () => {
-      const sub = el('ul', { class: 'drawer-list nm-list' });
-      for (const [value, textKey] of r.choices) {
-        const on = value === state.get('settings')?.[r.key];
-        const o = el('button', { type: 'button', ...(on ? { 'aria-current': 'true' } : {}) }, el('span', {}, t(textKey)), on ? el('span', { class: 'nm-check', 'aria-hidden': 'true' }, icon('check', 18)) : null);
-        o.addEventListener('click', () => { apply(r.labelKey, r.choices, r.key, value); });
-        sub.append(el('li', {}, o));
-      }
+      const sub = choiceList(r.choices, state.get('settings')?.[r.key], (value) => { apply(r.labelKey, r.choices, r.key, value); });
       pushPage(dlg, { title: t(r.labelKey), body: sub, opener: b });
     });
     list.append(el('li', {}, b));

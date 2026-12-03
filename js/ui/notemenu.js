@@ -14,6 +14,7 @@ import { putEvent, deleteEvent } from '../storage/db.js';
 import { loadReplaceable } from '../replaceable.js';
 import { getCached, requestProfile } from '../profiles.js';
 import { muteList, editMute } from '../mute.js';
+import { choice } from './choice.js';
 import { el, returnFocus, closeButton, setStatus } from './common.js';
 import { icon } from './icons.js';
 import { pushPage } from './sheetnav.js';
@@ -222,9 +223,8 @@ export function openNoteMenu(ev, { via = null, opener = null, onHidden, onDelete
     };
     const scopeNote = radio('report-note', 'note.report.scope.note', true);
     const scopeBoth = radio('report-both', 'note.report.scope.both', false);
-    const select = el('select', { class: 'nm-select', 'aria-label': t('note.report.reason') },
-      el('option', { value: '', disabled: true, selected: true }, t('note.report.choose')),
-      ...REPORT_TYPES.map((type) => el('option', { value: type }, t(`note.report.${type}`))));
+    const select = choice({ cls: 'nm-select', label: t('note.report.reason'), placeholderKey: 'note.report.choose', title: t('note.report.reason'),
+      choices: REPORT_TYPES.map((type) => [type, `note.report.${type}`]), value: '' });
     const send = el('button', { type: 'button', class: 'btn btn-primary nm-send', disabled: true }, t('note.report.send'));
     select.addEventListener('change', () => { send.disabled = !select.value; });
     send.addEventListener('click', async () => {

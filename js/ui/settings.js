@@ -12,11 +12,11 @@ import { muteSection } from './mute.js';
 import { muteList } from '../mute.js';
 import { backupSection } from './backup.js';
 import { mediaServersSection } from './mediaservers.js';
+import { choice } from './choice.js';
 import { el, publishKind } from './common.js';
 
 function select(id, labelKey, options, value, onChange) {
-  const sel = el('select', { id, name: id },
-    ...options.map(([v, labelK]) => el('option', { value: v, selected: v === value }, t(labelK))));
+  const sel = choice({ id, choices: options, value, title: t(labelKey) });
   sel.addEventListener('change', () => onChange(sel.value));
   return el('div', { class: 'field' }, el('label', { for: id }, t(labelKey)), sel);
 }
@@ -53,9 +53,7 @@ function listsSection() {
   let busy = false;
   const boxes = new Map();
 
-  const roleSelect = (id, read, write) => el('select', { id, name: id },
-    ...[['rw', 'role.rw'], ['r', 'role.r'], ['w', 'role.w']].map(([v, k]) =>
-      el('option', { value: v, selected: v === (read && write ? 'rw' : read ? 'r' : 'w') }, t(k))));
+  const roleSelect = (id, read, write) => choice({ id, cls: 'choice-inline', choices: [['rw', 'role.rw'], ['r', 'role.r'], ['w', 'role.w']], value: read && write ? 'rw' : read ? 'r' : 'w', title: t('lists.role') });
   const roleOf = (v) => ({ read: v !== 'w', write: v !== 'r' });
 
   const run = async (key, op, box) => {

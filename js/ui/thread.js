@@ -5,7 +5,7 @@ import { state } from '../state.js';
 import { pool } from '../relays/pool.js';
 import { getEvent, putEvent, latest } from '../storage/db.js';
 import { decode } from '../nostr/nip19.js';
-import { buildThread, rootId, flatThread } from '../nostr/thread.js';
+import { buildThread, rootId, flatThread, parentId } from '../nostr/thread.js';
 import { onProfiles } from '../profiles.js';
 import { el, pageTitle, stateBlock, reconcile } from './common.js';
 import { noteCard, updateAuthors } from './note.js';
@@ -64,30 +64,50 @@ export function renderThread(main, params) {
     else status.textContent = '';
   }
 
-  // Affichage plat : ordre chronologique, notes compactes reliées par un trait, note ciblée en grand avec ses actions.
+  // Affichage plat en trois zones : ancêtres (du plus ancien au parent), note ciblée en grand, puis ses réponses (descendants).
+  // Le trait entre avatars relie les ancêtres à la note ciblée ; il est coupé entre la note ciblée et ses réponses.
   function drawFlat() {
-    const items = flatThread([...events.values()]);
     const focus = events.get(focusId);
-    if (focus && focus.kind !== 1) items.push({ event: focus, linkedPrev: false, linkedNext: false });
-    if (!items.length) return;
+    if (!focus) { if (events.size) status.textContent = t('thread.missing'); return; }
+    const chain = [focus];
+    for (let p = events.get(parentId(chain[0])); p && !chain.includes(p) && chain.length < 50; p = events.get(parentId(p))) chain.unshift(p);
+    const inChain = new Set(chain.map((e) => e.id));
+    const kids = new Map();
+    for (const e of events.values()) { const pid = parentId(e); if (pid && e.kind === 1) (kids.get(pid) ?? kids.set(pid, []).get(pid)).push(e); }
+    const desc = new Set(), stack = [focusId];
+    while (stack.length) for (const c of kids.get(stack.pop()) ?? []) if (!desc.has(c.id) && !inChain.has(c.id)) { desc.add(c.id); stack.push(c.id); }
+    const replies = flatThread([...desc].map((id) => events.get(id)));
     holder.replaceChildren();
-    const nodes = items.map((it) => {
-      let node = rows.get(it.event.id);
+    const build = (ev, isFocus) => {
+      let node = rows.get(ev.id);
       if (!node) {
-        if (it.event.id !== focusId) node = noteCard(it.event, { nested: { row: true } });
-        else { node = noteCard(it.event, { detail: true }); node.classList.add('note-focus'); }
-        rows.set(it.event.id, node);
+        if (!isFocus) node = noteCard(ev, { nested: { row: true } });
+        else { node = noteCard(ev, { detail: true }); node.classList.add('note-focus'); }
+        rows.set(ev.id, node);
       }
-      // le trait entre avatars dépend des voisines : mis à jour sans recréer la ligne
-      node.classList.toggle('link-prev', it.linkedPrev);
-      node.classList.toggle('link-next', it.event.id !== focusId && it.linkedNext);
       return node;
+    };
+    const heading = (key, n) => el('h2', { class: 'thread-section' }, n == null ? t(key) : `${t(key)} (${n})`);
+    const nodes = [];
+    if (chain.length > 1) nodes.push(heading('thread.before'));
+    chain.forEach((ev, i) => {
+      const node = build(ev, ev.id === focusId);
+      node.classList.toggle('link-prev', i > 0);
+      node.classList.toggle('link-next', ev.id !== focusId && i < chain.length - 1);
+      nodes.push(node);
     });
+    if (replies.length) nodes.push(heading('thread.replies', replies.length));
+    for (const it of replies) {
+      const node = build(it.event, false);
+      node.classList.toggle('link-prev', it.linkedPrev);
+      node.classList.toggle('link-next', it.linkedNext);
+      nodes.push(node);
+    }
     if (tree.firstChild !== flatBox) tree.replaceChildren(flatBox);
     reconcile(flatBox, nodes);
     updateAuthors(tree);
-    status.textContent = events.has(focusId) ? '' : t('thread.missing');
-    if (!scrolled && focus && items.length > 1) { scrolled = true; tree.querySelector('.note-focus')?.scrollIntoView({ block: 'center' }); }
+    status.textContent = '';
+    if (!scrolled && chain.length > 1) { scrolled = true; tree.querySelector('.note-focus')?.scrollIntoView({ block: 'center' }); }
   }
 
   function add(ev) {

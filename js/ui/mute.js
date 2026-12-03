@@ -4,6 +4,7 @@ import { muteList, editMute } from '../mute.js';
 import { getCached, requestProfile } from '../profiles.js';
 import { getSigner } from '../auth.js';
 import { npubEncode } from '../nostr/nip19.js';
+import { choice } from './choice.js';
 import { el, shortNpub, publishKind } from './common.js';
 
 const nameOf = (pk) => { const p = getCached(pk); return p?.displayName || p?.name || shortNpub(pk); };
@@ -31,7 +32,7 @@ export function muteSection(only = null) {
     m.pubkeys.forEach(requestProfile);
     const group = (key, items, make) => [el('h3', {}, t(key, { n: items.length })),
       items.length ? el('ul', { class: 'mute-list' }, ...items.map(make)) : el('p', { class: 'hint' }, t('mute.none'))];
-    const kind = el('select', { 'aria-label': t('mute.kind') }, el('option', { value: 'word' }, t('mute.kind.word')), el('option', { value: 'hashtag' }, t('mute.kind.hashtag')));
+    const kind = choice({ label: t('mute.kind'), choices: [['word', 'mute.kind.word'], ['hashtag', 'mute.kind.hashtag']], value: 'word' });
     const input = el('input', { type: 'text', maxlength: 100, autocomplete: 'off', autocapitalize: 'off', 'aria-label': t('mute.add.label') });
     const add = el('button', { type: 'submit', class: 'btn btn-primary' }, t('mute.add'));
     const form = el('form', { class: 'form' }, el('label', {}, t('mute.add.label'), input), kind, add);
