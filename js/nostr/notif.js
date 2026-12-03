@@ -30,3 +30,24 @@ export function classify(ev, me) {
     default: return null;
   }
 }
+
+// Regroupe les notifications d'une liste (déjà triée, la plus récente d'abord) : réactions, reposts et zaps visant la même note
+// forment une seule entrée. Mentions, réponses et abonnés restent séparés.
+// → [{ type, target, items, actors (sans doublon, ordre d'arrivée), created_at (la plus récente), sats }]
+const GROUPABLE = new Set(['reaction', 'repost', 'zap']);
+export function groupNotifs(items) {
+  const out = [], byKey = new Map();
+  for (const n of items) {
+    let g = GROUPABLE.has(n.type) && n.target ? byKey.get(`${n.type}|${n.target}`) : null;
+    if (!g) {
+      g = { type: n.type, target: n.target ?? null, items: [], actors: [], created_at: n.created_at, sats: 0 };
+      out.push(g);
+      if (GROUPABLE.has(n.type) && n.target) byKey.set(`${n.type}|${n.target}`, g);
+    }
+    g.items.push(n);
+    if (!g.actors.includes(n.actor)) g.actors.push(n.actor);
+    g.created_at = Math.max(g.created_at, n.created_at);
+    if (n.sats != null) g.sats += n.sats;
+  }
+  return out;
+}
