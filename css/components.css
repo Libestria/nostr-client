@@ -331,8 +331,8 @@ html[data-kbd] .searchbox:focus-within { outline: 3px solid var(--focus); outlin
 .searchbox input:focus { outline: 0; }
 
 /* Fenêtre « Nouvelle note » : Annuler / Publier en haut, avatar à gauche, compteur */
-.compose-row { display: flex; align-items: flex-start; gap: .75rem; padding: calc(var(--win-gap) - .25rem) 1.1rem 0; }
-.compose-row > .avatar { margin-top: .25rem; }
+.compose-row { display: flex; align-items: flex-start; gap: 10px; padding: calc(var(--win-gap) - .25rem) 1.1rem 0; }
+.compose-row > .avatar { width: 56px; height: 56px; margin-top: .25rem; }   /* même taille que l'avatar d'une note dans le flux */
 .compose-row .composer { flex: 1; min-width: 0; margin-block: 0; }
 .compose-dialog .composer .row .btn { display: none; }
 .compose-dialog .composer textarea { border: 0; background: none; padding: .25rem 0; min-height: 8rem; resize: none; }
@@ -699,6 +699,7 @@ html[data-kbd] :is(.media-box .media-more, .link-card-box .link-more):focus-visi
 .mv-zoomable.mv-anim { transition: transform .22s ease; }
 .mv-fail { color: #fff; text-decoration: underline; padding: 1rem; }
 .media-viewer-x { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; z-index: 3; background: rgb(0 0 0 / .6); border-color: rgb(255 255 255 / .35); color: #fff; }
+.media-viewer-x.media-viewer-more { right: 52px; }
 /* Dans le cadre d'un média, l'image démarre exactement au bord du cadre : le bouton « … » est à 10 px du haut comme de la droite */
 .media-box > .note-media, .media-box .note-img { margin: 0; }
 /* Titres des fenêtres « verre » (statistiques, connexion par signeur) : même taille que ceux des menus */
@@ -1084,9 +1085,12 @@ dialog.compose-dialog.compose-sheet {
 .compose-parent[hidden] { display: none; }
 .compose-parent-body { position: relative; }
 .compose-parent .note-more, .compose-parent .note-open { display: none; }
-.compose-row.link-prev { position: relative; padding-left: 23px; }
+.compose-row.link-prev { position: relative; padding-left: 17px; }
 .compose-row.link-prev::before { content: ''; position: absolute; left: 44px; top: -1px; width: 2px; height: calc(var(--win-gap) - .25rem + .25rem + 1px); background: var(--thread-line); }
-.reply-to { position: relative; margin: -3px 0 0; padding: .1rem 12px calc(.35rem + 3px) 78px; color: var(--ink); font-size: 1.125rem; font-weight: 600; line-height: 1.3; }
+.reply-to { position: relative; margin: -3px 0 0; padding: .1rem 12px calc(.35rem + 3px) 83px; color: var(--ink); font-size: 1.125rem; font-weight: 600; line-height: 1.3; }
 .reply-to::before { content: ''; position: absolute; left: 44px; top: 0; bottom: 0; width: 2px; background: var(--thread-line); }
 .reply-to .mention { color: var(--accent); font-weight: 600; }
 .compose-sheet .cs-right .btn { display: inline-flex; align-items: center; gap: .4rem; }
+
+.note-img[role="button"] { cursor: zoom-in; }
+html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
