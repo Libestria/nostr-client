@@ -27,7 +27,10 @@ export function openViewer(url, kind, opener = null) {
   const stage = el('div', { class: 'mv-stage' }, media);
   const zoom = kind === 'video' ? null : enableZoom(stage, media);   // pincement, double appui, molette
   media.addEventListener('error', () => stage.replaceChildren(el('a', { class: 'mv-fail', href: url, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, t('media.loadFailed'))));
-  dlg.append(close, stage);
+  // « … » à gauche du ✕ : mêmes options que sur la note (sans « Ouvrir dans la visionneuse », puisqu'on y est)
+  const more = el('button', { type: 'button', class: 'sheet-x media-viewer-x media-viewer-more', 'aria-haspopup': 'dialog', 'aria-label': t('media.more'), title: t('media.more') }, icon('more', 18));
+  more.addEventListener('click', () => openMediaMenu(url, kind, more, { inViewer: true }));
+  dlg.append(more, close, stage);
   dlg.addEventListener('click', (e) => { if ((e.target === dlg || e.target === stage) && !zoom?.busy()) dlg.close(); });
   dlg.addEventListener('keydown', (e) => {
     if (!zoom || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -66,7 +69,7 @@ async function saveMedia(url, say, done) {
 }
 
 // Menu « … » d'un média : visionneuse, nouvel onglet, publier dans une note, copier ou partager l'URL, enregistrer.
-export function openMediaMenu(url, kind, opener = null) {
+export function openMediaMenu(url, kind, opener = null, { inViewer = false } = {}) {
   const dlg = el('dialog', { class: 'note-menu media-menu', 'aria-label': t('media.menu'), tabindex: '-1', autofocus: '' });
   const msg = el('div', { class: 'note-msg', role: 'status' });
   const close = closeButton(t('shell.menu.close'));
@@ -80,7 +83,7 @@ export function openMediaMenu(url, kind, opener = null) {
     b.addEventListener('click', () => run(b));
     list.append(el('li', {}, b));
   };
-  row('expand', t('media.viewer'), () => { dlg.close(); openViewer(url, kind, opener); });
+  if (!inViewer) row('expand', t('media.viewer'), () => { dlg.close(); openViewer(url, kind, opener); });
   row('external', t('media.newTab'), () => { window.open(url, '_blank', 'noopener,noreferrer'); dlg.close(); });
   // Publier le média dans une note : le composeur s'ouvre avec l'adresse du média ; il faut une application de signature
   if (getSigner()) row('imageplus', t('media.publish'), async () => {
@@ -142,7 +145,11 @@ export function mediaBox(url, kind, fallback, dim = null) {
     if (dim) node.style.aspectRatio = `${dim.w} / ${dim.h}`;   // place réservée avant le chargement
   } else {
     const img = nearImg(el('img', { class: 'note-img', src: url, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', ...(dim ? { width: dim.w, height: dim.h } : {}) }));   // largeur/hauteur annoncées : la place est réservée avant le chargement
-    node = el('div', { class: 'note-media' }, img);   // un appui sur l'image ne fait rien : tout passe par le menu « … »
+    node = el('div', { class: 'note-media' }, img);
+    // Un appui net sur l'image (pas un glissement : le navigateur n'envoie alors aucun « click ») ouvre la visionneuse ; le menu « … » reste disponible
+    img.setAttribute('role', 'button'); img.tabIndex = 0; img.setAttribute('aria-label', t('media.viewer'));
+    img.addEventListener('click', () => openViewer(url, 'image', img));
+    img.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(url, 'image', img); } });
   }
   more.hidden = true;   // visible seulement une fois le média chargé (avant, le cadre est vide et le bouton flotterait n'importe où)
   const loaded = () => { more.hidden = false; };
