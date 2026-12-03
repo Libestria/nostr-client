@@ -1113,3 +1113,16 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .thread-flatlist > .thread-section:first-child { border-top: 0; }
 .thread-flatlist .note-focus { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .thread-flatlist .note-focus.link-prev { border-top: 0; }
+
+/* Notifications : avatars, titre, extrait de la note concernée */
+.notif-main { align-items: flex-start; }
+.notif-ico { padding-top: 3px; }
+.notif-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.notif-avs { display: flex; align-items: center; }
+.notif-avs .avatar { width: 32px; height: 32px; border: 2px solid var(--surface); margin-left: -8px; }
+.notif-avs .avatar:first-child { margin-left: 0; }
+.notif-more { margin-left: 6px; font-size: .85rem; color: var(--muted); }
+.notif-title { font-weight: 600; overflow-wrap: anywhere; }
+.notif-text { overflow-wrap: anywhere; }
+.notif-target { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-hover); color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.notif time { font-size: .8rem; color: var(--muted); }
