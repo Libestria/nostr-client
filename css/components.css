@@ -1094,3 +1094,22 @@ dialog.compose-dialog.compose-sheet {
 
 .note-img[role="button"] { cursor: zoom-in; }
 html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Liste de choix de l'application (remplace <select> : même rendu partout) */
+.choice-btn { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; max-width: 100%; min-height: 44px; padding: .55rem .6rem; font: inherit; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--field-border); border-radius: var(--r-md); cursor: pointer; }
+.choice-btn:disabled { opacity: .55; cursor: default; }
+.choice-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-text.is-placeholder { color: var(--muted); }
+.choice-chev { display: inline-flex; flex: none; color: var(--muted); }
+.choice-inline { width: auto; max-width: 11rem; }
+.choice-btn.nm-select { min-height: 48px; font-size: 1.05rem; background: var(--sheet-hover); border-color: var(--sheet-sep); }
+@media (hover: hover) { .choice-btn:not(:disabled):hover { border-color: var(--border-strong, var(--field-border)); } }
+
+/* Liste de notes : bloc fermé, pour que la marge de la première ligne « en réponse à » / « a reposté » reste dans la liste (sinon elle passe sous la barre du haut) */
+.notes { display: flow-root; }
+
+/* Fil à plat : titres de zones (« En réponse à », « Réponses (N) ») */
+.thread-section { margin: 0; padding: 10px 16px 4px; font-size: .85rem; font-weight: 600; color: var(--muted); border-top: 1px solid var(--line); }
+.thread-flatlist > .thread-section:first-child { border-top: 0; }
+.thread-flatlist .note-focus { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.thread-flatlist .note-focus.link-prev { border-top: 0; }
