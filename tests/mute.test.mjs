@@ -103,3 +103,18 @@ test('notifications : abonnés et groupes', () => {
   assert.deepEqual(['mention', 'reply', 'reaction', 'repost', 'zap', 'follow'].map(groupOf), ['mentions', 'mentions', 'reactions', 'reposts', 'zaps', 'follows']);
   assert.equal(GROUPS.length, 5);
 });
+
+import { groupNotifs } from '../js/nostr/notif.js';
+test('notifications : regroupement par note', () => {
+  const r = (id, actor, at, type = 'reaction', target = 'N1', extra = {}) => ({ id, type, actor, target, created_at: at, ...extra });
+  const g = groupNotifs([r('a', 'p1', 50), r('b', 'p2', 40), r('c', 'p1', 30), r('d', 'p3', 20, 'reaction', 'N2'), r('e', 'p4', 10, 'repost'), r('f', 'p5', 9, 'mention', null)]);
+  assert.equal(g.length, 4);
+  assert.deepEqual(g[0].actors, ['p1', 'p2']);
+  assert.equal(g[0].items.length, 3);
+  assert.equal(g[0].created_at, 50);
+  assert.equal(g[1].target, 'N2');
+  assert.equal(g[2].type, 'repost');
+  const z = groupNotifs([r('x', 'p1', 5, 'zap', 'N1', { sats: 21 }), r('y', 'p2', 4, 'zap', 'N1', { sats: 100 })]);
+  assert.equal(z[0].sats, 121);
+  assert.equal(groupNotifs([r('m1', 'p1', 2, 'mention', null), r('m2', 'p1', 1, 'mention', null)]).length, 2);
+});
