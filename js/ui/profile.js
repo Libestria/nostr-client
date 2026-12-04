@@ -5,7 +5,7 @@ import { latest, getReplaceable, putEvent } from '../storage/db.js';
 import { decode, npubEncode } from '../nostr/nip19.js';
 import { resolveNip05 } from '../nostr/nip05.js';
 import { normalizeRelayUrl } from '../nostr/relayurl.js';
-import { parseContacts, buildContactsTemplate } from '../nostr/contacts.js';
+import { parseContacts } from '../nostr/contacts.js';
 import { getCached, onProfiles, requestProfile, acceptProfileEvent } from '../profiles.js';
 import { lookupCount, lookupProfiles } from '../relays/lookup.js';
 import { getSigner } from '../auth.js';
@@ -28,6 +28,7 @@ import { planFor } from '../relays/outbox.js';
 import { zapPanel } from './zap.js';
 import { muteList, editMute } from '../mute.js';
 import { loadReplaceable } from '../replaceable.js';
+import { followController, setAbtn } from './follow.js';
 
 const PAGE = 30;
 const PEOPLE_PAGE = 50;
@@ -339,68 +340,20 @@ export function renderProfile(main, params) {
     const say = (text, kind = false) => { msg.textContent = text; msg.classList.toggle('status-error', kind === true); msg.classList.toggle('status-ok', kind === 'ok'); msg.classList.toggle('status-warn', kind === 'warn'); };
     // Ta liste d'abonnements (kind 3) : chargée sur tes relais ET les relais d'amorçage ; tant que la recherche n'est pas finie,
     // aucun bouton ne publie (une liste non retrouvée serait écrasée). Partagée par le bouton du profil et ceux des listes.
-    let mine = null, mineReady = false, mineRelays = 0, confirmEmpty = false, busy = false;
-    const followWatchers = new Set();
-    // Pastille d'action : icône SVG + libellé, largeur fixe identique pour toutes (css .p-abtn) ; pleine ou en contour selon l'état
-    const setAbtn = (b, name, label, { fill = false, title = label } = {}) => {
-      b.replaceChildren(icon(name, 15), el('span', {}, label));
-      b.classList.toggle('p-abtn-fill', fill);
-      b.title = title; b.setAttribute('aria-label', title);
-    };
+    const ctrl = followController(me, say);
+    stops.push(() => ctrl.close());
     const follow = el('button', { type: 'button', class: 'p-abtn', disabled: true });
     setAbtn(follow, 'userplus', t('profile.follow'), { fill: true });
-    const isFollowingPk = (pk) => !!mine && parseContacts(mine).includes(pk);
-    const isFollowing = () => isFollowingPk(pubkey);
     const paintFollow = () => {
-      const signer = getSigner();
-      if (!signer) { follow.disabled = true; setAbtn(follow, 'userplus', t('profile.follow'), { fill: true }); return; }
-      const unavailable = mineReady && !mine && mineRelays === 0;
-      follow.disabled = busy || (!mine && !mineReady) || unavailable;
-      const on = isFollowing() && !confirmEmpty;
-      const full = busy ? t('state.loading') : unavailable ? t('profile.follow.unavailable') : confirmEmpty ? t('profile.follow.confirm') : on ? t('profile.unfollow') : t('profile.follow');
-      const short = busy ? '…' : confirmEmpty ? t('people.confirm') : on ? t('people.remove') : t('profile.follow');
-      setAbtn(follow, on ? 'userminus' : 'userplus', short, { fill: !on, title: full });
+      if (!getSigner()) { follow.disabled = true; setAbtn(follow, 'userplus', t('profile.follow'), { fill: true }); return; }
+      const v = ctrl.view(pubkey);
+      follow.disabled = v.disabled;
+      setAbtn(follow, v.on ? 'userminus' : 'userplus', v.short, { fill: !v.on, title: v.full });
     };
-    const repaintFollow = () => { paintFollow(); followWatchers.forEach((fn) => fn()); };
-    async function toggleFollow(target) {
-      const signer = getSigner();
-      if (!signer || busy) return;
-      if (!mine && !confirmEmpty) { confirmEmpty = true; say(t('profile.follow.empty'), true); repaintFollow(); return; }
-      confirmEmpty = false; busy = true; repaintFollow(); say('');
-      try {
-        const tpl = buildContactsTemplate(mine, isFollowingPk(target) ? 'unfollow' : 'follow', target);
-        if (!tpl) { say(t('profile.follow.nochange')); return; }
-        const signed = await signer.signEvent(tpl);
-        const results = await pool.publish(signed);
-        const ok = results.filter((r) => r.ok).length;
-        if (!ok) { say(t('profile.follow.failed', { reason: results[0]?.message || 'aucun relais' }), true); return; }
-        mine = signed; putEvent(signed);
-        say(t('profile.follow.done', { ok, total: results.length }), 'ok');
-      } catch { say(t('profile.follow.signFail'), true); }
-      finally { busy = false; repaintFollow(); }
-    }
+    ctrl.watch(paintFollow);
+    const toggleFollow = (target) => ctrl.toggle(target);
     // Bouton « Suivre » / « Retirer » d'une ligne des listes (absent sur ta ligne et sans application de signature)
-    const rowAction = (pk) => {
-      if (!me || pk === me || !getSigner()) return null;
-      const b = el('button', { type: 'button', class: 'btn-row' });
-      const paint = () => {
-        const unavailable = mineReady && !mine && mineRelays === 0;
-        b.disabled = busy || (!mine && !mineReady) || unavailable;
-        const on = isFollowingPk(pk) && !confirmEmpty;
-        b.textContent = busy ? '…' : confirmEmpty ? t('people.confirm') : on ? t('people.remove') : t('profile.follow');
-        b.classList.toggle('btn-row-fill', !on);
-        const p = getCached(pk);
-        b.setAttribute('aria-label', `${b.textContent} ${p?.displayName || p?.name || shortNpub(pk)}`);
-      };
-      paint();
-      followWatchers.add(paint);
-      b.addEventListener('click', () => toggleFollow(pk));
-      return { node: b, dispose: () => followWatchers.delete(paint) };
-    };
-    if (me) {
-      const mineSub = loadReplaceable(3, me, (ev) => { mine = ev; repaintFollow(); }, (ev, open) => { mineReady = true; mineRelays = open; repaintFollow(); });
-      stops.push(() => mineSub.close());
-    }
+    const rowAction = (pk) => ctrl.rowAction(pk, () => { const p = getCached(pk); return p?.displayName || p?.name || shortNpub(pk); });
     if (me && me !== pubkey) {
       actions.append(follow);
       if (getSigner()) {

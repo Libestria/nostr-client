@@ -11,10 +11,12 @@ import { searchRelays } from '../relays/search.js';
 import { acceptProfileEvent, requestProfile } from '../profiles.js';
 import { putEvent } from '../storage/db.js';
 import { el, pageTitle, stateBlock, shortNpub } from './common.js';
-import { noteCard, updateAuthors, avatarNode } from './note.js';
+import { noteCard, updateAuthors, avatarNode, nip05Line } from './note.js';
 import { icon } from './icons.js';
 import { openSettings } from './settingswin.js';
 import { onProfiles } from '../profiles.js';
+import { followController } from './follow.js';
+import { toast } from './toast.js';
 
 // #/search (formulaire) ou #/search/<saisie> : npub, nprofile, note, nevent, adresse NIP-05 ou texte (NIP-50).
 export function renderSearch(main, params = []) {
@@ -64,12 +66,25 @@ export function renderSearch(main, params = []) {
     const n = counts(found);
     const status = el('p', { class: 'status', role: 'status', 'data-inline': '' }, t('search.status', { ok: responded, total, n: n.all }));
     const body = el('div', { class: 'search-body' });
-    const profileList = () => el('ul', { class: 'dm-list' }, ...found.profiles.map(({ e, p }) => el('li', { class: 'dm-row' },
-      el('a', { href: `#/profile/${npubEncode(e.pubkey)}` }, avatarNode(e.pubkey), el('span', { class: 'dm-body' },
-        el('span', { class: 'dm-top' }, el('strong', {}, p.displayName || p.name || shortNpub(e.pubkey)), p.nip05 ? el('span', { class: 'ident' }, p.nip05) : null),
-        p.about ? el('span', { class: 'dm-preview' }, p.about.length > 140 ? `${p.about.slice(0, 140)}…` : p.about) : null)))));
+    // Carte de profil : avatar, nom, NIP-05 coloré, bouton Suivre / Retirer (comme sur la page de profil), bio, adresse Lightning
+    const sess = state.get('session');
+    const follows = followController(sess?.pubkey, (text, kind) => { if (text) toast(text, kind === true ? { error: true } : kind ? { kind } : {}); });
+    stops.push(() => { body.querySelectorAll('.pcard').forEach((li) => li._dispose?.()); follows.close(); });
+    const profileCard = ({ e, p }) => {
+      const pk = e.pubkey;
+      const act = follows.pillButton(pk);
+      const head = el('a', { class: 'pcard-id', href: `#/profile/${npubEncode(pk)}` }, avatarNode(pk), el('span', { class: 'pcard-who' },
+        el('strong', { class: 'who', 'data-pk': pk }, p.displayName || p.name || shortNpub(pk)), nip05Line(pk)));
+      const li = el('li', { class: 'pcard' }, el('div', { class: 'pcard-top' }, head, act ? act.node : null),
+        p.about ? el('p', { class: 'pcard-bio' }, p.about.length > 300 ? `${p.about.slice(0, 300)}…` : p.about) : null,
+        p.lud16 ? el('p', { class: 'pcard-ln' }, icon('zap', 14), el('span', {}, p.lud16)) : null);
+      if (act) li._dispose = act.dispose;
+      return li;
+    };
+    const profileList = () => el('ul', { class: 'pcard-list' }, ...found.profiles.map(profileCard));
     const cards = (list) => el('div', { class: 'notes' }, ...list.map((x) => noteCard(x)));
     const draw = () => {
+      body.querySelectorAll('.pcard').forEach((li) => li._dispose?.());
       const parts = [];
       const group = (key, list, make) => { if (list.length) parts.push(...(filter === 'all' ? [el('h2', {}, t(`search.${key}`))] : []), make(list)); };
       if (filter === 'all' || filter === 'profiles') group('profiles', found.profiles, profileList);
@@ -95,7 +110,7 @@ export function renderSearch(main, params = []) {
     bar.append(...buttons);
     draw();
     out.replaceChildren(bar, status, body);
-    stops.push(onProfiles(() => updateAuthors(out)));
+    stops.push(onProfiles(() => { updateAuthors(out); out.querySelectorAll('.nip05-line').forEach((l) => l._paint?.()); }));
   })();
   return () => { alive = false; gear.remove(); stops.forEach((s) => s()); };
 }
