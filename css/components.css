@@ -164,7 +164,7 @@ input[type="text"] {
 /* Notifications */
 .notif-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
 .notif a { text-decoration: none; }
-.notif-new { border-inline-start: 3px solid var(--focus); }
+.notif-new { box-shadow: inset 3px 0 0 var(--focus); }   /* barre « nouveau » sans décaler le contenu */
 .notif-text { margin: .25rem 0; overflow-wrap: anywhere; }
 
 .backup { display: grid; gap: .5rem; margin-top: 1.5rem; }
@@ -1116,13 +1116,15 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 
 /* Notifications : avatars, titre, extrait de la note concernée */
 .notif-main { align-items: flex-start; }
-.notif-ico { padding-top: 3px; }
 .notif-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
 .notif-avs { display: flex; align-items: center; }
-.notif-avs .avatar { width: 32px; height: 32px; border: 2px solid var(--surface); margin-left: -8px; }
+.notif-avs .avatar { width: 56px; height: 56px; border: 2px solid var(--surface); margin-left: -16px; }
 .notif-avs .avatar:first-child { margin-left: 0; }
 .notif-more { margin-left: 6px; font-size: .85rem; color: var(--muted); }
 .notif-title { font-weight: 600; overflow-wrap: anywhere; }
 .notif-text { overflow-wrap: anywhere; }
 .notif-target { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-hover); color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .notif time { font-size: .8rem; color: var(--muted); }
+#view > .notif-list { margin-inline: 0; }   /* pleine largeur, comme le flux */
+.notif { padding-inline: 5px; }
+.notif-main { color: var(--ink); }   /* textes en blanc (et non en couleur de lien) */
