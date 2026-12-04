@@ -33,7 +33,7 @@ export function renderLogin(main) {
     el('h2', {}, t('login.welcome.title')),
     el('p', {}, t('login.welcome.tagline')),
     el('p', {}, ...t('login.welcome.keys').split(/(NIP-\d+)/).map((x) => (/^NIP-\d+$/.test(x) ? el('span', { class: 'nowrap' }, x) : x))));   // « NIP-07 » ne se coupe pas en fin de ligne
-  const cta = el('button', { type: 'button', class: 'btn btn-primary login-cta', 'aria-haspopup': 'dialog' }, t('login.cta'));
+  const cta = el('button', { type: 'button', class: 'btn btn-primary btn-accent login-cta', 'aria-haspopup': 'dialog' }, t('login.cta'));
   cta.addEventListener('click', () => openLoginMenu(cta));
   main.replaceChildren(pageTitle('nav.login'), logo, welcome, el('div', { class: 'login-cta-wrap' }, cta));
 }

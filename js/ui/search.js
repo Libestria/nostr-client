@@ -24,7 +24,11 @@ export function renderSearch(main, params = []) {
   input.setAttribute('aria-label', t('search.label'));
   input.setAttribute('placeholder', t('search.label'));
   input.setAttribute('enterkeyhint', 'search');
-  const form = el('form', { class: 'search-form', role: 'search' }, el('div', { class: 'searchbox' }, icon('search', 20), input), el('button', { type: 'submit', class: 'btn btn-primary login-cta search-go' }, t('search.go')));
+  // Bouton X (dans le champ, à droite) : efface la saisie ; visible seulement quand le champ n'est pas vide
+  const clear = el('button', { type: 'button', class: 'search-clear', hidden: !query, title: t('search.clear'), 'aria-label': t('search.clear') }, icon('close', 18));
+  input.addEventListener('input', () => { clear.hidden = !input.value; });
+  clear.addEventListener('click', () => { input.value = ''; clear.hidden = true; input.focus(); });
+  const form = el('form', { class: 'search-form', role: 'search' }, el('div', { class: 'searchbox' }, icon('search', 20), input, clear), el('button', { type: 'submit', class: 'btn btn-primary search-go' }, icon('search', 18), el('span', {}, t('search.go'))));
   form.addEventListener('submit', (e) => { e.preventDefault(); const v = input.value.trim(); location.hash = v ? `#/search/${encodeURIComponent(v)}` : '#/search'; });
   const out = el('div', { class: 'search-results', 'aria-live': 'polite' });
   main.replaceChildren(pageTitle('nav.search'), el('p', { class: 'hint search-hint' }, t('search.hint')), form, out);
