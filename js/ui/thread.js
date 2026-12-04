@@ -87,7 +87,7 @@ export function renderThread(main, params) {
       }
       return node;
     };
-    const heading = (key, n) => el('h2', { class: 'thread-section' }, n == null ? t(key) : `${t(key)} (${n})`);
+    const heading = (key, n) => el('h2', { class: 'thread-section' }, n === undefined ? t(key) : `${t(key)} (${n})`);
     const nodes = [];
     if (chain.length > 1) nodes.push(heading('thread.before'));
     chain.forEach((ev, i) => {

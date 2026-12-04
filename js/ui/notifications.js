@@ -34,7 +34,7 @@ function titleOf(g) {
   const first = g.items[0];
   const emojis = [...new Set(g.items.map((n) => n.emoji).filter(Boolean))].slice(0, 4).join(' ');
   if (g.actors.length === 1 && g.items.length === 1) {
-    return t(`notif.${g.type}`, { name: nameOf(first.actor), emoji: first.emoji ?? '', n: first.sats != null ? formatSats(first.sats) : '' });
+    return t(`notif.${g.type}`, { name: nameOf(first.actor), emoji: first.emoji ?? '', n: first.sats !== undefined && first.sats !== null ? formatSats(first.sats) : '' });
   }
   return t(`notif.g.${g.type}`, { who: whoText(g.actors), emoji: emojis, n: formatSats(g.sats) });
 }

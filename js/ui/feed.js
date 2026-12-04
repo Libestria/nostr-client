@@ -24,6 +24,7 @@ import { signerReady } from '../auth.js';
 const PAGE = 30;
 const MAX_SHOWN = 300;
 const POLL_MS = 30000;     // vérification des nouvelles notes
+const PAGE_RELAYS = 8;     // pages suivantes : au plus ce nombre de relais interrogés (tes relais d'abord, puis ceux qui couvrent le plus de comptes)
 const NEW_CAP = 200;       // au-delà, la pastille affiche « 200+ »
 const MAX_AUTHORS = 1000; // 10 filtres au maximum par abonnement
 
@@ -49,7 +50,7 @@ export function renderFeed(main, params = []) {
   const subs = [];
   let alive = true, got = false, drawTimer = null;
   let oldest = Infinity;                 // mode global
-  let groups = [], cursor = [], authorSet = null, planToken = 0; // mode abonnements : groupes (relais, auteurs), curseur par groupe
+  let groups = [], cursor = [], authorSet = null, planToken = 0, mineUrls = new Set(); // mode abonnements : groupes (relais, auteurs), curseur par groupe
   let contacts = null, followCount = 0, contactsDone = false, contactsSub = null;
   let ready = false, mark = Infinity, lastPoll = 0;   // mark : seules les notes plus anciennes sont affichées (les plus récentes attendent derrière la pastille)
 
@@ -211,6 +212,14 @@ export function renderFeed(main, params = []) {
   box?.addEventListener('scroll', onScroll, { passive: true });
   pill.addEventListener('click', () => { release(); scrollToTop(false); });
 
+  // Pages suivantes : tes relais de lecture d'abord, puis les relais temporaires qui couvrent le plus de comptes, 8 relais au plus
+  function pageRelaySet() {
+    const weight = new Map();
+    groups.forEach((g) => weight.set(g.url, (weight.get(g.url) ?? 0) + g.authors.size));
+    const ranked = [...weight].sort((a, b) => (Number(mineUrls.has(b[0])) - Number(mineUrls.has(a[0]))) || b[1] - a[1]).slice(0, PAGE_RELAYS);
+    return new Set(ranked.map(([url]) => url));
+  }
+
   function fetchPage(first, only = null) {
     reload.disabled = more.disabled = true;
     if (first) auto.reset();
@@ -226,8 +235,10 @@ export function renderFeed(main, params = []) {
     }
     // modèle outbox : chaque relais n'interroge que les comptes qui y publient
     const byRelay = new Map();
+    const pageRelays = first || only ? null : pageRelaySet();
     groups.forEach((g, i) => {
       if (only && !only.includes(i)) return;
+      if (pageRelays && !pageRelays.has(g.url)) return;
       const f = { kinds: [1, 6, ARTICLE_KIND], authors: [...g.authors], limit: PAGE, ...(!first && cursor[i] != null ? { until: cursor[i] - 1 } : {}) };
       if (!byRelay.has(g.url)) byRelay.set(g.url, []);
       byRelay.get(g.url).push(f);
@@ -274,6 +285,7 @@ export function renderFeed(main, params = []) {
       authorSet = new Set(authors);
       latest({ kinds: [1, 6, ARTICLE_KIND], limit: 300 }).then((evs) => evs.filter((e) => authorSet.has(e.pubkey)).slice(0, PAGE).forEach((e) => add(e)));
       const mine = pool.status().filter((r) => r.read && r.scope === 'account').map((r) => r.url);
+      mineUrls = new Set(mine);
       // 1) affichage immédiat : tes relais de lecture pour tous les comptes suivis (comme avant)
       for (const url of mine) chunkAuthors(authors).forEach((c) => groups.push({ url, authors: new Set(c) }));
       cursor = groups.map(() => null);
