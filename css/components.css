@@ -307,10 +307,9 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .dm-preview { color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dm-unread .dm-preview { color: var(--ink); font-weight: 600; }
 .pill-inline { position: static; flex: none; }
-/* Compteurs : le navigateur rogne la ligne à la hauteur des chiffres, donc l'encre est centrée dans la pastille (ignoré par les navigateurs qui ne connaissent pas encore text-box) */
-@supports (text-box: trim-both cap alphabetic) and (padding: 1cap) {
-  .pill, .search-filters .sf-count { height: auto; line-height: normal; padding-block: calc((18px - 1cap) / 2); text-box: trim-both cap alphabetic; }
-}
+/* Compteurs : centrage flex (indépendant des métriques de police et de text-box) */
+.pill, .search-filters .sf-count { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 18px; line-height: 1; padding: 0 5px; }
+.pill[hidden], .search-filters .sf-count[hidden] { display: none; }
 .dm-msg { border: 0; border-radius: 18px; padding: .5rem .9rem; }
 .dm-msg:not(.dm-mine) { border-bottom-left-radius: 4px; background: var(--surface); }
 .dm-mine { border-bottom-right-radius: 4px; background: var(--accent); color: var(--accent-ink, #000); }
@@ -1141,3 +1140,16 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 #view > .search-results, #view > .thread, #view > .dm-list { margin-inline: 0; }
 .search-results > .status, .search-results .status { padding-inline: 5px; }   /* la ligne des résultats : 5 px de chaque côté, comme le reste */
 .search-results .status { color: var(--muted); }   /* ligne du nombre de résultats : gris atténué */
+
+/* Cartes de profil de la recherche : à 5 px du bord, 56 px d'avatar, bouton identique à celui de la page de profil */
+.pcard-list { list-style: none; margin: 0; padding: 0 5px; display: grid; gap: 8px; }
+#view > .search-results .pcard-list { margin-block: 8px; }
+.pcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px; }
+.pcard-top { display: flex; align-items: center; gap: 12px; }
+.pcard-id { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
+.pcard-id .avatar { width: 56px; height: 56px; flex: none; }
+.pcard-who { min-width: 0; display: grid; gap: 2px; }
+.pcard-who strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard-bio { margin: 10px 0 0; color: var(--ink-2); font-size: .9rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pcard-ln { margin: 8px 0 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.pcard-ln svg { flex: none; }
