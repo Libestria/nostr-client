@@ -402,6 +402,7 @@
   "search.media": "Media",
   "search.empty.filter": "No results in this category.",
   "search.relays": "Search relays",
+  "search.clear": "Clear the field",
   "search.label": "Search (text, npub, nprofile, note, NIP-05 address)",
   "search.go": "Search",
   "search.hint": "Text search uses your search relays (NIP-50). An npub, a note or a NIP-05 address opens the matching page directly.",
