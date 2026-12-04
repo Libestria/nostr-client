@@ -299,7 +299,7 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 /* Messages : liste à la Nostur (avatar, nom, aperçu, heure, pastille) et bulles */
 .avatar-md { width: 44px; height: 44px; }
 .dm-row { list-style: none; border-bottom: 1px solid var(--line); }
-.dm-row a { display: flex; align-items: center; gap: .75rem; padding: .6rem .25rem; min-height: 64px; text-decoration: none; color: var(--ink); }
+.dm-row a { display: flex; align-items: center; gap: .75rem; padding: .6rem 5px; min-height: 64px; text-decoration: none; color: var(--ink); }
 .dm-row a:hover, html[data-kbd] .dm-row a:focus-visible { background: var(--nav-hover-bg); }
 .dm-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .dm-top { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
@@ -309,7 +309,7 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .pill-inline { position: static; flex: none; }
 /* Compteurs : le navigateur rogne la ligne à la hauteur des chiffres, donc l'encre est centrée dans la pastille (ignoré par les navigateurs qui ne connaissent pas encore text-box) */
 @supports (text-box: trim-both cap alphabetic) and (padding: 1cap) {
-  .pill { height: auto; line-height: normal; padding-block: calc((18px - 1cap) / 2); text-box: trim-both cap alphabetic; }
+  .pill, .search-filters .sf-count { height: auto; line-height: normal; padding-block: calc((18px - 1cap) / 2); text-box: trim-both cap alphabetic; }
 }
 .dm-msg { border: 0; border-radius: 18px; padding: .5rem .9rem; }
 .dm-msg:not(.dm-mine) { border-bottom-left-radius: 4px; background: var(--surface); }
@@ -322,7 +322,7 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 
 /* Recherche : une seule barre arrondie */
 .search-form { display: grid; gap: 12px; }
-.search-form .search-go { justify-self: center; }
+.search-form .search-go { justify-self: end; width: auto; min-height: 36px; padding: 0 16px; border-radius: 999px; font-size: 1rem; font-weight: 400; white-space: nowrap; }   /* même pilule que les boutons des fenêtres, alignée à droite */
 .searchbox { display: flex; align-items: center; gap: .5rem; padding: 0 .5rem 0 1rem; border: 1px solid var(--field-border); border-radius: 999px; background: var(--surface); }
 html[data-kbd] .searchbox:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 .searchbox input { flex: 1; min-height: 44px; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; }
@@ -354,7 +354,8 @@ dialog.compose-dialog { background: color-mix(in srgb, var(--sheet-solid) 90%, t
 .compose-row[hidden], .compose-preview[hidden] { display: none; }
 .compose-preview { padding: calc(var(--win-gap) - .25rem) 1.1rem 0; pointer-events: none; user-select: none; -webkit-user-select: none; }   /* secours si l'attribut inert n'existe pas */
 .compose-preview .note { margin: 0; padding: 0; border: 0; background: none; }
-.btn-primary { background: var(--accent); color: var(--accent-ink, #000); border-color: var(--accent); font-weight: 600; }
+.btn-primary { background: var(--ink); color: var(--bg); border-color: transparent; font-weight: 600; }   /* bouton principal : blanc, comme dans les fenêtres */
+.btn-accent { background: var(--accent); color: var(--accent-ink, #000); border-color: var(--accent); }   /* seul le bouton de la page de connexion reste en couleur d'accent */
 
 /* Fil continu (style Nostur) : pas de cartes, un simple filet entre les notes */
 #view > .notes { margin-inline: 0; }
@@ -568,6 +569,7 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 
 /* Messages (progression, confirmation, erreur) : fenêtre en bas de l'écran, même style « verre » que les autres fenêtres */
 .toasted { position: absolute !important; width: 1px !important; height: 1px !important; min-height: 0 !important; margin: -1px !important; padding: 0 !important; border: 0 !important; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.toasted .spinner { display: none !important; animation: none !important; }   /* l'élément source masqué n'anime rien : seule la fenêtre du bas a son cercle (évite un pixel qui clignote) */
 .toast {
   position: fixed; inset: auto 10px calc(var(--nav-h, 56px) + 10px) 10px; z-index: 30; margin: 0; width: auto; max-width: none; height: auto;
   padding: .8rem 1.1rem; border: 1px solid var(--sheet-edge); border-radius: 22px; box-shadow: var(--sheet-shadow);
@@ -1018,7 +1020,7 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .stats-dialog .sd-item .sd-age { line-height: 1.2; }
 
 /* Recherche : barre de filtres au style de la barre du bas (segments égaux, verre), fixée sous la barre du haut pendant le défilement */
-.search-filters { position: sticky; top: 0; z-index: 8; display: flex; margin-inline: calc(-1 * clamp(16px, 3vw, 32px)); border-block: 1px solid var(--sheet-sep); background: var(--surface); }
+.search-filters { position: sticky; top: 0; z-index: 8; display: flex; margin-inline: 0; border-block: 1px solid var(--sheet-sep); background: var(--surface); }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .search-filters { background: color-mix(in srgb, var(--surface) 58%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); }
 }
@@ -1026,8 +1028,7 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .search-filters .sf-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-filters .sf-zero { color: var(--muted); }
 .search-filters .sf[aria-pressed="true"] { color: var(--accent); background: var(--nav-hover-bg); border-bottom-color: var(--accent); font-weight: 600; }
-.search-filters .sf-count { position: absolute; top: 5px; left: calc(50% + 6px); min-width: 16px; padding: 1px 5px; border-radius: 999px; background: var(--sheet-hover); color: var(--ink-2); font-size: .625rem; line-height: 1.3; text-align: center; }
-.search-filters .sf[aria-pressed="true"] .sf-count { background: var(--accent); color: var(--accent-ink, #000); }
+.search-filters .sf-count { position: absolute; top: 1px; left: 55%; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #c62828; color: #fff; font-weight: 700; font-size: .7rem; line-height: 18px; text-align: center; }   /* même pastille que la barre du bas */
 @media (hover: hover) { .search-filters .sf:hover { background: var(--nav-hover-bg); } }
 .search-filters + .status { margin-top: 12px; }
 
@@ -1128,3 +1129,15 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 #view > .notif-list { margin-inline: 0; }   /* pleine largeur, comme le flux */
 .notif { padding-inline: 5px; }
 .notif-main { color: var(--ink); }   /* textes en blanc (et non en couleur de lien) */
+
+/* Champ de recherche : bouton X d'effacement, à droite dans le champ (la croix native du navigateur est masquée) */
+.searchbox input[type="search"]::-webkit-search-cancel-button,
+.searchbox input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+.search-clear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.search-clear[hidden] { display: none; }
+.search-clear:hover { color: var(--ink); }
+
+/* Listes pleine largeur : leurs lignes portent déjà leur espace intérieur de 5 px (même principe que les notes) */
+#view > .search-results, #view > .thread, #view > .dm-list { margin-inline: 0; }
+.search-results > .status, .search-results .status { padding-inline: 5px; }   /* la ligne des résultats : 5 px de chaque côté, comme le reste */
+.search-results .status { color: var(--muted); }   /* ligne du nombre de résultats : gris atténué */
