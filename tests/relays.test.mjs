@@ -295,3 +295,36 @@ test('outbox : filtres propres à chaque relais, relais temporaires non publiés
   await p;
   sub.close(); pool.closeAll();
 });
+
+test('fin de requête sans attendre le relais le plus lent (moitié + 300 ms de calme), relais en retard encore livré', async () => {
+  const { pool, ws } = setup(['wss://r1.example.com', 'wss://r2.example.com', 'wss://r3.example.com', 'wss://r4.example.com']);
+  const got = []; let eose = 0;
+  const sub = pool.subscribe([{ kinds: [1] }], { closeOnEose: true, onevent: (e) => got.push(e.id), oneose: () => eose++ });
+  const id = ws[0].sent[0][1];
+  ws[0].recv(['EOSE', id]);
+  assert.equal(eose, 0);
+  ws[1].recv(['EOSE', id]);                   // 2 relais sur 4 : quorum
+  assert.equal(eose, 0);
+  await new Promise((r) => setTimeout(r, 380));
+  assert.equal(eose, 1);                      // terminé sans attendre r3 ni r4
+  assert.equal(sub.closed, false);            // encore à l'écoute des relais en retard
+  ws[2].recv(['EVENT', id, ev(9)]);
+  await tick();
+  assert.deepEqual(got, [ev(9).id]);
+  ws[2].recv(['EOSE', id]); ws[3].recv(['EOSE', id]);
+  assert.equal(sub.closed, true);             // fermé quand tous ont répondu
+  assert.equal(eose, 1);
+  pool.closeAll();
+});
+
+test('relais temporaire muet : ignoré ensuite pendant 30 minutes', async () => {
+  const { pool } = setup();
+  pool.muted.set('wss://silent.example.com', Date.now() + 60000);
+  assert.equal(pool.isMuted('wss://silent.example.com'), true);
+  pool.muted.set('wss://old.example.com', Date.now() - 1);
+  assert.equal(pool.isMuted('wss://old.example.com'), false);
+  const sub = pool.subscribe([{ kinds: [1] }], { relayFilters: new Map([['wss://silent.example.com', [{ kinds: [1] }]]]) });
+  assert.equal(sub.relayFilters.size, 0);
+  assert.equal(MockWS.all.some((w) => w.url.includes('silent')), false);   // aucune connexion ouverte vers lui
+  sub.close(); pool.closeAll();
+});
