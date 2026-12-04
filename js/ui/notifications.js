@@ -14,7 +14,6 @@ import { icon } from './icons.js';
 
 const nameOf = (pk) => { const p = getCached(pk); return p?.displayName || p?.name || shortNpub(pk); };
 const TAB_ICON = { mentions: 'reply', reactions: 'like', reposts: 'repost', zaps: 'zap', follows: 'users' };
-const TYPE_ICON = { mention: 'reply', reply: 'reply', reaction: 'like', repost: 'repost', zap: 'zap', follow: 'users' };
 
 const MAX_AVATARS = 5;
 const EXCERPT = 140;
@@ -72,7 +71,6 @@ export function renderNotifications(main, params = []) {
     const text = n.content && !quote ? (n.content.length > 160 ? `${n.content.slice(0, 160)}…` : n.content) : null;
     return el('li', { class: `card notif notif-${g.type}${g.created_at > seenBefore ? ' notif-new' : ''}` },
       el('a', { href, class: 'notif-main' },
-        el('span', { class: 'notif-ico' }, icon(TYPE_ICON[g.type] ?? 'bell', 18)),
         el('span', { class: 'notif-body' },
           el('span', { class: 'notif-avs' }, ...shown.map(avatarNode), more > 0 ? el('span', { class: 'notif-more' }, `+${more}`) : null),
           el('strong', { class: 'notif-title' }, titleOf(g)),
