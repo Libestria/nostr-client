@@ -10,6 +10,8 @@ const LIMIT_DEFAULT = 100;
 const LIMIT_MAX = 500;
 const MAX_IN_FLIGHT = 300;
 const MAX_OUTBOX_RELAYS = 24;      // connexions temporaires vers les relais des comptes suivis
+const MUTE_MS = 30 * 60 * 1000;    // un relais temporaire resté muet pendant une requête est ignoré ce temps-là
+const MUTE_MIN_AGE_MS = 3000;      // requête assez ancienne pour juger qu'il n'a pas répondu
 const OUTBOX_GRACE_MS = 20000;     // un relais temporaire reste ouvert un moment après son dernier abonnement
 let counter = 0;
 
@@ -22,6 +24,7 @@ export class Pool {
     this.subs = new Map();
     this.listeners = new Set();
     this.verified = new Set();
+    this.muted = new Map();           // relais temporaires muets : url -> fin de la mise à l'écart
     this.inFlight = 0;
     this.emitTimer = null;
     this.hooks = {
@@ -103,7 +106,7 @@ export class Pool {
     let perRelay = null;
     if (relayFilters) {
       perRelay = new Map();
-      for (const [url, f] of relayFilters) { const u = normalizeRelayUrl(url); if (u && f?.length) perRelay.set(u, clean(f)); }
+      for (const [url, f] of relayFilters) { const u = normalizeRelayUrl(url); if (u && f?.length && !this.isMuted(u)) perRelay.set(u, clean(f)); }
       this._ensureOutbox([...perRelay.keys()]);
       for (const url of [...perRelay.keys()]) if (!this.relays.has(url)) perRelay.delete(url); // plafond atteint
     }
@@ -111,6 +114,7 @@ export class Pool {
       id: `s${(++counter).toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       filters: list, closeOnEose, onevent, oneose, maxEvents, scope, relayFilters: perRelay, onClose: (s) => this._remove(s) });
     this.subs.set(sub.id, sub);
+    if (perRelay && perRelay.size === 0) setTimeout(() => { sub.timedOut = true; sub._fireEose(); sub._finish(); }, 0);   // aucun relais à interroger : fin immédiate
     for (const relay of this.relays.values()) if (this._wants(relay, sub)) { relay.addSub(sub); sub.attach(relay.url); }
     return sub;
   }
@@ -152,7 +156,23 @@ export class Pool {
 
   _attachAll(relay) { for (const s of this.subs.values()) { relay.addSub(s); s.attach(relay.url); } }
   _detachAll(relay) { for (const s of this.subs.values()) { relay.removeSub(s.id); s.detach(relay.url); } }
+  // Relais temporaire (outbox) qui n'a jamais répondu pendant une requête arrivée à son terme : ignoré pendant MUTE_MS.
+  isMuted(url) {
+    const until = this.muted.get(url);
+    if (until === undefined) return false;
+    if (Date.now() < until) return true;
+    this.muted.delete(url);
+    return false;
+  }
+  _noteSilent(sub) {
+    if (!sub.relayFilters || !(sub.eoseFired || sub.timedOut) || Date.now() - sub.startedAt < MUTE_MIN_AGE_MS) return;
+    for (const url of sub.relays) {
+      const relay = this.relays.get(url);
+      if (relay?.scope === 'outbox' && !sub.eosed.has(url) && relay.state !== 'open') this.muted.set(url, Date.now() + MUTE_MS);
+    }
+  }
   _remove(sub) {
+    this._noteSilent(sub);
     this.subs.delete(sub.id);
     for (const r of this.relays.values()) r.removeSub(sub.id);
     if (sub.relayFilters) this._gcOutbox();
@@ -179,6 +199,7 @@ export class Pool {
     const deliver = () => {
       if (sub.closed) return;
       sub.onevent?.(ev, relay.url);
+      sub.touch();
       if (++sub.count >= sub.maxEvents) sub.close(); // soupape : un abonnement ne reçoit jamais indéfiniment
     };
     if (this.verified.has(key)) return deliver();
