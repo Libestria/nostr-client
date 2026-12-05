@@ -1153,3 +1153,12 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .pcard-bio { margin: 10px 0 0; color: var(--ink-2); font-size: .9rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .pcard-ln { margin: 8px 0 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
 .pcard-ln svg { flex: none; }
+
+/* Réactivité tactile : pas d'attente du double-tap, retour visuel immédiat à l'appui (sans transition) */
+:is(a, button, summary, label, [role="button"], input[type="submit"], input[type="checkbox"], input[type="radio"], select) { touch-action: manipulation; }
+.nav a { transition: none; }
+.nav a:active { background: var(--nav-hover-bg); color: var(--nav-hover-text); }
+.topbar-avatar:active, .topbar-btn:active, button.act:active, .search-clear:active, .icon-btn:active { background: var(--line); }
+.drawer-list a:active, .drawer-logout:active { background: var(--sheet-hover); }
+.dm-row a:active, .sf:active, .notif-main:active { background: var(--nav-hover-bg); }
+.btn:active, .p-abtn:active, .btn-row:active, .p-rbtn:active { opacity: .65; }
