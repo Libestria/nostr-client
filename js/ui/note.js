@@ -29,7 +29,7 @@ import { confirmTagFeed } from './tagfeed.js';
 import { isMuted } from '../mute.js';
 import { getPreview, previewsEnabled } from '../linkpreview.js';
 import { previewLinkUrls } from '../nostr/linkpreview.js';
-import { ARTICLE_KIND, articleMeta } from '../nostr/article.js';
+import { ARTICLE_KIND, articleMeta, readMinutes } from '../nostr/article.js';
 
 // Remplit un lien d'auteur (nom + avatar) à partir du cache de profils.
 export function fillAuthor(node) {
@@ -416,16 +416,49 @@ function linkCard(url) {
   return slot;
 }
 
-// Article long (NIP-23) : image en haut, titre, résumé, puces de thèmes ; ouvert, il affiche aussi le texte.
+// Article long (NIP-23) : ligne « Article · N min de lecture », puis une carte (titre, image, résumé complet, hashtags, bouton « Lire l'article ») ; ouvert, il affiche aussi le texte.
+const TAGS_SHOWN = 20;
+// Thèmes de l'article : simples hashtags (texte coloré) ; un tap ouvre la confirmation du flux du hashtag. « +N » déplie le reste.
+function topicTags(tags) {
+  const tag = (name) => {
+    const b = el('button', { type: 'button', class: 'hashtag article-tag' }, `#${name}`);
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); confirmTagFeed(name, b); });
+    return b;
+  };
+  const box = el('div', { class: 'article-tags' });
+  const add = (names) => names.forEach((n) => box.append(tag(n), ' '));
+  add(tags.slice(0, TAGS_SHOWN));
+  if (tags.length > TAGS_SHOWN) {
+    const rest = tags.slice(TAGS_SHOWN);
+    const more = el('button', { type: 'button', class: 'article-tag article-tag-more' }, `+${rest.length}`);
+    more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); more.remove(); add(rest); });
+    box.append(more);
+  }
+  return box;
+}
 function articleCard(ev, detail) {
   const m = articleMeta(ev);
   const media = state.get('settings')?.loadMedia !== false;
+  const ph = () => el('div', { class: 'article-ph', 'aria-hidden': 'true' }, icon('article', 48));
   let img = null;
-  if (m.image && media) { img = nearImg(el('img', { class: 'lc-img', src: m.image, alt: '',  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' })); img.addEventListener('error', () => img.remove()); }
-  const chips = m.tags.length ? el('ul', { class: 'chips' }, ...m.tags.map((x) => el('li', {}, x))) : null;
-  const body = el('div', { class: 'lc-body' }, el('strong', { class: 'lc-title lc-title-big' }, m.title || t('article.untitled')),
-    m.summary ? el('span', { class: 'lc-desc' }, m.summary) : null, chips);
-  const card = el(detail ? 'div' : 'a', { class: 'link-card article-card', ...(detail ? {} : { href: noteHref(ev.id), 'aria-label': m.title || t('article.untitled') }) }, img, body);
+  if (m.image && media) {
+    img = nearImg(el('img', { class: 'lc-img article-img', src: m.image, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
+    img.addEventListener('load', () => img.classList.add('is-loaded'));   // une fois chargée : ratio d'origine
+    img.addEventListener('error', () => img.replaceWith(ph()));
+  }
+  const lang = document.documentElement.lang || 'fr';
+  const date = new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(new Date(m.published * 1000));
+  const n = readMinutes(ev.content);
+  const head = el('div', { class: 'article-head' }, icon('article', 32),
+    el('div', { class: 'article-head-text' },
+      el('div', { class: 'article-by' }, el('span', {}, t('article.by')), profilePill(ev.pubkey, `#/profile/${npubEncode(ev.pubkey)}`)),
+      el('div', { class: 'article-meta' }, t(n === 1 ? 'article.meta_one' : 'article.meta_other', { date, n }))));
+  const title = m.title ? el('strong', { class: 'lc-title lc-title-big' }, m.title) : null;
+  const main = el('div', { class: 'article-main' }, title, img ?? ph(), m.summary ? el('span', { class: 'article-sum' }, m.summary) : null);
+  // Seul le bouton ouvre l'article (la carte n'est plus un lien) ; sur la page de l'article, il n'y a plus rien à ouvrir
+  const read = detail ? null : el('div', { class: 'article-actions' },
+    el('a', { class: 'btn btn-primary article-read', href: noteHref(ev.id), 'aria-label': m.title ? `${t('article.read')} : ${m.title}` : t('article.read') }, icon('article', 18), el('span', {}, t('article.read'))));
+  const card = el('div', { class: 'link-card article-card' }, head, main, m.tags.length ? topicTags(m.tags) : null, read);
   return detail ? [card, el('div', { class: 'article-body' }, ...renderContent(ev.content.slice(0, 20000)))] : [card];
 }
 

@@ -94,6 +94,10 @@ export function openCompose({ quote = null, reply = null, opener = null, onPubli
   document.addEventListener('selectionchange', onSel);
   const watchDock = typeof ResizeObserver === 'function' ? new ResizeObserver(later) : null;   // les suggestions de comptes apparaissent ou disparaissent
   watchDock?.observe(dock);
+  // L'avatar reste fixe sous l'en-tête pendant que le texte défile : il ne passe jamais dessous (une image qui glisse sous l'en-tête scintille sur iPhone)
+  const setBarH = () => scroll.style.setProperty('--cbar-h', `${bar.offsetHeight}px`);
+  const watchBar = typeof ResizeObserver === 'function' ? new ResizeObserver(setBarH) : null;
+  watchBar?.observe(bar); setBarH();
   scroll.addEventListener('scroll', paintStuck, { passive: true });
   window.addEventListener('resize', refit);
   vv?.addEventListener('resize', onView);
@@ -115,7 +119,7 @@ export function openCompose({ quote = null, reply = null, opener = null, onPubli
   });
   dlg.append(scroll);
   dlg.addEventListener('close', () => {
-    document.removeEventListener('selectionchange', onSel); watchDock?.disconnect();
+    document.removeEventListener('selectionchange', onSel); watchDock?.disconnect(); watchBar?.disconnect();
     window.removeEventListener('resize', refit); vv?.removeEventListener('resize', onView); vv?.removeEventListener('scroll', onView);
     dlg.remove(); returnFocus(opener);
   });
