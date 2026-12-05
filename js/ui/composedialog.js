@@ -53,7 +53,33 @@ export function openCompose({ quote = null, reply = null, opener = null, onPubli
   const scroll = el('div', { class: 'sheet-scroll compose-scroll' }, bar, el('div', { class: 'compose-content' }, parentBox, replyLine, row, view), dock);
   // L'en-tête ne prend un fond (verre dépoli) que lorsque du contenu passe dessous
   const paintStuck = () => bar.classList.toggle('is-stuck', scroll.scrollTop > 1);
-  const refit = () => { grow(); paintStuck(); };
+  // Le curseur reste dans la zone visible : entre l'en-tête et la pilule du bas (ou les suggestions de comptes) ; sinon la zone défile juste ce qu'il faut.
+  // La position du curseur est mesurée sur un double invisible du champ (même police, mêmes marges, même largeur).
+  let mirror = null;
+  const caretBox = () => {
+    const cs = getComputedStyle(area);
+    mirror ??= el('div', { 'aria-hidden': 'true' });
+    mirror.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;box-sizing:border-box;';
+    for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'wordSpacing', 'textIndent', 'textTransform', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'tabSize']) mirror.style[p] = cs[p];
+    mirror.style.width = `${area.clientWidth + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)}px`;
+    const mark = el('span', {}, '\u200b');
+    mirror.replaceChildren(area.value.slice(0, area.selectionEnd ?? area.value.length), mark);
+    document.body.append(mirror);
+    const top = mark.offsetTop, lh = parseFloat(cs.lineHeight) || mark.offsetHeight || 24;
+    mirror.remove();
+    return { top, bottom: top + lh };
+  };
+  const keepCaret = () => {
+    if (previewing || document.activeElement !== area || !dlg.open) return;
+    const c = caretBox(), a = area.getBoundingClientRect();
+    const caretTop = a.top + c.top - area.scrollTop, caretBottom = a.top + c.bottom - area.scrollTop;
+    const topLimit = bar.getBoundingClientRect().bottom + 8;
+    const bottomLimit = (dock.hidden ? scroll.getBoundingClientRect().bottom : dock.getBoundingClientRect().top) - 12;
+    if (caretBottom > bottomLimit) scroll.scrollTop += caretBottom - bottomLimit;
+    else if (caretTop < topLimit) scroll.scrollTop -= topLimit - caretTop;
+  };
+  const later = () => requestAnimationFrame(keepCaret);
+  const refit = () => { grow(); paintStuck(); later(); };
   // Clavier : sur iPhone il se pose par-dessus la page ; la feuille suit la zone réellement visible (hauteur et décalage)
   const vv = window.visualViewport;
   const fit = () => {
@@ -63,6 +89,11 @@ export function openCompose({ quote = null, reply = null, opener = null, onPubli
   };
   const onView = () => { fit(); refit(); };
   area.addEventListener('input', refit);
+  for (const ev of ['keyup', 'click', 'focus']) area.addEventListener(ev, later);
+  const onSel = () => { if (document.activeElement === area) later(); };
+  document.addEventListener('selectionchange', onSel);
+  const watchDock = typeof ResizeObserver === 'function' ? new ResizeObserver(later) : null;   // les suggestions de comptes apparaissent ou disparaissent
+  watchDock?.observe(dock);
   scroll.addEventListener('scroll', paintStuck, { passive: true });
   window.addEventListener('resize', refit);
   vv?.addEventListener('resize', onView);
@@ -84,6 +115,7 @@ export function openCompose({ quote = null, reply = null, opener = null, onPubli
   });
   dlg.append(scroll);
   dlg.addEventListener('close', () => {
+    document.removeEventListener('selectionchange', onSel); watchDock?.disconnect();
     window.removeEventListener('resize', refit); vv?.removeEventListener('resize', onView); vv?.removeEventListener('scroll', onView);
     dlg.remove(); returnFocus(opener);
   });
