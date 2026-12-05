@@ -106,16 +106,16 @@ function restoreBar(b) {
 }
 
 // Remet le défilement : tout de suite, puis tant que la page grandit (contenu qui arrive), sans jamais contrarier un geste de l'utilisateur
-function restoreScroll(top, id) {
+function restoreScroll(top, id, done = null) {
   const box = scroller();
   const set = () => { if (box) box.scrollTop = top; else window.scrollTo(0, top); };
   set();
-  if (top < 40) return;
+  if (top < 40) { done?.(); return; }
   let n = 0, last = null;
   const tick = () => {
-    if (id !== renderId || n++ > 45) return;
+    if (id !== renderId) return;
     const now = box ? box.scrollTop : window.scrollY;
-    if (last !== null && Math.abs(now - last) > 2) return;   // l'utilisateur a bougé
+    if (n++ > 150 || (last !== null && Math.abs(now - last) > 2)) { done?.(); return; }   // 2,5 s au plus, ou l'utilisateur a bougé
     if (Math.abs(now - top) > 2) set();
     last = box ? box.scrollTop : window.scrollY;
     requestAnimationFrame(tick);
@@ -139,7 +139,9 @@ async function render(focus = false) {
   } else if (cleanup) { cleanup(); cleanup = null; }
   const view = Object.hasOwn(routes, name) ? routes[name] : null;
   const hit = focus && view && KEEP.has(name) ? kept.get(key) : null;
-  if (focus && !hit) scrollToTop(false);   // ouverture d'une page : on part du haut
+  main.style.minHeight = '';
+  const back = focus && name !== 'note' ? (scrolls.get(key) ?? 0) : 0;   // position mémorisée d'une page reconstruite
+  if (focus && !hit && !(back > 40)) scrollToTop(false);   // ouverture d'une page : on part du haut
   if (view && !OPEN_ROUTES.has(name) && !state.get('session')) {
     rememberReturnTo(location.hash || '#/feed');
     location.hash = '#/login';   // déclenche un nouveau rendu
@@ -164,6 +166,9 @@ async function render(focus = false) {
     shown = { key, name, cleanup };
     restoreScroll(hit.scroll, id);
   } else {
+    // La page garde sa hauteur pendant le chargement : sinon le navigateur la remonte tout en haut avant que la position ne soit rétablie
+    if (back > 40) main.style.minHeight = `${back + innerHeight}px`;
+    main.classList.remove('page-in'); void main.offsetWidth; main.classList.add('page-in');   // fondu court à l'arrivée de la page
     if (!gated) main.replaceChildren(stateBlock('loading', 'state.loading'));   // en phase de connexion, la page reste vide : le message est dans la fenêtre du bas
     try {
       if (!view) main.replaceChildren(stateBlock('error', 'state.notFound'));
@@ -178,8 +183,8 @@ async function render(focus = false) {
     }
     if (id === renderId) {
       if (focus && name !== 'note') {
-        const back = scrolls.get(key);
-        if (back > 40) restoreScroll(back, id); else scrollToTop(false);
+        if (back > 40) restoreScroll(back, id, () => { if (id === renderId) main.style.minHeight = ''; });
+        else scrollToTop(false);
       }
     }
   }
