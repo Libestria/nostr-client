@@ -571,10 +571,11 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 .toasted .spinner { display: none !important; animation: none !important; }   /* l'élément source masqué n'anime rien : seule la fenêtre du bas a son cercle (évite un pixel qui clignote) */
 .toast {
   position: fixed; inset: auto 10px calc(var(--nav-h, 56px) + 10px) 10px; z-index: 30; margin: 0; width: auto; max-width: none; height: auto;
-  padding: .8rem 1.1rem; border: 1px solid var(--sheet-edge); border-radius: 22px; box-shadow: var(--sheet-shadow);
-  background: var(--sheet-solid); color: var(--ink); font-size: .95rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; gap: .7rem;
+  padding: .45rem .9rem; border: 0; border-radius: 18px; box-shadow: var(--sheet-shadow);
+  background: var(--sheet-solid); color: var(--ink); font-size: .8rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: .55rem;
 }
+.toast .spinner { width: .9em; height: .9em; }
 .toast[hidden] { display: none; }
 .toast[data-kind="info"] { color: var(--ink); }          /* information, avancement : blanc (encre du thème) */
 .toast[data-kind="error"], .toast.toast-error { color: var(--danger); }   /* erreur, échec : rouge */
