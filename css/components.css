@@ -1142,17 +1142,22 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .search-results .status { color: var(--muted); }   /* ligne du nombre de résultats : gris atténué */
 
 /* Cartes de profil de la recherche : à 5 px du bord, 56 px d'avatar, bouton identique à celui de la page de profil */
-.pcard-list { list-style: none; margin: 0; padding: 0 5px; display: grid; gap: 8px; }
+.pcard-list { list-style: none; margin: 0; padding: 0 5px; display: grid; gap: 16px; }
 #view > .search-results .pcard-list { margin-block: 8px; }
-.pcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px; }
-.pcard-top { display: flex; align-items: center; gap: 12px; }
+.pcard { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px; }
+/* Toute la carte ouvre le profil : le lien s'étend sur la carte, le bouton reste au-dessus */
+.pcard-id::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.pcard:active, .pcard:has(.pcard-id:active) { background: var(--surface-hover); }
+@media (hover: hover) { .pcard:hover { background: var(--surface-hover); } }
+.pcard-act { position: relative; z-index: 1; }
 .pcard-id { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
 .pcard-id .avatar { width: 56px; height: 56px; flex: none; }
 .pcard-who { min-width: 0; display: grid; gap: 2px; }
+.pcard-who .nip05-line { overflow-wrap: anywhere; white-space: normal; }
 .pcard-who strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pcard-bio { margin: 10px 0 0; color: var(--ink-2); font-size: .9rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.pcard-ln { margin: 8px 0 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
-.pcard-ln svg { flex: none; }
+.pcard-bio { margin: 10px 0 0; max-width: none; color: var(--ink); font-size: 1rem; line-height: 1.5; letter-spacing: normal; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }   /* comme .p-about du profil, limitée à 3 lignes */
+.pcard-bio :is(.ext, .mention, .note-ref) { color: var(--accent); }
+.pcard-act { margin-top: 10px; display: flex; justify-content: flex-end; }
 
 /* Réactivité tactile : pas d'attente du double-tap, retour visuel immédiat à l'appui (sans transition) */
 :is(a, button, summary, label, [role="button"], input[type="submit"], input[type="checkbox"], input[type="radio"], select) { touch-action: manipulation; }
