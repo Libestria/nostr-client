@@ -13,11 +13,17 @@ import { openCompose } from './composedialog.js';
 const NAV_ICONS = { login: 'user', feed: 'home', bookmarks: 'bookmark', search: 'search', notifications: 'bell', messages: 'mail', profile: 'user', settings: 'settings' };
 const loadMedia = () => state.get('settings')?.loadMedia !== false;
 
+// Repeint seulement si l'adresse de l'image change : sinon l'image serait recréée (donc rechargée) à chaque navigation
+// et à chaque profil reçu. Une image en échec n'est pas redemandée tant que l'adresse reste la même.
 function paintAvatar(box, pubkey, size) {
-  box.replaceChildren();
   const p = pubkey ? getCached(pubkey) : null;
-  if (p?.picture && loadMedia()) {
-    const img = el('img', { src: p.picture, alt: '', width: size, height: size, decoding: 'async', referrerpolicy: 'no-referrer' });
+  const src = p?.picture && loadMedia() ? p.picture : '';
+  if (box.dataset.src === src && (!src || box.dataset.painted)) return;
+  box.dataset.src = src;
+  box.dataset.painted = src ? '1' : '';
+  box.replaceChildren();
+  if (src) {
+    const img = el('img', { src, alt: '', width: size, height: size, decoding: 'async', referrerpolicy: 'no-referrer' });
     img.addEventListener('error', () => img.remove());
     box.append(img);
   }
