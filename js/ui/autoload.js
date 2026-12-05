@@ -4,7 +4,7 @@ import { el, scroller } from './common.js';
 // Chargement automatique de la page suivante d'une liste de notes : un repère placé sous la liste déclenche la demande
 // quand il se trouve à moins de `margin` px de l'écran (environ deux écrans), une page à la fois.
 // Le bouton « Afficher plus » reste caché ; il ne réapparaît que si le navigateur ne sait pas observer le défilement.
-export function autoLoad(button, { load, count, margin = 1500 }) {
+export function autoLoad(button, { load, count, margin = 1500, hold = null }) {
   const sentinel = el('div', { class: 'auto-sentinel', 'aria-hidden': 'true' });
   const endNote = el('p', { class: 'feed-end', hidden: true }, t('feed.end'));
   const supported = typeof IntersectionObserver === 'function';
@@ -14,7 +14,7 @@ export function autoLoad(button, { load, count, margin = 1500 }) {
   let timer = null;
   const check = () => { clearTimeout(timer); timer = setTimeout(() => { if (io) { io.unobserve(sentinel); io.observe(sentinel); } }, 350); };
   const fire = (entries) => {
-    if (ended || button.disabled || document.hidden || count() === 0 || !entries.some((e) => e.isIntersecting)) return;
+    if (ended || button.disabled || document.hidden || count() === 0 || hold?.() || !entries.some((e) => e.isIntersecting)) return;
     before = count();
     load();
   };
@@ -35,6 +35,7 @@ export function autoLoad(button, { load, count, margin = 1500 }) {
       before = null;
       check();
     },
+    recheck: check,                                                  // la liste vient d'être entièrement construite : nouvelle observation
     cancel() { before = null; },                                   // demande abandonnée (rien à interroger pour l'instant)
     reset() { ended = false; before = null; endNote.hidden = true; check(); },   // rechargement complet
     destroy() { clearTimeout(timer); io?.disconnect(); document.removeEventListener('visibilitychange', onVisible); },

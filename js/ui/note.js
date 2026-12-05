@@ -35,9 +35,10 @@ import { ARTICLE_KIND, articleMeta } from '../nostr/article.js';
 export function fillAuthor(node) {
   const pk = node.dataset.pk;
   const p = getCached(pk);
-  node.querySelector('.author-name').textContent = p?.displayName || p?.name || shortNpub(pk);
+  const nameEl = node.querySelector('.author-name'), name = p?.displayName || p?.name || shortNpub(pk);
+  if (nameEl.textContent !== name) nameEl.textContent = name;   // pas d'écriture inutile : le navigateur ne recalcule rien
   const flag = node.querySelector('.deleted-flag');
-  if (flag) flag.hidden = !isDeletedAccount(p);
+  if (flag && flag.hidden === isDeletedAccount(p)) flag.hidden = !flag.hidden;
   const av = node.querySelector('.avatar');
   if (av && !av.hidden && p?.picture && state.get('settings')?.loadMedia && !av.firstChild) {
     const img = nearImg(el('img', { src: p.picture, alt: '', width: 32, height: 32,  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
@@ -128,7 +129,8 @@ function authorBlock(pk, meta) {
 
 function fillMention(node) {
   const p = getCached(node.dataset.pk);
-  node.textContent = `@${p?.displayName || p?.name || shortNpub(node.dataset.pk)}`;
+  const text = `@${p?.displayName || p?.name || shortNpub(node.dataset.pk)}`;
+  if (node.textContent !== text) node.textContent = text;
 }
 export const updateAuthors = (root) => {
   root.querySelectorAll('.author[data-pk]').forEach((n) => (n._fill ? n._fill() : fillAuthor(n)));
