@@ -1,4 +1,5 @@
 // Composeur de notes / réponses, et affichage du résultat de publication par relais.
+import { cleanText } from '../nostr/cleanurl.js';
 import { t } from '../i18n.js';
 import { getSigner } from '../auth.js';
 import { state } from '../state.js';
@@ -120,7 +121,17 @@ export function composer({ reply = null, onPublished, onSent, quote = null } = {
   picker.addEventListener('change', () => { const f = [...picker.files]; picker.value = ''; attach(f); });
   area.addEventListener('paste', (e) => {
     const files = [...(e.clipboardData?.files ?? [])];
-    if (files.some((f) => /^(image|video)\//.test(f.type))) { e.preventDefault(); attach(files); }
+    if (files.some((f) => /^(image|video)\//.test(f.type))) { e.preventDefault(); attach(files); return; }
+    // Lien collé : les paramètres de suivi (utm_*, fbclid…) sont retirés avant l'insertion
+    const text = e.clipboardData?.getData('text/plain') ?? '';
+    const clean = text ? cleanText(text) : text;
+    if (clean === text) return;
+    e.preventDefault();
+    if (!document.execCommand?.('insertText', false, clean)) {
+      const a = area.selectionStart ?? area.value.length, b = area.selectionEnd ?? a;
+      area.setRangeText(clean, a, b, 'end');
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    }
   });
   form.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types ?? [])].includes('Files')) e.preventDefault(); });
   form.addEventListener('drop', (e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); attach(e.dataTransfer.files); } });
