@@ -15,6 +15,7 @@ test('contenu : mention, note, lien https, image, hashtag ; javascript: et http:
   assert.equal(t.find((x) => x.type === 'link').image, true);
   assert.equal(t.filter((x) => x.type === 'link')[1].url, 'https://ex.org/p?x=1');
   assert.equal(t.find((x) => x.type === 'hashtag').tag, 'nostr');
+  assert.equal(t.find((x) => x.type === 'hashtag').raw, 'Nostr');   // la casse de l'auteur est conservée pour l'affichage
   assert.ok(t.map((x) => x.text ?? '').join('').includes('javascript:alert(1) http://ex.org'));
   assert.equal(t.map((x) => x.text ?? x.label ?? '').join('').length > 0, true);
 });
@@ -63,4 +64,12 @@ test('profil : champs inconnus conservés, champs vides retirés, validations', 
   assert.throws(() => buildProfileTemplate(null, { name: 'x'.repeat(61) }), /TOO_LONG_name/);
   assert.throws(() => buildProfileTemplate(null, { name: 'a\nb' }), /INVALID_name/);
   assert.equal(JSON.parse(buildProfileTemplate({ kind: 0, content: 'pas du json', created_at: 1, tags: [] }, { name: 'Z' }).content).name, 'Z');
+});
+
+test('domaine sans https:// : lien ouvert en https, sans faux positifs', () => {
+  const links = (txt) => tokenizeContent(txt).filter((x) => x.type === 'link').map((x) => `${x.label} -> ${x.url}`);
+  assert.deepEqual(links('Check bitbo.io'), ['bitbo.io -> https://bitbo.io/']);
+  assert.deepEqual(links('voir (www.exemple.fr/page?x=1), puis bitbo.io.'), ['www.exemple.fr/page?x=1 -> https://www.exemple.fr/page?x=1', 'bitbo.io -> https://bitbo.io/']);
+  assert.deepEqual(links('https://a.example/x et b.org'), ['a.example/x -> https://a.example/x', 'b.org -> https://b.org/']);
+  for (const txt of ['fichier.txt', 'version v1.2', 'mail@exemple.com', 'Node.js', 'a@b.com et c', 'http://x.com/y', 'bitbo.iox', 'foo.com.invalide@x']) assert.deepEqual(links(txt), [], txt);
 });
