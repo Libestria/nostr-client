@@ -4,6 +4,7 @@ import { pool } from '../relays/pool.js';
 import { npubEncode } from '../nostr/nip19.js';
 import { noteHref } from '../nostr/content.js';
 import { parseQuery } from '../nostr/search.js';
+import { tokenizeContent } from '../nostr/content.js';
 import { FILTERS, parseSearchParams, searchHash, classify, counts } from '../nostr/searchfilter.js';
 import { resolveNip05 } from '../nostr/nip05.js';
 import { parseProfile } from '../nostr/profile.js';
@@ -66,18 +67,27 @@ export function renderSearch(main, params = []) {
     const n = counts(found);
     const status = el('p', { class: 'status', role: 'status', 'data-inline': '' }, t('search.status', { ok: responded, total, n: n.all }));
     const body = el('div', { class: 'search-body' });
-    // Carte de profil : avatar, nom, NIP-05 coloré, bouton Suivre / Retirer (comme sur la page de profil), bio, adresse Lightning
+    // Carte de profil : avatar, nom, NIP-05 coloré (toute la largeur), bio, puis bouton Suivre / Retirer (comme sur la page de profil) en bas à droite
     const sess = state.get('session');
     const follows = followController(sess?.pubkey, (text, kind) => { if (text) toast(text, kind === true ? { error: true } : kind ? { kind } : {}); });
     stops.push(() => { body.querySelectorAll('.pcard').forEach((li) => li._dispose?.()); follows.close(); });
+    // Bio comme sur la page de profil (liens, mentions, hashtags en couleur) mais sans clic : toute la carte ouvre le profil, pas de média
+    const bioNodes = (text) => tokenizeContent(text).map((tk) => {
+      if (tk.type === 'link') return el('span', { class: 'ext' }, tk.label.length > 40 ? `${tk.label.slice(0, 40)}…` : tk.label);
+      if (tk.type === 'mention') { requestProfile(tk.pubkey); return el('span', { class: 'mention', 'data-pk': tk.pubkey }, `@${shortNpub(tk.pubkey)}`); }
+      if (tk.type === 'hashtag') return el('span', { class: 'hashtag' }, `#${tk.raw ?? tk.tag}`);
+      if (tk.type === 'note') return el('span', { class: 'note-ref' }, t('note.ref'));
+      if (tk.type === 'addr') return t('note.ref');
+      return tk.text;
+    });
     const profileCard = ({ e, p }) => {
       const pk = e.pubkey;
       const act = follows.pillButton(pk);
       const head = el('a', { class: 'pcard-id', href: `#/profile/${npubEncode(pk)}` }, avatarNode(pk), el('span', { class: 'pcard-who' },
         el('strong', { class: 'who', 'data-pk': pk }, p.displayName || p.name || shortNpub(pk)), nip05Line(pk)));
-      const li = el('li', { class: 'pcard' }, el('div', { class: 'pcard-top' }, head, act ? act.node : null),
-        p.about ? el('p', { class: 'pcard-bio' }, p.about.length > 300 ? `${p.about.slice(0, 300)}…` : p.about) : null,
-        p.lud16 ? el('p', { class: 'pcard-ln' }, icon('zap', 14), el('span', {}, p.lud16)) : null);
+      const li = el('li', { class: 'pcard' }, head,
+        p.about ? el('div', { class: 'pcard-bio' }, ...bioNodes(p.about.slice(0, 500))) : null,
+        act ? el('div', { class: 'pcard-act' }, act.node) : null);
       if (act) li._dispose = act.dispose;
       return li;
     };
