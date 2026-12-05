@@ -343,7 +343,7 @@ dialog.compose-dialog { background: color-mix(in srgb, var(--sheet-solid) 90%, t
 .compose-bar, .compose-foot { position: sticky; z-index: 5; flex: none; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 1.1rem; border: 0 solid transparent; background: transparent; }
 .compose-bar { top: 0; border-bottom-width: 1px; }
 .compose-foot { bottom: 0; padding-bottom: 1rem; border-top-width: 1px; }
-.compose-bar.is-stuck, .compose-foot.is-stuck { background: color-mix(in srgb, var(--sheet-solid) 82%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-color: var(--sheet-sep); }
+.compose-bar.is-stuck, .compose-foot.is-stuck { background: var(--sheet-solid); border-color: var(--sheet-sep); }
 .compose-foot .compose-count { margin: 0 0 0 auto; }
 .media-sync { margin-top: 1rem; }
 .media-confirm { margin-top: .75rem; }
@@ -526,9 +526,6 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 .topbar { position: sticky; top: 0; z-index: 9; justify-content: flex-start; }
 .topbar-title { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; height: 52px; max-width: calc(100% - 120px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.3rem; font-weight: 600; color: var(--ink); pointer-events: none; }
 .topbar, .nav { background: var(--surface); }
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .topbar, .nav { background: color-mix(in srgb, var(--surface) 58%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); }   /* flou allégé : il est recalculé à chaque image pendant le défilement */
-}
 .topbar { border-bottom: 1px solid var(--sheet-sep); }
 .nav { border: 0; border-image: none; border-top: 1px solid var(--sheet-sep); }
 
@@ -1021,9 +1018,6 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 
 /* Recherche : barre de filtres au style de la barre du bas (segments égaux, verre), fixée sous la barre du haut pendant le défilement */
 .search-filters { position: sticky; top: 0; z-index: 8; display: flex; margin-inline: 0; border-block: 1px solid var(--sheet-sep); background: var(--surface); }
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .search-filters { background: color-mix(in srgb, var(--surface) 58%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); }
-}
 .search-filters .sf { position: relative; flex: 1 1 0; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: .25rem 0; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-2); font: inherit; font-size: .6875rem; cursor: pointer; transition: background .2s, color .2s; }
 .search-filters .sf-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-filters .sf-zero { color: var(--muted); }
@@ -1061,7 +1055,7 @@ dialog.compose-dialog.compose-sheet {
 .compose-sheet :is(.compose-bar, .compose-foot) [hidden], .compose-sheet .compose-foot[hidden], .compose-sheet .cs-title[hidden] { display: none !important; }
 .compose-sheet .compose-foot, .compose-sheet .compose-foot.is-stuck {
   bottom: 12px; margin: 0 12px 12px; padding: .35rem .6rem .35rem .4rem; border: 1px solid var(--sheet-edge); border-radius: 999px;
-  background: color-mix(in srgb, var(--sheet-solid) 82%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--sheet-shadow);
+  background: var(--sheet-solid); box-shadow: var(--sheet-shadow);
 }
 
 /* Suggestions de comptes (« @… ») : sous le champ ; dans la feuille de rédaction, au-dessus de la pilule */
