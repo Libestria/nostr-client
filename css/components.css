@@ -527,7 +527,7 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 .topbar-title { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; height: 52px; max-width: calc(100% - 120px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.3rem; font-weight: 600; color: var(--ink); pointer-events: none; }
 .topbar, .nav { background: var(--surface); }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .topbar, .nav { background: color-mix(in srgb, var(--surface) 58%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); }
+  .topbar, .nav { background: color-mix(in srgb, var(--surface) 58%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); }   /* flou allégé : il est recalculé à chaque image pendant le défilement */
 }
 .topbar { border-bottom: 1px solid var(--sheet-sep); }
 .nav { border: 0; border-image: none; border-top: 1px solid var(--sheet-sep); }
@@ -1168,3 +1168,8 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .drawer-list a:active, .drawer-logout:active { background: var(--sheet-hover); }
 .dm-row a:active, .sf:active, .notif-main:active { background: var(--nav-hover-bg); }
 .btn:active, .p-abtn:active, .btn-row:active, .p-rbtn:active { opacity: .65; }
+
+/* Arrivée d'une page : fondu court, sans mouvement */
+@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
+#view.page-in { animation: page-in .14s ease-out; }
+@media (prefers-reduced-motion: reduce) { #view.page-in { animation: none; } }
