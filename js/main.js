@@ -1,7 +1,7 @@
 import { state } from './state.js';
 import { setLang, applyI18n, t } from './i18n.js';
 import { loadSettings } from './storage/settings.js';
-import { stateBlock, scrollToTop, scroller, scrollTopNow } from './ui/common.js';
+import { stateBlock, scrollToTop } from './ui/common.js';
 import { renderFeed, placeholder } from './ui/feed.js';
 import { renderProfile } from './ui/profile.js';
 import { noteNavigation } from './nav.js';
@@ -61,87 +61,12 @@ function parseHash() {
   return { name: parts[0] || 'feed', params: parts.slice(1) };
 }
 
-// Mémoire de navigation.
-// 1) Pages gardées en vie (flux, favoris) : en les quittant, leur contenu est mis de côté tel quel (sans fermer leurs abonnements) ;
-//    au retour il est remis en place aussitôt, à la même position. Au plus KEEP_MAX pages, pendant KEEP_MS ; tout est jeté si le compte,
-//    la langue ou l'état des listes changent.
-// 2) Position de défilement des autres pages : retrouvée au retour (sauf fil de discussion, qui garde son ancre).
-const KEEP = new Set(['feed', 'bookmarks']);
-const KEEP_MAX = 3, KEEP_MS = 5 * 60 * 1000;
-const kept = new Map();      // clé -> { frag, cleanup, scroll, bar, title, lang, pk, timer }
-const scrolls = new Map();   // clé -> position (pages reconstruites)
-let shown = null;            // page affichée : { key, name, cleanup }
-const keyOf = (name, params) => [name, ...params].join('/');
-
-function dropKept(key = null) {
-  for (const [k, e] of [...kept]) {
-    if (key !== null && k !== key) continue;
-    clearTimeout(e.timer);
-    kept.delete(k);
-    try { e.cleanup?.(); } catch (err) { console.error(err); }
-  }
-}
-
-function stash(page, scroll) {
-  const bar = document.querySelector('.topbar-title');
-  const frag = document.createDocumentFragment();
-  frag.append(...main.childNodes);
-  dropKept(page.key);
-  const entry = {
-    frag, cleanup: page.cleanup, scroll, title: document.title,
-    bar: bar ? { nodes: [...bar.childNodes], cls: bar.className, aria: bar.getAttribute('aria-hidden') } : null,
-    lang: currentLang, pk: state.get('session')?.pubkey ?? null,
-    timer: setTimeout(() => dropKept(page.key), KEEP_MS),
-  };
-  kept.set(page.key, entry);
-  while (kept.size > KEEP_MAX) dropKept(kept.keys().next().value);
-}
-
-function restoreBar(b) {
-  const bar = document.querySelector('.topbar-title');
-  if (!bar || !b) return;
-  bar.replaceChildren(...b.nodes);
-  bar.className = b.cls;
-  if (b.aria === null) bar.removeAttribute('aria-hidden'); else bar.setAttribute('aria-hidden', b.aria);
-}
-
-// Remet le défilement : tout de suite, puis tant que la page grandit (contenu qui arrive), sans jamais contrarier un geste de l'utilisateur
-function restoreScroll(top, id, done = null) {
-  const box = scroller();
-  const set = () => { if (box) box.scrollTop = top; else window.scrollTo(0, top); };
-  set();
-  if (top < 40) { done?.(); return; }
-  let n = 0, last = null;
-  const tick = () => {
-    if (id !== renderId) return;
-    const now = box ? box.scrollTop : window.scrollY;
-    if (n++ > 150 || (last !== null && Math.abs(now - last) > 2)) { done?.(); return; }   // 2,5 s au plus, ou l'utilisateur a bougé
-    if (Math.abs(now - top) > 2) set();
-    last = box ? box.scrollTop : window.scrollY;
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
-
 async function render(focus = false) {
   const id = ++renderId;
+  if (cleanup) { cleanup(); cleanup = null; }
+  if (focus) scrollToTop(false);   // ouverture d'une page : on part du haut
   const { name, params } = parseHash();
-  const key = keyOf(name, params);
-  const pos = scrollTopNow();
-  // Page quittée : mise de côté (flux, favoris) ou fermée ; sa position est mémorisée
-  const leaving = shown; shown = null;
-  if (!focus) dropKept();   // rafraîchissement (compte, langue, listes) : rien n'est réutilisé
-  if (leaving) {
-    if (leaving.name !== 'note') scrolls.set(leaving.key, pos);
-    if (scrolls.size > 40) scrolls.delete(scrolls.keys().next().value);
-    if (focus && KEEP.has(leaving.name) && typeof leaving.cleanup === 'function' && state.get('lists').status === 'ready' && leaving.key !== key) { stash(leaving, pos); cleanup = null; }
-    else if (cleanup) { cleanup(); cleanup = null; }
-  } else if (cleanup) { cleanup(); cleanup = null; }
   const view = Object.hasOwn(routes, name) ? routes[name] : null;
-  const hit = focus && view && KEEP.has(name) ? kept.get(key) : null;
-  main.style.minHeight = '';
-  const back = focus && name !== 'note' ? (scrolls.get(key) ?? 0) : 0;   // position mémorisée d'une page reconstruite
-  if (focus && !hit && !(back > 40)) scrollToTop(false);   // ouverture d'une page : on part du haut
   if (view && !OPEN_ROUTES.has(name) && !state.get('session')) {
     rememberReturnTo(location.hash || '#/feed');
     location.hash = '#/login';   // déclenche un nouveau rendu
@@ -154,42 +79,21 @@ async function render(focus = false) {
   document.title = `${t(view ? `nav.${name}` : 'state.notFound')} – Nostr`;
   document.body.dataset.route = name;
   const gated = view && !OPEN_ROUTES.has(name) && state.get('lists').status !== 'ready';
-  const fresh = hit && !gated && hit.lang === currentLang && hit.pk === (state.get('session')?.pubkey ?? null);
-  if (hit && !fresh) dropKept(key);
-  if (fresh) {
-    // Retour sur une page gardée : le contenu revient tel quel, à la même position
-    kept.delete(key); clearTimeout(hit.timer);
-    main.replaceChildren(hit.frag);
-    document.dispatchEvent(new Event('page:restored'));
-    restoreBar(hit.bar);
-    document.title = hit.title;
-    cleanup = hit.cleanup;
-    shown = { key, name, cleanup };
-    restoreScroll(hit.scroll, id);
-  } else {
-    // La page garde sa hauteur pendant le chargement : sinon le navigateur la remonte tout en haut avant que la position ne soit rétablie
-    if (back > 40) main.style.minHeight = `${back + innerHeight}px`;
-    main.classList.remove('page-in'); void main.offsetWidth; main.classList.add('page-in');   // fondu court à l'arrivée de la page
-    if (!gated) main.replaceChildren(stateBlock('loading', 'state.loading'));   // en phase de connexion, la page reste vide : le message est dans la fenêtre du bas
-    try {
-      if (!view) main.replaceChildren(stateBlock('error', 'state.notFound'));
-      else {
-        const done = gated ? renderGate(main, name) : await view(main, params);
-        if (typeof done === 'function') { if (id === renderId) cleanup = done; else done(); }
-        if (id === renderId && !gated) shown = { key, name, cleanup: typeof done === 'function' ? done : null };
-      }
-    } catch (err) {
-      console.error(err);
-      if (id === renderId) main.replaceChildren(stateBlock('error', 'state.error'));
+  if (!gated) main.replaceChildren(stateBlock('loading', 'state.loading'));   // en phase de connexion, la page reste vide : le message est dans la fenêtre du bas
+  try {
+    if (!view) main.replaceChildren(stateBlock('error', 'state.notFound'));
+    else {
+      const done = gated ? renderGate(main, name) : await view(main, params);
+      if (typeof done === 'function') { if (id === renderId) cleanup = done; else done(); }
     }
-    if (id === renderId) {
-      if (focus && name !== 'note') {
-        if (back > 40) restoreScroll(back, id, () => { if (id === renderId) main.style.minHeight = ''; });
-        else scrollToTop(false);
-      }
-    }
+  } catch (err) {
+    console.error(err);
+    if (id === renderId) main.replaceChildren(stateBlock('error', 'state.error'));
   }
-  if (id === renderId && focus) main.focus({ preventScroll: true });
+  if (focus && id === renderId) {
+    if (name !== 'note') scrollToTop(false);   // le fil de discussion garde son ancre : la note ciblée
+    main.focus({ preventScroll: true });
+  }
   // Connexion réussie : le message vert vient en dernier, quand les relais sont connus et la page affichée
   if (id === renderId && state.get('connectedNotice')) {
     const st = state.get('lists').status;
@@ -240,7 +144,6 @@ async function boot() {
   setTimeout(() => prune(), 5000);
   applyTheme(settings.theme);
   await applyLang(settings.lang);
-  initShell();   // la coque (avatar, menu latéral, barre du bas, « + ») passe avant tout le reste : elle doit répondre dès l'ouverture
 
   state.on('settings', async (s) => {
     applyTheme(s.theme);
@@ -265,16 +168,12 @@ async function boot() {
   initMute();
   initBookmarks();
   initMediaSync();
+  initShell();
   initToast();
   initSheetAnim();
   initNotifications();
   initQueue();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-    // Une nouvelle version vient de s'installer (les fichiers viennent du cache de l'appareil) : proposer de recharger
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) toast(t('sw.updated'), 'info'); });
-  }
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   const badges = () => {
     const set = (route, n) => { const a = document.querySelector(`#nav a[data-route="${route}"]`); if (!a) return; if (n > 0) { a.dataset.count = n > 99 ? '99+' : String(n); a.setAttribute('aria-label', `${t(`nav.${route}`)} (${a.dataset.count})`); } else { delete a.dataset.count; a.removeAttribute('aria-label'); } };
     set('notifications', state.get('notif').unread); set('messages', unreadTotal());
@@ -305,7 +204,7 @@ async function boot() {
   });
   addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]:not(.compose-dialog)').forEach((d) => d.close?.()); noteNavigation(); render(true); });
   // Toujours ouvrir l'adresse par défaut (le fil) : la page restaurée par le navigateur ou un ancien #… n'est pas conservée
-  if (location.hash && !window.__navEarly) history.replaceState(null, '', location.pathname + location.search);   // sauf si l'utilisateur a déjà touché la barre de navigation pendant le chargement
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   render();
 }
 
