@@ -530,7 +530,6 @@
   "link.copyUrl": "Copy link URL",
   "link.shareUrl": "Share link URL",
   "link.preview": "Link preview",
-  "sw.updated": "New version installed: reload the page to use it.",
   "article.by": "Article by",
   "article.meta_one": "{date} · {n} minute read",
   "article.meta_other": "{date} · {n} minutes read",
