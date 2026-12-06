@@ -9070,13 +9070,14 @@ function renderFeed(main2, params = []) {
   let groups = [], cursor = [], authorSet = null, planToken = 0, mineUrls = /* @__PURE__ */ new Set();
   let contacts = null, followCount = 0, contactsDone = false, contactsSub = null;
   let ready = false, mark = Infinity, lastPoll = 0;
+  let shownLimit = CHUNK, eligible = 0, gate = false, gateTimer = null;
   const holder = el("div");
   const list = el("div", { class: "notes" });
   const reload = el("button", { type: "button", class: "btn", "data-refresh": "", hidden: true }, t("feed.refresh"));
   const pill2 = el("button", { type: "button", class: "new-notes", hidden: true });
   const more = el("button", { type: "button", class: "btn" }, t("feed.more"));
   more.hidden = true;
-  const auto = autoLoad(more, { load: () => fetchPage(false), count: () => notes.size + reposts.size, margin: saveData() ? 0 : 1500 });
+  const auto = autoLoad(more, { load: () => loadMore(), count: () => notes.size + reposts.size, margin: saveData() ? 0 : 1500 });
   const extra = [];
   const articles = /* @__PURE__ */ new Map();
   const reposts = /* @__PURE__ */ new Map();
@@ -9122,9 +9123,28 @@ function renderFeed(main2, params = []) {
   const scheduleDraw = () => {
     drawTimer ||= setTimeout(draw, 150);
   };
+  function openGate() {
+    if (gate) return;
+    gate = true;
+    clearTimeout(gateTimer);
+    clearTimeout(drawTimer);
+    draw();
+  }
+  const unrevealed = () => eligible - Math.min(shownLimit, MAX_SHOWN2);
+  function loadMore() {
+    if (unrevealed() > 0 && shownLimit < MAX_SHOWN2) {
+      shownLimit += CHUNK;
+      clearTimeout(drawTimer);
+      draw();
+      if (unrevealed() < LOW_BUFFER) fetchPage(false);
+      else auto.reset();
+      return;
+    }
+    fetchPage(false);
+  }
   function draw() {
     drawTimer = null;
-    if (!alive) return;
+    if (!alive || !gate) return;
     const all = [...notes.values()].map((ev) => ({ ev, at: ev.created_at, by: null, key: ev.id }));
     reposts.forEach((r, key) => {
       if (r) all.push({ ...r, key });
@@ -9153,7 +9173,9 @@ function renderFeed(main2, params = []) {
     pill2.hidden = held.length === 0;
     if (held.length) pill2.textContent = t(held.length === 1 ? "feed.newOne" : "feed.newMany", { n: held.length >= NEW_CAP ? `${NEW_CAP}+` : String(held.length) });
     entries.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
-    const shown = entries.slice(0, MAX_SHOWN2);
+    eligible = entries.length;
+    const shown = entries.slice(0, Math.min(shownLimit, MAX_SHOWN2));
+    if (shown.length) setHolder(null);
     const nodes = shown.map(build);
     const waiting2 = [...held, ...all.filter((e) => e.at <= mark && pre.live(e.key))];
     const keep = new Set(shown.map((e) => e.key));
@@ -9199,7 +9221,6 @@ function renderFeed(main2, params = []) {
     requestProfile(ev.pubkey);
     if (relay) via.set(ev.id, relay);
     got = true;
-    setHolder(null);
     auto.shown();
     scheduleDraw();
   }
@@ -9219,7 +9240,6 @@ function renderFeed(main2, params = []) {
     }
     reposts.set(ev.id, { ev: inner, by: ev.pubkey, at: ev.created_at });
     got = true;
-    setHolder(null);
     auto.shown();
     scheduleDraw();
   }
@@ -9286,10 +9306,12 @@ function renderFeed(main2, params = []) {
     reload.disabled = more.disabled = true;
     if (first2) auto.reset();
     const done3 = () => {
+      openGate();
       if (!got) setHolder("empty", tagMode ? "feed.tag.empty" : relayMode ? "feed.relay.empty" : following ? "feed.followingEmpty" : "feed.empty");
       reload.disabled = more.disabled = false;
       if (got) ready = true;
-      auto.settled();
+      if (unrevealed() > 0) auto.reset();
+      else auto.settled();
     };
     if (!following) {
       subs.push(globalSub({ kinds: [1], limit: PAGE, ...first2 || !Number.isFinite(oldest) ? {} : { until: oldest - 1 } }, { onevent: add, oneose: done3 }));
@@ -9319,6 +9341,7 @@ function renderFeed(main2, params = []) {
   const stopPublished = state.on("published", (ev) => {
     if (!relayMode && !tagMode && ev?.kind === 1 && ev.pubkey === session?.pubkey) {
       mark = Infinity;
+      openGate();
       add(ev);
       auto.shown();
     }
@@ -9329,6 +9352,7 @@ function renderFeed(main2, params = []) {
     if (pre.waiting) scheduleDraw();
   });
   function startFeed() {
+    gateTimer = setTimeout(openGate, GATE_MS);
     if (!following) {
       setHolder("loading", "state.loading");
       if (!relayMode && !tagMode) latest({ kinds: [1], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));
@@ -9413,6 +9437,7 @@ function renderFeed(main2, params = []) {
     stopPublished();
     stopProfiles();
     clearTimeout(noRelays);
+    clearTimeout(gateTimer);
     clearTimeout(drawTimer);
     clearInterval(pollTimer);
     document.removeEventListener("visibilitychange", onVisible);
@@ -9422,7 +9447,7 @@ function renderFeed(main2, params = []) {
     contactsSub?.close();
   };
 }
-var PAGE, MAX_SHOWN2, POLL_MS, PAGE_RELAYS, NEW_CAP, MAX_AUTHORS, FEEDS;
+var PAGE, CHUNK, LOW_BUFFER, GATE_MS, MAX_SHOWN2, POLL_MS, PAGE_RELAYS, NEW_CAP, MAX_AUTHORS, FEEDS;
 var init_feed = __esm({
   "js/ui/feed.js"() {
     init_i18n();
@@ -9448,6 +9473,9 @@ var init_feed = __esm({
     init_backbutton();
     init_auth();
     PAGE = 30;
+    CHUNK = 20;
+    LOW_BUFFER = 40;
+    GATE_MS = 3e3;
     MAX_SHOWN2 = 300;
     POLL_MS = 3e4;
     PAGE_RELAYS = 8;
