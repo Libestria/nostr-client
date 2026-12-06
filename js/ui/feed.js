@@ -258,7 +258,14 @@ export function renderFeed(main, params = []) {
   reload.addEventListener('click', () => { mark = Infinity; fetchPage(true); });
 
   const stopPublished = state.on('published', (ev) => { if (!relayMode && !tagMode && ev?.kind === 1 && ev.pubkey === session?.pubkey) { mark = Infinity; add(ev); auto.shown(); } });
-  const stopProfiles = onProfiles(() => { updateAuthors(list); pre.refresh(); if (pre.waiting) scheduleDraw(); });
+  // Une page mise de côté (retirée du document) n'est pas mise à jour : le travail est refait une seule fois à son retour
+  let stale = false;
+  const stopProfiles = onProfiles(() => {
+    if (!list.isConnected) { stale = true; setTimeout(onRestored, 400); return; }   // page de côté (ou pas encore affichée) : refait plus tard
+    updateAuthors(list); pre.refresh(); if (pre.waiting) scheduleDraw();
+  });
+  function onRestored() { if (stale && list.isConnected) { stale = false; updateAuthors(list); pre.refresh(); if (pre.waiting) scheduleDraw(); } }
+  document.addEventListener('page:restored', onRestored);
 
   // --- démarrage : « Chargement… » reste affiché jusqu'à ce que le signeur distant soit prêt (4 s au plus)
   function startFeed() {
@@ -334,7 +341,7 @@ export function renderFeed(main, params = []) {
 
   return () => {
     alive = false;
-    stopPublished(); stopProfiles(); clearTimeout(noRelays); clearTimeout(drawTimer);
+    stopPublished(); stopProfiles(); document.removeEventListener('page:restored', onRestored); clearTimeout(noRelays); clearTimeout(drawTimer);
     clearInterval(pollTimer); document.removeEventListener('visibilitychange', onVisible); box?.removeEventListener('scroll', onScroll);
     subs.forEach((s) => s.close());
     auto.destroy();
