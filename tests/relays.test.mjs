@@ -12,7 +12,7 @@ class MockWS {
 }
 globalThis.WebSocket = MockWS;
 globalThis.fetch = async () => { throw new Error('hors ligne'); };
-const { Pool } = await import('../js/relays/pool.js');
+const { Pool } = (await import('../app.js')).relays_pool;
 
 const now = () => Math.floor(Date.now() / 1000);
 const ev = (n, o = {}) => ({ id: n.toString(16).padStart(64, '0'), pubkey: 'b'.repeat(64), created_at: now(), kind: 1, tags: [], content: 'x', sig: 'c'.repeat(128), ...o });

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { buildRumor, wrapFor, unwrap, participantsOf, convId, toRecord, partnersOf, DmError, cryptoFromLib } from '../js/nostr/dm.js';
+import { nostr_dm as __m1 } from '../app.js';
+const {  buildRumor, wrapFor, unwrap, participantsOf, convId, toRecord, partnersOf, DmError, cryptoFromLib  } = __m1;
 
 const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -101,7 +102,8 @@ test('cryptoFromLib : adaptateur et bibliothèque incomplète', () => {
   assert.equal(cryptoFromLib(lib).encryptWith('s', 'p', 't'), 'tsp');
 });
 
-import { legacyGroup } from '../js/nostr/dm.js';
+import { nostr_dm as __m2 } from '../app.js';
+const {  legacyGroup  } = __m2;
 test('NIP-04 : regroupement par interlocuteur, envoyés/reçus, doublons et événements étrangers écartés', () => {
   const k4 = (id, pubkey, to, created_at) => ({ id, kind: 4, pubkey, tags: [['p', to]], content: 'x?iv=y', created_at });
   const g = legacyGroup([k4('1', A, B, 20), k4('2', B, A, 10), k4('2', B, A, 10), k4('3', B, C, 5), k4('4', C, B, 6), { id: '5', kind: 1, pubkey: A, tags: [], content: '' }], A);

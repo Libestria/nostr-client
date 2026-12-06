@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLookup } from '../js/relays/lookup.js';
+import { relays_lookup as __m1 } from '../app.js';
+const {  createLookup  } = __m1;
 
 const A = 'a'.repeat(64), B = 'b'.repeat(64);
 const ev = (id, pubkey, kind, created_at) => ({ id: id.repeat(64).slice(0, 64), pubkey, kind, created_at, tags: [], content: '', sig: 'f'.repeat(128) });

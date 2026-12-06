@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validTemplate, buildEndpoint, parsePreview, firstLinkUrl, previewLinkUrls, DEFAULT_SERVICE } from '../js/nostr/linkpreview.js';
+import { nostr_linkpreview as __m1 } from '../app.js';
+const {  validTemplate, buildEndpoint, parsePreview, firstLinkUrl, previewLinkUrls, DEFAULT_SERVICE  } = __m1;
 
 test('modèle de service : https et {url} obligatoires', () => {
   assert.ok(validTemplate(DEFAULT_SERVICE));
@@ -36,7 +37,7 @@ test('service par défaut : Worker libestria ; l\'ancien réglage microlink est 
   assert.equal(DEFAULT_SERVICE, 'https://apercu-libestria.libestria.workers.dev/?url={url}');
   globalThis.localStorage = { _v: JSON.stringify({ previewService: 'https://api.microlink.io/?url={url}' }), getItem() { return this._v; }, setItem(k, v) { this._v = v; } };
   globalThis.navigator ??= { language: 'fr' };
-  const { loadSettings } = await import('../js/storage/settings.js');
+  const { loadSettings } = (await import('../app.js')).storage_settings;
   assert.equal(loadSettings().previewService, DEFAULT_SERVICE);
   globalThis.localStorage._v = JSON.stringify({ previewService: 'https://autre.example.org/?u={url}' });
   assert.equal(loadSettings().previewService, 'https://autre.example.org/?u={url}');

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyStats, addInteraction, targetsOf, compact, snapshot } from '../js/nostr/stats.js';
+import { nostr_stats as __m1 } from '../app.js';
+const {  emptyStats, addInteraction, targetsOf, compact, snapshot  } = __m1;
 
 const H = (c) => c.repeat(64);
 const T = H('a'), ME = H('b'), OTHER = H('c');

@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tokenizeContent } from '../js/nostr/content.js';
-import { buildThread, parentId, rootId } from '../js/nostr/thread.js';
-import { buildProfileTemplate } from '../js/nostr/profile.js';
-import { npubEncode, noteEncode } from '../js/nostr/nip19.js';
+import { nostr_content as __m1 } from '../app.js';
+const {  tokenizeContent  } = __m1;
+import { nostr_thread as __m2 } from '../app.js';
+const {  buildThread, parentId, rootId  } = __m2;
+import { nostr_profile as __m3 } from '../app.js';
+const {  buildProfileTemplate  } = __m3;
+import { nostr_nip19 as __m4 } from '../app.js';
+const {  npubEncode, noteEncode  } = __m4;
 
 const A = 'a'.repeat(64), B = 'b'.repeat(64), ID = (n) => String(n).repeat(64).slice(0, 64);
 const note = (n, tags, at) => ({ id: ID(n), pubkey: A, kind: 1, created_at: at ?? n, content: '', tags, sig: 'f'.repeat(128) });

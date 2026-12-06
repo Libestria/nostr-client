@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { articleMeta, addressKey, readMinutes, MAX_TOPICS } from '../js/nostr/article.js';
+import { nostr_article as __m1 } from '../app.js';
+const {  articleMeta, addressKey, readMinutes, MAX_TOPICS  } = __m1;
 
 const ev = (tags, extra = {}) => ({ id: '1'.repeat(64), pubkey: 'a'.repeat(64), kind: 30023, created_at: 100, content: 'corps', tags, ...extra });
 test('métadonnées d’article', () => {
@@ -32,9 +33,12 @@ test('même article = même adresse', () => {
   assert.notEqual(addressKey(ev([['d', 'x']])), addressKey(ev([['d', 'y']])));
 });
 
-import { parseRepost, replyInfo } from '../js/nostr/noteinfo.js';
-import { tokenizeContent, quoteRefs } from '../js/nostr/content.js';
-import { noteEncode, naddrEncode } from '../js/nostr/nip19.js';
+import { nostr_noteinfo as __m2 } from '../app.js';
+const {  parseRepost, replyInfo  } = __m2;
+import { nostr_content as __m3 } from '../app.js';
+const {  tokenizeContent, quoteRefs  } = __m3;
+import { nostr_nip19 as __m4 } from '../app.js';
+const {  noteEncode, naddrEncode  } = __m4;
 
 const H = (c) => c.repeat(64);
 const inner = { id: H('1'), pubkey: H('2'), kind: 1, created_at: 5, tags: [], content: 'x', sig: H('f') + H('f') };
@@ -57,7 +61,8 @@ test('références citées : note, nevent, naddr, sans doublon', () => {
   assert.deepEqual(refs, [{ id: H('4') }, { kind: 30023, pubkey: H('5'), identifier: 'jv' }]);
 });
 
-import { flatThread } from '../js/nostr/thread.js';
+import { nostr_thread as __m5 } from '../app.js';
+const {  flatThread  } = __m5;
 test('fil plat : ordre chronologique et liens parent → réponse', () => {
   const mk = (id, at, tags) => ({ id: id.repeat(64), kind: 1, created_at: at, tags, content: '', pubkey: H('9'), sig: '' });
   const root = mk('a', 10, []);

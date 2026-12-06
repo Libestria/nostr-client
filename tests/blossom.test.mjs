@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeServerUrl, mediaKind, sha256Hex, authTemplate, authHeader, base64url, putBlob, uploadFirst, imetaTag } from '../js/nostr/blossom.js';
-import { buildNote } from '../js/nostr/compose.js';
-import { imetaDims } from '../js/netinfo.js';
+import { nostr_blossom as __m1 } from '../app.js';
+const {  normalizeServerUrl, mediaKind, sha256Hex, authTemplate, authHeader, base64url, putBlob, uploadFirst, imetaTag  } = __m1;
+import { nostr_compose as __m2 } from '../app.js';
+const {  buildNote  } = __m2;
+import { netinfo as __m3 } from '../app.js';
+const {  imetaDims  } = __m3;
 
 const blob = new Blob(['bonjour'], { type: 'image/png' });
 const reply = (status, body) => async () => ({ ok: status >= 200 && status < 300, status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) });
@@ -81,7 +84,8 @@ test('imeta : dimensions relues par le fil ; ajoutée à la note seulement si l\
   assert.ok(!buildNote(`voici ${url}`, { media: [['e', 'x']] }).tags.some((t) => t[0] === 'e'));
 });
 
-import { mirrorBlob, mirrorAll, serverListTemplate, parseServerList } from '../js/nostr/blossom.js';
+import { nostr_blossom as __m4 } from '../app.js';
+const {  mirrorBlob, mirrorAll, serverListTemplate, parseServerList  } = __m4;
 
 test('copie (BUD-04) : PUT /mirror avec {"url"}, autorisation réutilisée ; un échec n\'empêche pas les autres', async () => {
   const calls = [];

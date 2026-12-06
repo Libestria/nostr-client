@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseBookmarks, bookmarksTemplate } from '../js/nostr/bookmarks.js';
+import { nostr_bookmarks as __m1 } from '../app.js';
+const {  parseBookmarks, bookmarksTemplate  } = __m1;
 
 const H = (c) => c.repeat(64);
 const prev = { kind: 10003, created_at: 100, content: 'chiffré-autre-client', tags: [['e', H('1')], ['a', '30023:x:y'], ['e', H('2')], ['t', 'nostr']] };

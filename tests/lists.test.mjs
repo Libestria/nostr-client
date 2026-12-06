@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { relaysFromEvent, latestEvent, MAX_LIST_RELAYS } from '../js/nostr/relaylists.js';
+import { nostr_relaylists as __m1 } from '../app.js';
+const {  relaysFromEvent, latestEvent, MAX_LIST_RELAYS  } = __m1;
 
 const ev = (kind, tags, o = {}) => ({ id: '1'.padStart(64, '0'), pubkey: 'a'.repeat(64), kind, tags, created_at: 100, content: '', sig: 'f'.repeat(128), ...o });
 

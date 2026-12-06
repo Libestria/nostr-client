@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planOutbox, writeRelaysOf, chunkAuthors } from '../js/nostr/outbox.js';
+import { nostr_outbox as __m1 } from '../app.js';
+const {  planOutbox, writeRelaysOf, chunkAuthors  } = __m1;
 
 const pk = (n) => String(n).repeat(64).slice(0, 64);
 const R = (n) => `wss://r${n}.example.com`;

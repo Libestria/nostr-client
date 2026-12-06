@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseConnection, parseInfo, checkInfo, parseResponse, responseMatches, payRequestTemplate, NwcError } from '../js/nostr/nip47.js';
-import { seal, open } from '../js/storage/vault.js';
-import { nwcExchange } from '../js/relays/nwc.js';
+import { nostr_nip47 as __m1 } from '../app.js';
+const {  parseConnection, parseInfo, checkInfo, parseResponse, responseMatches, payRequestTemplate, NwcError  } = __m1;
+import { storage_vault as __m2 } from '../app.js';
+const {  seal, open  } = __m2;
+import { relays_nwc as __m3 } from '../app.js';
+const {  nwcExchange  } = __m3;
 
 const W = 'a'.repeat(64), SEC = '5'.repeat(64), C = 'c'.repeat(64);
 const URI = `nostr+walletconnect://${W}?relay=${encodeURIComponent('wss://relay.example.com')}&secret=${SEC}&lud16=me@ln.example.com`;

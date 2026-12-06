@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as n19 from '../js/nostr/nip19.js';
-import { parseIdentifier, resolveNip05 } from '../js/nostr/nip05.js';
+import { nostr_nip19 as n19 } from '../app.js';
+import { nostr_nip05 as __m1 } from '../app.js';
+const {  parseIdentifier, resolveNip05  } = __m1;
 
 const NPUB = 'npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg';
 const HEX = '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e';

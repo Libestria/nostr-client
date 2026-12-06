@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeRelayUrl } from '../js/nostr/relayurl.js';
-import { isValidShape, isTooFarInFuture, matchesFilter, replaceKey } from '../js/nostr/events.js';
+import { nostr_relayurl as __m1 } from '../app.js';
+const {  normalizeRelayUrl  } = __m1;
+import { nostr_events as __m2 } from '../app.js';
+const {  isValidShape, isTooFarInFuture, matchesFilter, replaceKey  } = __m2;
 
 const ev = (o = {}) => ({ id: 'a'.repeat(64), pubkey: 'b'.repeat(64), created_at: 1700000000, kind: 1, tags: [], content: 'x', sig: 'c'.repeat(128), ...o });
 

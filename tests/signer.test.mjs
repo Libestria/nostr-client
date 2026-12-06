@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resilientCaller, restoreBunker, Nip46Error } from '../js/nostr/nip46.js';
+import { nostr_nip46 as __m1 } from '../app.js';
+const {  resilientCaller, restoreBunker, Nip46Error  } = __m1;
 
 class FakeDoc extends EventTarget {
   visibilityState = 'visible';

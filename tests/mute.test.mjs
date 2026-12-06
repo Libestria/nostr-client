@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMute, muteTemplate, muteReason, emptyMute } from '../js/nostr/mute.js';
+import { nostr_mute as __m1 } from '../app.js';
+const {  parseMute, muteTemplate, muteReason, emptyMute  } = __m1;
 
 const A = 'a'.repeat(64), B = 'b'.repeat(64), E = 'e'.repeat(64);
 const prev = { kind: 10000, created_at: 100, content: 'chiffré-privé', tags: [['p', A], ['word', 'Spam'], ['t', '#Promo'], ['e', E], ['x', 'autre'], ['p', 'zz']] };
@@ -32,7 +33,8 @@ test('filtrage', () => {
   assert.equal(muteReason({ id: B, pubkey: B, kind: 1, tags: [], content: 'normal' }, m), null);
 });
 
-import { classify } from '../js/nostr/notif.js';
+import { nostr_notif as __m2 } from '../app.js';
+const {  classify  } = __m2;
 test('notifications : classement', () => {
   const ME = 'a'.repeat(64), X = 'b'.repeat(64), N = 'c'.repeat(64), N2 = 'd'.repeat(64);
   const ev = (kind, tags, content = '', pubkey = X) => ({ kind, tags, content, pubkey, id: 'f'.repeat(64) });
@@ -46,9 +48,12 @@ test('notifications : classement', () => {
   assert.equal(classify(ev(1, [['p', ME]], '', ME), ME), null);        // mes propres événements
 });
 
-import { parseQuery } from '../js/nostr/search.js';
-import { npubEncode, noteEncode } from '../js/nostr/nip19.js';
-import { searchRelays } from '../js/relays/search.js';
+import { nostr_search as __m3 } from '../app.js';
+const {  parseQuery  } = __m3;
+import { nostr_nip19 as __m4 } from '../app.js';
+const {  npubEncode, noteEncode  } = __m4;
+import { relays_search as __m5 } from '../app.js';
+const {  searchRelays  } = __m5;
 test('recherche : interprétation de la saisie', () => {
   const pk = 'a'.repeat(64);
   assert.deepEqual(parseQuery(npubEncode(pk)), { type: 'profile', pubkey: pk });
@@ -73,7 +78,8 @@ test('recherche NIP-50 : forme et signature vérifiées, doublons fusionnés', a
   assert.equal(r.events.length, 1); assert.equal(r.responded, 2); assert.equal(r.total, 2);
 });
 
-import { buildBackup, parseBackup, importPlan, BackupError } from '../js/nostr/backup.js';
+import { nostr_backup as __m6 } from '../app.js';
+const {  buildBackup, parseBackup, importPlan, BackupError  } = __m6;
 test('export / import : aller-retour, nettoyage et plan', () => {
   const lists = { pub: { relays: [{ url: 'wss://a.example.com', read: true, write: false }] }, search: { relays: [{ url: 'wss://s.example.com', read: true }] }, dm: { relays: [{ url: 'wss://d.example.com' }] } };
   const mute = { pubkeys: [A], words: ['spam'], events: [], hashtags: ['promo'] };
@@ -94,7 +100,8 @@ test('export / import : aller-retour, nettoyage et plan', () => {
     assert.throws(() => parseBackup(txt), (e) => e instanceof BackupError && e.code === code);
 });
 
-import { groupOf, GROUPS } from '../js/nostr/notif.js';
+import { nostr_notif as __m7 } from '../app.js';
+const {  groupOf, GROUPS  } = __m7;
 test('notifications : abonnés et groupes', () => {
   const ME = 'a'.repeat(64), OTHER = 'b'.repeat(64);
   const c = classify({ id: 'x', pubkey: OTHER, kind: 3, tags: [['p', ME]], content: '' }, ME);
@@ -104,7 +111,8 @@ test('notifications : abonnés et groupes', () => {
   assert.equal(GROUPS.length, 5);
 });
 
-import { groupNotifs } from '../js/nostr/notif.js';
+import { nostr_notif as __m8 } from '../app.js';
+const {  groupNotifs  } = __m8;
 test('notifications : regroupement par note', () => {
   const r = (id, actor, at, type = 'reaction', target = 'N1', extra = {}) => ({ id, type, actor, target, created_at: at, ...extra });
   const g = groupNotifs([r('a', 'p1', 50), r('b', 'p2', 40), r('c', 'p1', 30), r('d', 'p3', 20, 'reaction', 'N2'), r('e', 'p4', 10, 'repost'), r('f', 'p5', 9, 'mention', null)]);

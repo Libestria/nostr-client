@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discoverAccount } from '../js/relays/discovery.js';
-import { buildLists, loadAccountLists, resetAccount } from '../js/account.js';
-import { state } from '../js/state.js';
+import { relays_discovery as __m1 } from '../app.js';
+const {  discoverAccount  } = __m1;
+import { account as __m2 } from '../app.js';
+const {  buildLists, loadAccountLists, resetAccount  } = __m2;
+import { state as __m3 } from '../app.js';
+const {  state  } = __m3;
 
 const PK = 'a'.repeat(64);
 let n = 0;

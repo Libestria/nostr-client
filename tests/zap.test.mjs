@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lnurlpUrl, parseLnurlPay, buildZapRequest, callbackUrl, bolt11Msats, checkInvoice, checkReceipt, ZapError } from '../js/nostr/nip57.js';
-import { lnurlDecode } from '../js/nostr/nip19.js';
+import { nostr_nip57 as __m1 } from '../app.js';
+const {  lnurlpUrl, parseLnurlPay, buildZapRequest, callbackUrl, bolt11Msats, checkInvoice, checkReceipt, ZapError  } = __m1;
+import { nostr_nip19 as __m2 } from '../app.js';
+const {  lnurlDecode  } = __m2;
 
 const P = 'a'.repeat(64), N = 'b'.repeat(64), S = 'c'.repeat(64), E = 'e'.repeat(64);
 const GOOD = { tag: 'payRequest', callback: 'https://ln.example.com/cb', minSendable: 1000, maxSendable: 100000000, allowsNostr: true, nostrPubkey: N, commentAllowed: 50 };

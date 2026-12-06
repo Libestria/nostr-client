@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanText, safeUrl, parseProfile } from '../js/nostr/profile.js';
-import { parseContacts, buildContactsTemplate, MAX_FOLLOWS } from '../js/nostr/contacts.js';
-import { matchesTemplate } from '../js/nostr/events.js';
+import { nostr_profile as __m1 } from '../app.js';
+const {  cleanText, safeUrl, parseProfile, isDeletedAccount  } = __m1;
+import { nostr_contacts as __m2 } from '../app.js';
+const {  parseContacts, buildContactsTemplate, MAX_FOLLOWS  } = __m2;
+import { nostr_events as __m3 } from '../app.js';
+const {  matchesTemplate  } = __m3;
 
 const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
 const prof = (o, kind = 0) => ({ kind, content: typeof o === 'string' ? o : JSON.stringify(o) });
@@ -65,4 +68,11 @@ test('signeur : le résultat doit correspondre à la demande', () => {
   assert.equal(matchesTemplate({ ...ev, content: 'x' }, tpl, B), false);
   assert.equal(matchesTemplate({ ...ev, kind: 1 }, tpl, B), false);
   assert.equal(matchesTemplate(null, tpl, B), false);
+});
+
+test('isDeletedAccount : nom « Deleted Account » exact (casse et espaces ignorés)', () => {
+  assert.equal(isDeletedAccount({ displayName: 'Deleted Account' }), true);
+  assert.equal(isDeletedAccount({ name: '  deleted   ACCOUNT ' }), true);
+  assert.equal(isDeletedAccount({ name: 'alice', displayName: 'Deleted Account' }), true);
+  for (const p of [null, {}, { name: 'Deleted Accounts' }, { displayName: 'My deleted account' }, { name: 42 }]) assert.equal(isDeletedAccount(p), false, JSON.stringify(p));
 });

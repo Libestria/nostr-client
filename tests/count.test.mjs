@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { middle } from '../js/ui/fit.js';
-import { Relay } from '../js/relays/relay.js';
-import { Pool } from '../js/relays/pool.js';
+import { ui_fit as __m1 } from '../app.js';
+const {  middle  } = __m1;
+import { relays_relay as __m2 } from '../app.js';
+const {  Relay  } = __m2;
+import { relays_pool as __m3 } from '../app.js';
+const {  Pool  } = __m3;
 
 test('middle : texte court inchangé, texte long raccourci au milieu', () => {
   assert.equal(middle('abcdef', 10), 'abcdef');

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mentionQuery, rankProfiles, mentionLabel, expandMentions, fold } from '../js/nostr/mentions.js';
-import { npubEncode } from '../js/nostr/nip19.js';
+import { nostr_mentions as __m1 } from '../app.js';
+const {  mentionQuery, rankProfiles, mentionLabel, expandMentions, fold  } = __m1;
+import { nostr_nip19 as __m2 } from '../app.js';
+const {  npubEncode  } = __m2;
 
 const pk = (c) => c.repeat(64);
 const P = (displayName, name = '', nip05 = '') => ({ displayName, name, nip05 });

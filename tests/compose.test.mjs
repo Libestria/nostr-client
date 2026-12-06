@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildNote, buildReaction, buildRepost, buildDeletion, parseNoteText, MAX_NOTE_CHARS } from '../js/nostr/compose.js';
-import { npubEncode, noteEncode, nprofileEncode } from '../js/nostr/nip19.js';
+import { nostr_compose as __m1 } from '../app.js';
+const {  buildNote, buildReaction, buildRepost, buildDeletion, parseNoteText, MAX_NOTE_CHARS  } = __m1;
+import { nostr_nip19 as __m2 } from '../app.js';
+const {  npubEncode, noteEncode, nprofileEncode  } = __m2;
 
 const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64), ID = '1'.repeat(64), ID2 = '2'.repeat(64);
 const ev = (o) => ({ id: ID, pubkey: A, kind: 1, created_at: 1, content: '', tags: [], sig: 'f'.repeat(128), ...o });

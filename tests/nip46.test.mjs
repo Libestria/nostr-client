@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { connectBunker, startNostrConnect, restoreBunker, cleanRelays, Nip46Error, PERMS } from '../js/nostr/nip46.js';
+import { nostr_nip46 as __m1 } from '../app.js';
+const {  connectBunker, startNostrConnect, restoreBunker, cleanRelays, Nip46Error, PERMS  } = __m1;
 
 const B = 'b'.repeat(64), U = 'a'.repeat(64);
 const key = () => Uint8Array.from({ length: 32 }, (_, i) => i + 1);
@@ -24,6 +25,17 @@ function fakeLib({ bp, userPubkey = U, connect = async () => {}, signed, uriWait
     } } };
 }
 
+test('connectBunker : seul un lien bunker:// est accepté (adresse NIP-05, autre schéma, texte libre refusés sans requête)', async () => {
+  let asked = 0;
+  const { lib } = fakeLib({ bp: { pubkey: B, relays: ['wss://r.example.com'] } });
+  const spy = { ...lib, nip46: { ...lib.nip46, parseBunkerInput: async () => { asked++; return { pubkey: B, relays: ['wss://r.example.com'] }; } } };
+  for (const bad of ['alice@example.com', 'https://example.com', 'nostrconnect://x', 'texte', '', 'nsec1abc']) {
+    await assert.rejects(connectBunker(bad, { lib: spy }), (e) => e instanceof Nip46Error && e.code === 'invalid', bad);
+  }
+  assert.equal(asked, 0);
+  await connectBunker('bunker://x', { lib: spy });
+  assert.equal(asked, 1);
+});
 test('cleanRelays : refuse le réseau local, dédoublonne, plafonne', () => {
   const r = cleanRelays(['wss://a.example.com', 'wss://a.example.com/', 'wss://localhost', 'ws://b.example.com', 'wss://192.168.0.2', 'wss://c.example.com', 'wss://d.example.com', 'wss://e.example.com', 'wss://f.example.com']);
   assert.deepEqual(r, ['wss://a.example.com', 'wss://c.example.com', 'wss://d.example.com', 'wss://e.example.com']);
@@ -41,29 +53,29 @@ test('connectBunker : succès, relais filtrés, clé de transport sérialisée',
 test('connectBunker : entrées refusées', async () => {
   const ok = { pubkey: B, relays: ['wss://r.example.com'] };
   await assert.rejects(connectBunker('nsec1abc', { lib: fakeLib({ bp: ok }).lib }), (e) => e.code === 'invalid');
-  await assert.rejects(connectBunker('x', { lib: fakeLib({ bp: null }).lib }), (e) => e.code === 'invalid');
-  await assert.rejects(connectBunker('x', { lib: fakeLib({ bp: { pubkey: 'zz', relays: ['wss://r.example.com'] } }).lib }), (e) => e.code === 'invalid');
-  await assert.rejects(connectBunker('x', { lib: fakeLib({ bp: { pubkey: B, relays: ['wss://127.0.0.1'] } }).lib }), (e) => e.code === 'no-relays');
-  await assert.rejects(connectBunker('x', { lib: {} }), (e) => e.code === 'unsupported');
+  await assert.rejects(connectBunker('bunker://x', { lib: fakeLib({ bp: null }).lib }), (e) => e.code === 'invalid');
+  await assert.rejects(connectBunker('bunker://x', { lib: fakeLib({ bp: { pubkey: 'zz', relays: ['wss://r.example.com'] } }).lib }), (e) => e.code === 'invalid');
+  await assert.rejects(connectBunker('bunker://x', { lib: fakeLib({ bp: { pubkey: B, relays: ['wss://127.0.0.1'] } }).lib }), (e) => e.code === 'no-relays');
+  await assert.rejects(connectBunker('bunker://x', { lib: {} }), (e) => e.code === 'unsupported');
 });
 test('connectBunker : échec et mauvaise clé publique ferment le signeur', async () => {
   const bp = { pubkey: B, relays: ['wss://r.example.com'] };
   const a = fakeLib({ bp, connect: async () => { throw new Error('refusé'); } });
-  await assert.rejects(connectBunker('x', { lib: a.lib }), (e) => e.code === 'failed');
+  await assert.rejects(connectBunker('bunker://x', { lib: a.lib }), (e) => e.code === 'failed');
   assert.equal(a.calls.closed, 1);
   const b = fakeLib({ bp, userPubkey: 'pas-hex' });
-  await assert.rejects(connectBunker('x', { lib: b.lib }), (e) => e.code === 'failed');
+  await assert.rejects(connectBunker('bunker://x', { lib: b.lib }), (e) => e.code === 'failed');
   assert.equal(b.calls.closed, 1);
 });
 test('connectBunker : délai dépassé', async () => {
   const { lib, calls } = fakeLib({ bp: { pubkey: B, relays: ['wss://r.example.com'] }, connect: () => new Promise(() => {}) });
-  await assert.rejects(connectBunker('x', { lib, timeout: 20 }), (e) => e.code === 'timeout');
+  await assert.rejects(connectBunker('bunker://x', { lib, timeout: 20 }), (e) => e.code === 'timeout');
   assert.equal(calls.closed, 1);
 });
 test('signature : un événement altéré par le signeur est refusé', async () => {
   const bp = { pubkey: B, relays: ['wss://r.example.com'] };
   const tpl = { kind: 3, created_at: 1, tags: [['p', B]], content: '' };
-  const s = await connectBunker('x', { lib: fakeLib({ bp, signed: { ...tpl, tags: [], pubkey: U, id: '1', sig: '2' } }).lib });
+  const s = await connectBunker('bunker://x', { lib: fakeLib({ bp, signed: { ...tpl, tags: [], pubkey: U, id: '1', sig: '2' } }).lib });
   await assert.rejects(s.signEvent(tpl), (e) => e.code === 'failed');
 });
 test('nostrconnect : lien, permissions, attente puis succès', async () => {

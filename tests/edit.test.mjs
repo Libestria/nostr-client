@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listTemplate, tagUrls, MAX_LIST_RELAYS } from '../js/nostr/relaylists.js';
-import { state } from '../js/state.js';
-import { editList, resetAccount, applyListEvent } from '../js/account.js';
-import { publishToMany } from '../js/relays/oneshot.js';
+import { nostr_relaylists as __m1 } from '../app.js';
+const {  listTemplate, tagUrls, MAX_LIST_RELAYS  } = __m1;
+import { state as __m2 } from '../app.js';
+const {  state  } = __m2;
+import { account as __m3 } from '../app.js';
+const {  editList, resetAccount, applyListEvent  } = __m3;
+import { relays_oneshot as __m4 } from '../app.js';
+const {  publishToMany  } = __m4;
 
 const ev = (kind, tags, o = {}) => ({ id: '1'.padStart(64, '0'), pubkey: 'a'.repeat(64), kind, tags, created_at: 100, content: 'x', sig: 'f'.repeat(128), ...o });
 const A = 'wss://a.example.com', B = 'wss://b.example.com', C = 'wss://c.example.com';
@@ -96,8 +100,10 @@ test('publishToMany : OK, refus avec message, délai dépassé, relais invalides
   assert.deepEqual(r.map((x) => [x.url.slice(6, 10), x.ok, x.message]), [['ok.e', true, ''], ['refu', false, 'blocked: spam'], ['muet', false, 'timeout']]);
 });
 
-import { creationTemplate } from '../js/nostr/relaylists.js';
-import { createLists, applyCreated } from '../js/account.js';
+import { nostr_relaylists as __m5 } from '../app.js';
+const {  creationTemplate  } = __m5;
+import { account as __m6 } from '../app.js';
+const {  createLists, applyCreated  } = __m6;
 
 test('creationTemplate : normalisé, dédoublonné, plafonné, vide refusé', () => {
   const t = creationTemplate('pub', [A, 'WSS://A.example.com/', 'ws://x.example.com', B], 7);

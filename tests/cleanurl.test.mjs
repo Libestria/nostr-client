@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanUrl, cleanText } from '../js/nostr/cleanurl.js';
+import { nostr_cleanurl as __m1 } from '../app.js';
+const {  cleanUrl, cleanText  } = __m1;
 
 test('paramètres de suivi retirés, les autres conservés', () => {
   assert.equal(cleanUrl('https://a.example/p?utm_source=x&id=7&fbclid=abc'), 'https://a.example/p?id=7');
