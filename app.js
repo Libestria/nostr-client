@@ -12672,47 +12672,156 @@ var init_shell = __esm({
 });
 
 // js/ui/bookmarks.js
+var bmNotes = /* @__PURE__ */ new Map(), bmCards = /* @__PURE__ */ new Map(), bmStash = null, bmPrep = null, bmWired = false;
+function bmReset() {
+  bmNotes.clear();
+  bmCards.clear();
+  bmPrep = null;
+  bmStash = null;
+}
+function bmCard(id) {
+  let c = bmCards.get(id);
+  if (!c) {
+    const ev = bmNotes.get(id);
+    if (!ev) return null;
+    c = noteCard(ev);
+    bmCards.set(id, c);
+  }
+  return c;
+}
+function prepareBookmarks() {
+  if (bmPrep) return bmPrep;
+  if (!bmWired) {
+    bmWired = true;
+    onProfiles(() => bmStash && updateAuthors(bmStash));
+    state.on("mute", () => bmCards.clear());
+  }
+  bmPrep = new Promise((resolve) => {
+    if (!state.get("session")) return resolve();
+    let started = false, off = null;
+    const fetchSet = async (list2, ms) => {
+      await Promise.all(list2.filter((id) => !bmNotes.has(id)).map((id) => getEvent(id).then((ev) => {
+        if (ev?.kind === 1) bmNotes.set(id, ev);
+      }).catch(() => {
+      })));
+      const rest = list2.filter((id) => !bmNotes.has(id));
+      for (let i = 0; i < rest.length; i += 50) {
+        const part = rest.slice(i, i + 50);
+        await new Promise((done3) => {
+          let sub6 = null;
+          const timer5 = setTimeout(() => {
+            sub6?.close?.();
+            done3();
+          }, ms);
+          sub6 = pool.subscribe([{ ids: part, limit: part.length }], { closeOnEose: true, maxEvents: part.length, onevent: (ev) => {
+            if (ev.kind === 1 && part.includes(ev.id)) {
+              bmNotes.set(ev.id, ev);
+              putEvent(ev);
+            }
+          }, oneose: () => {
+            clearTimeout(timer5);
+            done3();
+          } });
+        });
+      }
+    };
+    const go = async () => {
+      if (started) return;
+      started = true;
+      off?.();
+      const ids = bookmarkIds().slice(0, SHOWN);
+      const first2 = ids.slice(0, CHUNK);
+      try {
+        await fetchSet(first2, 2500);
+        bmStash ||= el("div");
+        for (let i = 0; i < first2.length; i += 5) {
+          first2.slice(i, i + 5).forEach((id) => {
+            const c = bmCard(id);
+            if (c) bmStash.append(c);
+          });
+          await new Promise((r) => setTimeout(r, 16));
+        }
+      } catch {
+      }
+      resolve();
+      try {
+        for (let i = CHUNK; i < ids.length; i += 50) await fetchSet(ids.slice(i, i + 50), 4e3);
+      } catch {
+      }
+    };
+    if (state.get("bookmarks").loaded) go();
+    else off = state.on("bookmarks", (bk) => {
+      if (bk.loaded) go();
+    });
+  });
+  return bmPrep;
+}
 function renderBookmarks(main2) {
-  const notes = /* @__PURE__ */ new Map();
   const asked2 = /* @__PURE__ */ new Set();
-  let alive = true, timer4 = null, sub5 = null;
+  let alive = true, timer4 = null, sub5 = null, shownLimit = CHUNK, gate = false, gateTimer = null;
   const holder = el("div");
   const list = el("div", { class: "notes" });
-  main2.replaceChildren(pageTitle("nav.bookmarks"), holder, list);
+  const more = el("button", { type: "button", class: "btn" }, t("feed.more"));
+  more.hidden = true;
+  const auto = autoLoad(more, { load: () => revealMore(), count: () => Math.min(bookmarkIds().length, SHOWN), margin: 1500 });
+  main2.replaceChildren(pageTitle("nav.bookmarks"), holder, list, auto.sentinel, auto.endNote, more);
+  holder.replaceChildren(stateBlock("loading", "state.loading"));
   function draw() {
     timer4 = null;
-    if (!alive) return;
-    const ids = bookmarkIds().slice(0, SHOWN);
+    if (!alive || !gate) return;
+    const all = bookmarkIds().slice(0, SHOWN);
     const state_ = state.get("bookmarks");
-    if (!ids.length) {
+    if (!all.length) {
       holder.replaceChildren(stateBlock(state_.loaded ? "empty" : "loading", state_.loaded ? "bookmarks.empty" : "state.loading"));
       list.replaceChildren();
       return;
     }
     holder.replaceChildren();
-    const cards = ids.map((id) => notes.has(id) ? noteCard(notes.get(id)) : el("article", { class: "note" }, el("p", { class: "hint" }, t("bookmarks.missing"))));
+    const ids = all.slice(0, shownLimit);
+    const cards = ids.map((id) => bmCard(id) ?? el("article", { class: "note" }, el("p", { class: "hint" }, t("bookmarks.missing"))));
     list.replaceChildren(...cards);
     updateAuthors(list);
+    auto.shown();
+    for (const k of [...bmCards.keys()]) if (!all.includes(k)) bmCards.delete(k);
     fetchMissing(ids);
   }
   const schedule = () => {
     timer4 ||= setTimeout(draw, 150);
   };
+  function revealMore() {
+    const total = Math.min(bookmarkIds().length, SHOWN);
+    if (shownLimit >= total) {
+      auto.cancel();
+      return;
+    }
+    shownLimit += CHUNK;
+    clearTimeout(timer4);
+    draw();
+    auto.reset();
+  }
+  more.addEventListener("click", revealMore);
+  function openGate() {
+    if (gate || !alive) return;
+    gate = true;
+    clearTimeout(gateTimer);
+    clearTimeout(timer4);
+    draw();
+  }
   function fetchMissing(ids) {
-    const want = ids.filter((id) => !notes.has(id) && !asked2.has(id));
+    const want = ids.filter((id) => !bmNotes.has(id) && !asked2.has(id));
     if (!want.length) return;
     want.forEach((id) => asked2.add(id));
     Promise.all(want.map((id) => getEvent(id).then((ev) => {
-      if (ev?.kind === 1) notes.set(id, ev);
+      if (ev?.kind === 1) bmNotes.set(id, ev);
     }).catch(() => {
     }))).then(() => {
       schedule();
-      const rest = want.filter((id) => !notes.has(id));
+      const rest = want.filter((id) => !bmNotes.has(id));
       if (!rest.length || !alive) return;
       sub5?.close();
       sub5 = pool.subscribe([{ ids: rest, limit: rest.length }], { closeOnEose: true, maxEvents: rest.length, onevent: (ev) => {
         if (ev.kind === 1 && rest.includes(ev.id)) {
-          notes.set(ev.id, ev);
+          bmNotes.set(ev.id, ev);
           putEvent(ev);
           schedule();
         }
@@ -12720,12 +12829,17 @@ function renderBookmarks(main2) {
     });
   }
   const off = [state.on("bookmarks", schedule), onProfiles(() => list.isConnected && updateAuthors(list))];
-  draw();
+  gateTimer = setTimeout(openGate, GATE_MS);
+  prepareBookmarks().then(openGate);
   return () => {
     alive = false;
     clearTimeout(timer4);
+    clearTimeout(gateTimer);
     sub5?.close();
     off.forEach((f) => f?.());
+    auto.destroy();
+    bmStash ||= el("div");
+    bmCards.forEach((c) => bmStash.append(c));
   };
 }
 var SHOWN;
@@ -12739,7 +12853,7 @@ var init_bookmarks3 = __esm({
     init_bookmarks2();
     init_common();
     init_note();
-    SHOWN = 100;
+    SHOWN = 200;
   }
 });
 
@@ -13314,6 +13428,7 @@ async function boot() {
   applyTheme(settings.theme);
   await applyLang(settings.lang);
   state.on("settings", async (s) => {
+    bmCards.clear();
     applyTheme(s.theme);
     if (s.lang !== currentLang) {
       await applyLang(s.lang);
@@ -13321,6 +13436,8 @@ async function boot() {
     }
   });
   const onSession = (s, fresh) => {
+    bmReset();
+    if (s) setTimeout(() => prepareBookmarks(), 6e3);
     runDeferred("notifications");
     runDeferred("messages");
     syncNav();
@@ -13350,6 +13467,7 @@ async function boot() {
   onFirstPaint(() => {
     setTimeout(() => runDeferred("notifications"), 1500);
     setTimeout(() => runDeferred("messages"), 3e3);
+    setTimeout(() => prepareBookmarks(), 4500);
   });
   setTimeout(markFirstPaint, 4e3);
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {
