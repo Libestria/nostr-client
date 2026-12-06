@@ -530,6 +530,7 @@
   "link.copyUrl": "Copier l'URL du lien",
   "link.shareUrl": "Partager l'URL du lien",
   "link.preview": "Aperçu du lien",
+  "sw.updated": "Nouvelle version installée : recharge la page pour l’utiliser.",
   "article.by": "Article de",
   "article.meta_one": "{date} · {n} minute de lecture",
   "article.meta_other": "{date} · {n} minutes de lecture",
