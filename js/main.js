@@ -160,6 +160,7 @@ async function render(focus = false) {
     // Retour sur une page gardée : le contenu revient tel quel, à la même position
     kept.delete(key); clearTimeout(hit.timer);
     main.replaceChildren(hit.frag);
+    document.dispatchEvent(new Event('page:restored'));
     restoreBar(hit.bar);
     document.title = hit.title;
     cleanup = hit.cleanup;
@@ -239,6 +240,7 @@ async function boot() {
   setTimeout(() => prune(), 5000);
   applyTheme(settings.theme);
   await applyLang(settings.lang);
+  initShell();   // la coque (avatar, menu latéral, barre du bas, « + ») passe avant tout le reste : elle doit répondre dès l'ouverture
 
   state.on('settings', async (s) => {
     applyTheme(s.theme);
@@ -263,12 +265,16 @@ async function boot() {
   initMute();
   initBookmarks();
   initMediaSync();
-  initShell();
   initToast();
   initSheetAnim();
   initNotifications();
   initQueue();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Une nouvelle version vient de s'installer (les fichiers viennent du cache de l'appareil) : proposer de recharger
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) toast(t('sw.updated'), 'info'); });
+  }
   const badges = () => {
     const set = (route, n) => { const a = document.querySelector(`#nav a[data-route="${route}"]`); if (!a) return; if (n > 0) { a.dataset.count = n > 99 ? '99+' : String(n); a.setAttribute('aria-label', `${t(`nav.${route}`)} (${a.dataset.count})`); } else { delete a.dataset.count; a.removeAttribute('aria-label'); } };
     set('notifications', state.get('notif').unread); set('messages', unreadTotal());
