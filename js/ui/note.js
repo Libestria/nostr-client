@@ -78,7 +78,7 @@ export function authorLink(pk) {
 
 // NIP-05 sous le nom : vert si vérifié, rouge si non vérifié (autre clé, inconnu ou domaine injoignable),
 // gris pendant la vérification ; « Aucun NIP-05 renseigné » en gris quand le profil n'en a pas.
-export function nip05Line(pk) {
+export function nip05Line(pk, { verify = true } = {}) {   // verify: false = identifiant déclaré en texte neutre, sans requête réseau (listes de résultats)
   const line = el('span', { class: 'nip05-line', 'data-pk': pk });
   const paint = () => {
     const p = getCached(pk);
@@ -89,10 +89,11 @@ export function nip05Line(pk) {
       return;
     }
     const shown = id.startsWith('_@') ? id.slice(2) : id;
-    const st = cachedNip05(pk, id);
+    const st = verify ? cachedNip05(pk, id) : null;
     const kind = st === 'ok' ? 'ok' : st ? 'bad' : 'checking';
-    line.className = `nip05-line n05-${kind}`;
+    line.className = verify ? `nip05-line n05-${kind}` : 'nip05-line';
     line.textContent = shown.length > 40 ? `${shown.slice(0, 40)}…` : shown;
+    if (!verify) { line.removeAttribute('title'); return; }
     line.title = t(`nip05.${st ?? 'checking'}`);
     if (!st && state.get('settings')?.loadMedia !== false && line.dataset.id !== id) {
       line.dataset.id = id;
@@ -112,7 +113,7 @@ function authorBlock(pk, meta) {
   const name = el('span', { class: 'author-name' });
   const block = el('div', { class: 'author author-block', 'data-pk': pk },
     el('a', { href, tabindex: '-1', 'aria-hidden': 'true', 'aria-label': t('nav.profile'), class: 'author-av' }, av),
-    el('div', { class: 'author-text' }, el('a', { class: 'author-link', href }, name), nip05Line(pk), meta));
+    el('div', { class: 'author-text' }, el('a', { class: 'author-link', href }, name), meta));
   block._fill = () => {
     const p = getCached(pk);
     name.textContent = p?.displayName || p?.name || shortNpub(pk);
@@ -121,7 +122,6 @@ function authorBlock(pk, meta) {
       img.addEventListener('error', () => img.remove());
       av.append(img);
     }
-    block.querySelector('.nip05-line')?._paint?.();
   };
   block._fill();
   return block;

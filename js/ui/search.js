@@ -84,7 +84,7 @@ export function renderSearch(main, params = []) {
       const pk = e.pubkey;
       const act = follows.pillButton(pk);
       const head = el('a', { class: 'pcard-id', href: `#/profile/${npubEncode(pk)}` }, avatarNode(pk), el('span', { class: 'pcard-who' },
-        el('strong', { class: 'who', 'data-pk': pk }, p.displayName || p.name || shortNpub(pk)), nip05Line(pk)));
+        el('strong', { class: 'who', 'data-pk': pk }, p.displayName || p.name || shortNpub(pk)), nip05Line(pk, { verify: false })));
       const li = el('li', { class: 'pcard' }, head,
         p.about ? el('div', { class: 'pcard-bio' }, ...bioNodes(p.about.slice(0, 500))) : null,
         act ? el('div', { class: 'pcard-act' }, act.node) : null);
