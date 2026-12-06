@@ -12760,7 +12760,7 @@ function renderBookmarks(main2) {
   const asked2 = /* @__PURE__ */ new Set();
   let alive = true, timer4 = null, sub5 = null, shownLimit = CHUNK, gate = false, gateTimer = null;
   const holder = el("div");
-  const list = el("div", { class: "notes" });
+  const list = el("div", { class: "notes notes-top" });
   const more = el("button", { type: "button", class: "btn" }, t("feed.more"));
   more.hidden = true;
   const auto = autoLoad(more, { load: () => revealMore(), count: () => Math.min(bookmarkIds().length, SHOWN), margin: 1500 });
