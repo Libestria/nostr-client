@@ -1010,14 +1010,47 @@ function open() {
   });
   return dbPromise;
 }
+var pend = /* @__PURE__ */ new Map(), pendWaiters = [], pendTimer = null, pendChain = Promise.resolve();
+var PEND_DELAY = 200, PEND_MAX = 50;
 function putEvent(ev) {
+  const key = replaceKey(ev);
+  const k = key || ev.id;
+  const cur = pend.get(k);
+  if (!cur || key && (ev.created_at > cur.created_at || ev.created_at === cur.created_at && ev.id < cur.id)) pend.set(k, ev);
+  const p = new Promise((resolve) => pendWaiters.push(resolve));
+  if (pend.size >= PEND_MAX) flushPending();
+  else pendTimer ||= setTimeout(flushPending, PEND_DELAY);
+  return p;
+}
+function flushPending() {
+  if (pendTimer) {
+    clearTimeout(pendTimer);
+    pendTimer = null;
+  }
+  if (!pend.size) return pendChain;
+  const batch = [...pend.values()];
+  const waiters = pendWaiters;
+  pend = /* @__PURE__ */ new Map();
+  pendWaiters = [];
+  pendChain = pendChain.then(() => writeBatch(batch)).then((ok) => {
+    waiters.forEach((r) => r(ok));
+  });
+  return pendChain;
+}
+function ready() {
+  return flushPending().then(open);
+}
+function writeBatch(batch) {
   return open().then((db) => new Promise((resolve) => {
     const tx = db.transaction(["events", "replaceable"], "readwrite");
     const events = tx.objectStore("events");
     const rep = tx.objectStore("replaceable");
-    const key = replaceKey(ev);
-    if (!key) events.put(ev);
-    else {
+    for (const ev of batch) {
+      const key = replaceKey(ev);
+      if (!key) {
+        events.put(ev);
+        continue;
+      }
       const get2 = rep.get(key);
       get2.onsuccess = () => {
         const cur = get2.result;
@@ -1031,8 +1064,16 @@ function putEvent(ev) {
     tx.onerror = tx.onabort = () => resolve(false);
   })).catch(() => false);
 }
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushPending();
+  });
+  window.addEventListener("pagehide", () => {
+    flushPending();
+  });
+}
 function getReplaceable(kind2, pubkey, d = "") {
-  return open().then((db) => new Promise((resolve) => {
+  return ready().then((db) => new Promise((resolve) => {
     const tx = db.transaction(["events", "replaceable"]);
     const g = tx.objectStore("replaceable").get(`${kind2}:${pubkey}:${d}`);
     g.onerror = () => resolve(null);
@@ -1045,7 +1086,7 @@ function getReplaceable(kind2, pubkey, d = "") {
   })).catch(() => null);
 }
 function latest({ kinds, limit = 30, until } = {}) {
-  return open().then((db) => new Promise((resolve) => {
+  return ready().then((db) => new Promise((resolve) => {
     const out = [];
     const range2 = until === void 0 ? null : IDBKeyRange.upperBound(until);
     const req = db.transaction("events").objectStore("events").index("created_at").openCursor(range2, "prev");
@@ -1059,7 +1100,7 @@ function latest({ kinds, limit = 30, until } = {}) {
   })).catch(() => []);
 }
 function prune(max = 3e3) {
-  return open().then((db) => new Promise((resolve) => {
+  return ready().then((db) => new Promise((resolve) => {
     const store = db.transaction("events", "readwrite").objectStore("events");
     const count = store.count();
     count.onsuccess = () => {
@@ -1080,7 +1121,7 @@ function prune(max = 3e3) {
   })).catch(() => 0);
 }
 function deleteEvent(id) {
-  return open().then((db) => new Promise((resolve) => {
+  return ready().then((db) => new Promise((resolve) => {
     const tx = db.transaction("events", "readwrite");
     tx.objectStore("events").delete(id);
     tx.oncomplete = () => resolve(true);
@@ -1088,7 +1129,7 @@ function deleteEvent(id) {
   })).catch(() => false);
 }
 function getEvent(id) {
-  return open().then((db) => new Promise((resolve) => {
+  return ready().then((db) => new Promise((resolve) => {
     const req = db.transaction("events").objectStore("events").get(id);
     req.onsuccess = () => resolve(req.result ?? null);
     req.onerror = () => resolve(null);
