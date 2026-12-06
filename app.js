@@ -9129,6 +9129,7 @@ function renderFeed(main2, params = []) {
     clearTimeout(gateTimer);
     clearTimeout(drawTimer);
     draw();
+    markFirstPaint();
   }
   const unrevealed = () => eligible - Math.min(shownLimit, MAX_SHOWN2);
   function loadMore() {
@@ -13214,6 +13215,8 @@ async function render(focus = false) {
   if (focus) scrollToTop(false);
   const { name, params } = parseHash();
   const view = Object.hasOwn(routes, name) ? routes[name] : null;
+  if (name === "notifications") runDeferred("notifications");
+  if (name === "messages") runDeferred("messages");
   if (view && !OPEN_ROUTES.has(name) && !state.get("session")) {
     rememberReturnTo(location.hash || "#/feed");
     location.hash = "#/login";
@@ -13275,6 +13278,25 @@ async function applyLang(lang2) {
   }
   applyI18n();
 }
+var deferredTasks = /* @__PURE__ */ new Map(), paintWaiters = [], painted = false;
+function defer(name, fn) {
+  deferredTasks.set(name, { fn, done: false });
+}
+function runDeferred(name) {
+  const d = deferredTasks.get(name);
+  if (!d || d.done) return;
+  d.done = true;
+  d.fn();
+}
+function onFirstPaint(fn) {
+  if (painted) fn();
+  else paintWaiters.push(fn);
+}
+function markFirstPaint() {
+  if (painted) return;
+  painted = true;
+  paintWaiters.splice(0).forEach((f) => f());
+}
 async function boot() {
   window.__nostrBooted = true;
   const settings = loadSettings();
@@ -13299,6 +13321,8 @@ async function boot() {
     }
   });
   const onSession = (s, fresh) => {
+    runDeferred("notifications");
+    runDeferred("messages");
     syncNav();
     resetAccount();
     if (s) loadAccountLists(s.pubkey);
@@ -13313,7 +13337,8 @@ async function boot() {
     lastStatus = l.status;
     if (!OPEN_ROUTES.has(parseHash().name)) render();
   });
-  initDms();
+  defer("messages", initDms);
+  defer("notifications", initNotifications);
   initWallet();
   initMute();
   initBookmarks();
@@ -13321,8 +13346,12 @@ async function boot() {
   initShell();
   initToast();
   initSheetAnim();
-  initNotifications();
   initQueue();
+  onFirstPaint(() => {
+    setTimeout(() => runDeferred("notifications"), 1500);
+    setTimeout(() => runDeferred("messages"), 3e3);
+  });
+  setTimeout(markFirstPaint, 4e3);
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {
   });
   const badges = () => {
