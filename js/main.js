@@ -299,7 +299,7 @@ async function boot() {
   });
   addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]:not(.compose-dialog)').forEach((d) => d.close?.()); noteNavigation(); render(true); });
   // Toujours ouvrir l'adresse par défaut (le fil) : la page restaurée par le navigateur ou un ancien #… n'est pas conservée
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  if (location.hash && !window.__navEarly) history.replaceState(null, '', location.pathname + location.search);   // sauf si l'utilisateur a déjà touché la barre de navigation pendant le chargement
   render();
 }
 
