@@ -35,28 +35,24 @@ import { ARTICLE_KIND, articleMeta, readMinutes } from '../nostr/article.js';
 export function fillAuthor(node) {
   const pk = node.dataset.pk;
   const p = getCached(pk);
-  const nameEl = node.querySelector('.author-name'), name = p?.displayName || p?.name || shortNpub(pk);
-  if (nameEl.textContent !== name) nameEl.textContent = name;   // pas d'écriture inutile : le navigateur ne recalcule rien
+  node.querySelector('.author-name').textContent = p?.displayName || p?.name || shortNpub(pk);
   const flag = node.querySelector('.deleted-flag');
-  if (flag && flag.hidden === isDeletedAccount(p)) flag.hidden = !flag.hidden;
+  if (flag) flag.hidden = !isDeletedAccount(p);
   const av = node.querySelector('.avatar');
-  if (av && !av.hidden && picOk(p) && state.get('settings')?.loadMedia && !av.firstChild) {
-    av.append(picImg(p.picture, 32));
+  if (av && !av.hidden && p?.picture && state.get('settings')?.loadMedia && !av.firstChild) {
+    const img = nearImg(el('img', { src: p.picture, alt: '', width: 32, height: 32,  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
+    img.addEventListener('error', () => img.remove());
+    av.append(img);
   }
 }
 
 // Avatar seul (rond) pour les listes ; se met à jour avec updateAuthors().
-const failedPics = new Set();   // adresses d'avatars en échec : jamais redemandées pendant la session
-const picOk = (p) => !!p?.picture && !failedPics.has(p.picture);
-const picImg = (src, size) => {
-  const img = nearImg(el('img', { src, alt: '', width: size, height: size, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
-  img.addEventListener('error', () => { failedPics.add(src); img.remove(); });
-  return img;
-};
 export function fillAvatar(av) {
   const p = getCached(av.dataset.av);
-  if (picOk(p) && state.get('settings')?.loadMedia && !av.firstChild) {
-    av.append(picImg(p.picture, 44));
+  if (p?.picture && state.get('settings')?.loadMedia && !av.firstChild) {
+    const img = nearImg(el('img', { src: p.picture, alt: '', width: 44, height: 44,  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
+    img.addEventListener('error', () => img.remove());
+    av.append(img);
   }
 }
 export function avatarNode(pk) {
@@ -120,8 +116,10 @@ function authorBlock(pk, meta) {
   block._fill = () => {
     const p = getCached(pk);
     name.textContent = p?.displayName || p?.name || shortNpub(pk);
-    if (picOk(p) && state.get('settings')?.loadMedia && !av.firstChild) {
-      av.append(picImg(p.picture, 56));
+    if (p?.picture && state.get('settings')?.loadMedia && !av.firstChild) {
+      const img = nearImg(el('img', { src: p.picture, alt: '', width: 56, height: 56,  loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
+      img.addEventListener('error', () => img.remove());
+      av.append(img);
     }
   };
   block._fill();
@@ -130,8 +128,7 @@ function authorBlock(pk, meta) {
 
 function fillMention(node) {
   const p = getCached(node.dataset.pk);
-  const text = `@${p?.displayName || p?.name || shortNpub(node.dataset.pk)}`;
-  if (node.textContent !== text) node.textContent = text;
+  node.textContent = `@${p?.displayName || p?.name || shortNpub(node.dataset.pk)}`;
 }
 export const updateAuthors = (root) => {
   root.querySelectorAll('.author[data-pk]').forEach((n) => (n._fill ? n._fill() : fillAuthor(n)));

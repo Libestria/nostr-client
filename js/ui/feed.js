@@ -23,7 +23,6 @@ import { signerReady } from '../auth.js';
 
 const PAGE = 30;
 const MAX_SHOWN = 300;
-const FIRST_SHOWN = 14, SHOW_STEP = 16;   // construction par lots : les premières notes s'affichent tout de suite, la suite pendant les temps libres
 const POLL_MS = 30000;     // vérification des nouvelles notes
 const PAGE_RELAYS = 8;     // pages suivantes : au plus ce nombre de relais interrogés (tes relais d'abord, puis ceux qui couvrent le plus de comptes)
 const NEW_CAP = 200;       // au-delà, la pastille affiche « 200+ »
@@ -62,8 +61,7 @@ export function renderFeed(main, params = []) {
   const pill = el('button', { type: 'button', class: 'new-notes', hidden: true });
   const more = el('button', { type: 'button', class: 'btn' }, t('feed.more'));
   more.hidden = true;
-  let renderLimit = FIRST_SHOWN, chunking = false;
-  const auto = autoLoad(more, { load: () => fetchPage(false), count: () => notes.size + reposts.size, margin: saveData() ? 0 : 1500, hold: () => chunking });
+  const auto = autoLoad(more, { load: () => fetchPage(false), count: () => notes.size + reposts.size, margin: saveData() ? 0 : 1500 });
   const extra = [];
   const articles = new Map();
   const reposts = new Map();   // id du repost -> { ev (note d'origine), by, at }
@@ -114,7 +112,7 @@ export function renderFeed(main, params = []) {
     pill.hidden = held.length === 0;
     if (held.length) pill.textContent = t(held.length === 1 ? 'feed.newOne' : 'feed.newMany', { n: held.length >= NEW_CAP ? `${NEW_CAP}+` : String(held.length) });
     entries.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
-    const shown = entries.slice(0, Math.min(MAX_SHOWN, renderLimit));
+    const shown = entries.slice(0, MAX_SHOWN);
     const nodes = shown.map(build);
     const waiting = [...held, ...all.filter((e) => e.at <= mark && pre.live(e.key))];   // retenues derrière la pastille ou en cours de préparation : cartes construites à l'avance
     const keep = new Set(shown.map((e) => e.key));
@@ -123,11 +121,6 @@ export function renderFeed(main, params = []) {
     reconcile(list, nodes);
     updateAuthors(list);
     pre.refresh();
-    // reste des notes à construire : lot suivant au prochain temps libre (le chargement de la page suivante attend la fin)
-    const wasChunking = chunking;
-    chunking = entries.length > shown.length && shown.length < MAX_SHOWN;
-    if (chunking) { renderLimit += SHOW_STEP; drawTimer ||= setTimeout(draw, 40); }
-    else if (wasChunking) auto.recheck();
     if (pending) scheduleDraw();
   }
 
@@ -191,7 +184,7 @@ export function renderFeed(main, params = []) {
     return m;
   };
   const release = () => { if (mark !== Infinity) { mark = Infinity; scheduleDraw(); } };
-  const atTop = () => list.isConnected && scrollTopNow() < 120;   // page mise de côté : jamais « en haut » (rien ne s'insère au-dessus de ta position)
+  const atTop = () => scrollTopNow() < 120;
   function pollNew() {
     if (!alive || !ready || document.hidden || (following && !groups.length)) return;
     lastPoll = Date.now();
@@ -215,7 +208,7 @@ export function renderFeed(main, params = []) {
   document.addEventListener('visibilitychange', onVisible);
   // revenu tout en haut : les notes en attente s'insèrent
   const box = scroller();
-  const onScroll = () => { if (mark !== Infinity && list.isConnected && scrollTopNow() < 20) release(); };
+  const onScroll = () => { if (mark !== Infinity && scrollTopNow() < 20) release(); };
   box?.addEventListener('scroll', onScroll, { passive: true });
   pill.addEventListener('click', () => { release(); scrollToTop(false); });
 
@@ -258,14 +251,7 @@ export function renderFeed(main, params = []) {
   reload.addEventListener('click', () => { mark = Infinity; fetchPage(true); });
 
   const stopPublished = state.on('published', (ev) => { if (!relayMode && !tagMode && ev?.kind === 1 && ev.pubkey === session?.pubkey) { mark = Infinity; add(ev); auto.shown(); } });
-  // Une page mise de côté (retirée du document) n'est pas mise à jour : le travail est refait une seule fois à son retour
-  let stale = false;
-  const stopProfiles = onProfiles(() => {
-    if (!list.isConnected) { stale = true; setTimeout(onRestored, 400); return; }   // page de côté (ou pas encore affichée) : refait plus tard
-    updateAuthors(list); pre.refresh(); if (pre.waiting) scheduleDraw();
-  });
-  function onRestored() { if (stale && list.isConnected) { stale = false; updateAuthors(list); pre.refresh(); if (pre.waiting) scheduleDraw(); } }
-  document.addEventListener('page:restored', onRestored);
+  const stopProfiles = onProfiles(() => { updateAuthors(list); pre.refresh(); if (pre.waiting) scheduleDraw(); });
 
   // --- démarrage : « Chargement… » reste affiché jusqu'à ce que le signeur distant soit prêt (4 s au plus)
   function startFeed() {
@@ -341,7 +327,7 @@ export function renderFeed(main, params = []) {
 
   return () => {
     alive = false;
-    stopPublished(); stopProfiles(); document.removeEventListener('page:restored', onRestored); clearTimeout(noRelays); clearTimeout(drawTimer);
+    stopPublished(); stopProfiles(); clearTimeout(noRelays); clearTimeout(drawTimer);
     clearInterval(pollTimer); document.removeEventListener('visibilitychange', onVisible); box?.removeEventListener('scroll', onScroll);
     subs.forEach((s) => s.close());
     auto.destroy();

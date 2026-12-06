@@ -9,7 +9,6 @@ import { getCached, onProfiles, requestProfile } from '../profiles.js';
 import { el, returnFocus, scrollToTop, scrollTopNow, closeButton } from './common.js';
 import { icon } from './icons.js';
 import { openCompose } from './composedialog.js';
-import { buildFrame, frameReady } from './frame.js';
 
 const NAV_ICONS = { login: 'user', feed: 'home', bookmarks: 'bookmark', search: 'search', notifications: 'bell', messages: 'mail', profile: 'user', settings: 'settings' };
 const loadMedia = () => state.get('settings')?.loadMedia !== false;
@@ -32,9 +31,13 @@ function paintAvatar(box, pubkey, size) {
 
 // ---------- barre du haut + menu latéral
 function buildTopbar() {
-  // La structure (barre, avatar, engrenage, titre) existe déjà : elle est construite au tout début par ui/frame.js
-  const { bar, avatar, open, gear } = buildFrame();
+  const avatar = el('span', { class: 'avatar', 'aria-hidden': 'true' });
+  const open = el('button', { type: 'button', class: 'topbar-avatar', 'aria-haspopup': 'dialog' }, avatar);
+  // Sans compte : engrenage à droite, qui ouvre le menu des réglages (thème, langue)
+  const gear = el('button', { type: 'button', class: 'topbar-btn topbar-gear', 'aria-haspopup': 'dialog', 'aria-label': t('nav.settings') }, icon('settings', 22));
   gear.addEventListener('click', () => openSettingsMenu(gear));
+  const bar = el('header', { class: 'topbar' }, open, el('span', { class: 'topbar-title', 'aria-hidden': 'true' }), gear);
+  document.body.insertBefore(bar, document.querySelector('.app'));
   // Hauteur réelle de la barre (zone sûre comprise) : les fenêtres du haut s'affichent dessous
   const syncHeight = () => document.documentElement.style.setProperty('--topbar-h', `${Math.round(bar.getBoundingClientRect().height)}px`);
   syncHeight();
@@ -122,7 +125,8 @@ function buildTopbar() {
 
 // ---------- bouton « + » flottant : ouvre le composeur dans une fenêtre
 function buildFab() {
-  const { fab } = buildFrame();
+  const fab = el('button', { type: 'button', class: 'fab', 'aria-haspopup': 'dialog' }, icon('plus', 26));
+  document.body.append(fab);
   const refresh = () => { fab.hidden = !(state.get('session') && getSigner()); fab.setAttribute('aria-label', t('shell.newPost')); fab.title = t('shell.newPost'); };
   fab.addEventListener('click', () => openCompose({ opener: fab }));
   state.on('session', refresh);
@@ -181,5 +185,4 @@ export function initShell() {
   buildTopbar();
   buildFab();
   buildSwipe();
-  frameReady();   // les gestionnaires sont en place : un tap reçu pendant le chargement est rejoué
 }
