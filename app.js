@@ -9808,6 +9808,7 @@ function openPeople({ title, opener, source, emptyKey, makeAction = null }) {
       if (act) disposers.push(act.dispose);
       ul.append(el("li", { class: act ? "has-action" : "" }, authorLink(pks[rendered]), act?.node));
     }
+    pks.slice(upto, upto + PEOPLE_AHEAD * PEOPLE_PAGE).forEach((pk) => requestProfile(pk));
     updateAuthors(ul);
   };
   const more = () => {
@@ -9849,7 +9850,7 @@ function openPeople({ title, opener, source, emptyKey, makeAction = null }) {
   if (typeof IntersectionObserver === "function") {
     io = new IntersectionObserver((es) => {
       if (es.some((e) => e.isIntersecting)) more();
-    }, { root: body, rootMargin: "300px" });
+    }, { root: body, rootMargin: "800px" });
     io.observe(sentinel);
   } else shown = Infinity;
   off = source.on(paint);
@@ -10291,20 +10292,24 @@ function renderProfile(main2, params) {
         const notes2 = /* @__PURE__ */ new Map(), articles = /* @__PURE__ */ new Map(), reposts = /* @__PURE__ */ new Map(), cards = /* @__PURE__ */ new Map();
         const subs = [];
         let oldest = Infinity, drawTimer = null, live2 = true, got = false;
+        let shownLimit = CHUNK, eligible = 0, gate = false, gateTimer = null;
         const list = el("div", { class: "notes" });
         const holder = el("div", {}, stateBlock("loading", "state.loading"));
         const more = el("button", { type: "button", class: "btn" }, t("feed.more"));
         more.hidden = true;
-        const auto = autoLoad(more, { load: () => page(false), count: () => notes2.size + reposts.size, margin: saveData() ? 0 : 1500 });
+        const auto = autoLoad(more, { load: () => loadMore(), count: () => notes2.size + reposts.size, margin: saveData() ? 0 : 1500 });
         const draw = () => {
           drawTimer = null;
-          if (!live2) return;
+          if (!live2 || !gate) return;
           const all = [...notes2.values()].map((ev) => ({ ev, at: ev.created_at, by: null, key: ev.id }));
           reposts.forEach((r, key) => {
             if (r) all.push({ ...r, key });
           });
           all.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
-          const nodes = all.map((e) => {
+          eligible = all.length;
+          const visible = all.slice(0, shownLimit);
+          if (visible.length) holder.replaceChildren();
+          const nodes = visible.map((e) => {
             let card = cards.get(e.key);
             if (!card) {
               card = noteCard(e.ev, { repostedBy: e.by, repostedAt: e.at, parent: true });
@@ -10312,14 +10317,31 @@ function renderProfile(main2, params) {
             }
             return card;
           });
-          const keep = new Set(all.map((e) => e.key));
+          const keep = new Set(visible.map((e) => e.key));
           for (const k of cards.keys()) if (!keep.has(k)) cards.delete(k);
           reconcile(list, nodes);
           updateAuthors(list);
         };
+        const openGate = () => {
+          if (gate || !live2) return;
+          gate = true;
+          clearTimeout(gateTimer);
+          clearTimeout(drawTimer);
+          draw();
+        };
+        const loadMore = () => {
+          if (eligible > shownLimit) {
+            shownLimit += CHUNK;
+            clearTimeout(drawTimer);
+            draw();
+            if (eligible - shownLimit < LOW_BUFFER) page(false);
+            else auto.reset();
+            return;
+          }
+          page(false);
+        };
         const shown2 = () => {
           got = true;
-          holder.replaceChildren();
           auto.shown();
           drawTimer ||= setTimeout(draw, 150);
         };
@@ -10370,19 +10392,23 @@ function renderProfile(main2, params) {
             onevent: add,
             ...byRelay.size ? { relayFilters: byRelay } : {},
             oneose: () => {
+              openGate();
               if (!got) holder.replaceChildren(stateBlock("empty", "profile.noNotes"));
               more.disabled = false;
-              auto.settled();
+              if (eligible > shownLimit) auto.reset();
+              else auto.settled();
             }
           }));
         };
-        more.addEventListener("click", () => page(false));
+        more.addEventListener("click", loadMore);
         latest({ kinds: [1, ARTICLE_KIND], limit: 300 }).then((evs) => evs.filter((e) => e.pubkey === pubkey).slice(0, PAGE2).forEach(add));
+        gateTimer = setTimeout(openGate, GATE_MS);
         page(true);
         return { node: el("div", {}, holder, list, auto.sentinel, auto.endNote, more), stop: () => {
           live2 = false;
           auto.destroy();
           clearTimeout(drawTimer);
+          clearTimeout(gateTimer);
           subs.forEach((s) => s.close());
         } };
       }
@@ -10397,7 +10423,7 @@ function renderProfile(main2, params) {
     stops.forEach((s) => typeof s === "function" ? s() : s.close?.());
   };
 }
-var PAGE2, PEOPLE_PAGE, HEX6420, FOLLOWERS_LIMIT, COUNT_CAP, MAX_PROBES;
+var PAGE2, PEOPLE_PAGE, PEOPLE_AHEAD, HEX6420, FOLLOWERS_LIMIT, COUNT_CAP, MAX_PROBES;
 var init_profile2 = __esm({
   "js/ui/profile.js"() {
     init_i18n();
@@ -10432,7 +10458,8 @@ var init_profile2 = __esm({
     init_replaceable();
     init_follow();
     PAGE2 = 30;
-    PEOPLE_PAGE = 50;
+    PEOPLE_PAGE = 20;
+    PEOPLE_AHEAD = 2;
     HEX6420 = /^[0-9a-f]{64}$/;
     FOLLOWERS_LIMIT = 200;
     COUNT_CAP = 1e3;
