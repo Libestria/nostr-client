@@ -1177,13 +1177,8 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .btn:active, .p-abtn:active, .btn-row:active, .p-rbtn:active { opacity: .65; }
 
 /* Arrivée d'une page : fondu court, sans mouvement */
-@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
-#view.page-in { animation: page-in .14s ease-out; }
-@media (prefers-reduced-motion: reduce) { #view.page-in { animation: none; } }
 
 /* Textes de lecture et de saisie : 17 px (1,0625 rem), comme les notes des autres clients ; l'interface garde sa taille */
 :root { --read-size: 1.0625rem; }
 .note-text, .quote-text, .article-body, .p-about, .pcard-bio, .dm-msg p, .notif-text,
 .composer textarea, .dm-inputrow textarea { font-size: var(--read-size); }
-/* Tap reçu pendant le chargement de l'application : l'élément reste visiblement pris en compte jusqu'à ce que l'action s'exécute */
-.topbar-avatar.is-pending, .topbar-gear.is-pending, .fab.is-pending { opacity: .6; }
