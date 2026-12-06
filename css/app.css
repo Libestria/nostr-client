@@ -5,6 +5,7 @@
   --bg: #f5f3fa;
   --surface: #ffffff;
   --bar-bg: #f2f2f7;
+  --on-ink: #f2f2f7;
   --surface-hover: #ece7f7;
   --ink: #1c1730;
   --ink-2: #463f5c;
@@ -34,7 +35,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #000000; --surface: #15131e; --surface-hover: #211b30; --bar-bg: #1c1c1e;
+    --bg: #000000; --surface: #15131e; --surface-hover: #211b30; --bar-bg: #1c1c1e; --on-ink: #1c1c1e;
     --ink: #f2f0f7; --ink-2: #bdb9cf; --muted: #9693aa; --thread-line: #b2b2b2; --label-color: #f26adf;
     --line: #3c3453; --field-border: #7a7494; --act-done: #a3e635; --act-like: #fb923c; --act-repost: #4ade80; --line-hover: #8b63d8;
     --accent: #39c8ff; --accent-ink: #000000; --focus: #9b6bf2; --danger: #fca5a5; --ok: #4ade80; --warn: #fbbf24;
@@ -48,7 +49,7 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #000000; --surface: #15131e; --surface-hover: #211b30; --bar-bg: #1c1c1e;
+  --bg: #000000; --surface: #15131e; --surface-hover: #211b30; --bar-bg: #1c1c1e; --on-ink: #1c1c1e;
   --ink: #f2f0f7; --ink-2: #bdb9cf; --muted: #9693aa; --thread-line: #b2b2b2; --label-color: #f26adf;
   --line: #3c3453; --field-border: #7a7494; --act-done: #a3e635; --act-like: #fb923c; --act-repost: #4ade80; --line-hover: #8b63d8;
   --accent: #39c8ff; --accent-ink: #000000; --focus: #9b6bf2; --danger: #fca5a5; --ok: #4ade80; --warn: #fbbf24;
@@ -515,7 +516,7 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 .compose-row[hidden], .compose-preview[hidden] { display: none; }
 .compose-preview { padding: calc(var(--win-gap) - .25rem) 1.1rem 0; pointer-events: none; user-select: none; -webkit-user-select: none; }   /* secours si l'attribut inert n'existe pas */
 .compose-preview .note { margin: 0; padding: 0; border: 0; background: none; }
-.btn-primary { background: var(--ink); color: var(--bg); border-color: transparent; font-weight: 600; }   /* bouton principal : blanc, comme dans les fenêtres */
+.btn-primary { background: var(--ink); color: var(--on-ink); border-color: transparent; font-weight: 600; }   /* bouton principal : blanc, comme dans les fenêtres */
 .btn-accent { background: var(--accent); color: var(--accent-ink, #000); border-color: var(--accent); }   /* seul le bouton de la page de connexion reste en couleur d'accent */
 
 /* Fil continu (style Nostur) : pas de cartes, un simple filet entre les notes */
@@ -859,9 +860,9 @@ html, body { height: 100%; overflow: hidden; }
 .media-more:not([hidden]) { animation: media-more-in .2s ease-out; }
 @keyframes media-more-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .media-more:not([hidden]) { animation: none; } }
-.media-box .media-more, .link-card-box .link-more { position: absolute; top: 3px; right: 3px; z-index: 2; width: 28px; height: 28px; min-width: 28px; min-height: 28px; color: var(--bg); background: var(--ink); border: 1px solid transparent; box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 55%, transparent); }   /* style des boutons ronds du profil + liseré pour rester visible sur tout média */
-html[data-kbd] :is(.media-box .media-more, .link-card-box .link-more):focus-visible { background: var(--ink); color: var(--bg); }
-@media (hover: hover) { :is(.media-box .media-more, .link-card-box .link-more):hover { background: var(--ink-2); color: var(--bg); } }
+.media-box .media-more, .link-card-box .link-more { position: absolute; top: 3px; right: 3px; z-index: 2; width: 28px; height: 28px; min-width: 28px; min-height: 28px; color: var(--on-ink); background: var(--ink); border: 1px solid transparent; box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 55%, transparent); }   /* style des boutons ronds du profil + liseré pour rester visible sur tout média */
+html[data-kbd] :is(.media-box .media-more, .link-card-box .link-more):focus-visible { background: var(--ink); color: var(--on-ink); }
+@media (hover: hover) { :is(.media-box .media-more, .link-card-box .link-more):hover { background: var(--ink-2); color: var(--on-ink); } }
 .sheet-x .icon { display: block; flex: none; }
 /* Visionneuse plein écran */
 .media-viewer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; overflow: hidden; }
@@ -922,7 +923,7 @@ html[data-kbd] :is(.media-box .media-more, .link-card-box .link-more):focus-visi
 body.signed-out .nav { display: none; }
 .topbar-btn { border: 0; background: none; font: inherit; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 50%; color: var(--accent); text-decoration: none; }
 .topbar-btn[hidden] { display: none; }
-.topbar-gear { margin-left: auto; margin-right: calc(10px - .75rem); width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; background: var(--ink); color: var(--bg); }   /* même style que les boutons ronds du profil, même taille que l'avatar */
+.topbar-gear { margin-left: auto; margin-right: calc(10px - .75rem); width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; background: var(--ink); color: var(--on-ink); }   /* même style que les boutons ronds du profil, même taille que l'avatar */
 @media (hover: hover) { .topbar-gear:hover { background: var(--ink-2); } }
 
 /* Page de connexion : logo qui grandit avec l'écran, message d'accueil, bouton « Se connecter » (largeur limitée sur grand écran) */
@@ -1009,7 +1010,7 @@ body.signed-out .nav { display: none; }
 .p-abtn { flex: 0 1 104px; min-width: 0; height: 32px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .8rem; white-space: nowrap; cursor: pointer; }
 .p-abtn svg { flex: none; }
 .p-abtn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.p-abtn.p-abtn-fill { background: var(--ink); border-color: transparent; color: var(--bg); }
+.p-abtn.p-abtn-fill { background: var(--ink); border-color: transparent; color: var(--on-ink); }
 .p-abtn:disabled { opacity: .5; cursor: default; }
 .p-rbtn { flex: none; width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--sheet-edge-strong); border-radius: 50%; background: none; color: var(--ink); cursor: pointer; text-decoration: none; }
 
@@ -1026,7 +1027,7 @@ body.signed-out .nav { display: none; }
 @media (min-width: 75rem) { body.has-sidebar .page-back { left: calc(17rem + max(10px, (100vw - 17rem - 44rem) / 2 + 10px)); } }
 
 /* Boutons ronds Zapper et Message : fond plein, comme Suivre */
-.p-rbtn { background: var(--ink); border-color: transparent; color: var(--bg); }
+.p-rbtn { background: var(--ink); border-color: transparent; color: var(--on-ink); }
 
 /* Bio : filet de séparation en haut et en bas (pleine largeur de colonne) ; sans bio, seul le filet du bas reste */
 .p-head .p-about { position: relative; margin-inline: -5px; padding: 12px 5px 12px 25px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }   /* texte à 25 px du bord de la colonne */
@@ -1068,10 +1069,10 @@ button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset:
       (Suivre), pleine ; les autres (Retirer, Flux…) sont en contour fin.
    ============================================================================ */
 :is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn { width: auto; min-height: 36px; padding: 0 16px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font-size: 1rem; font-weight: 400; justify-content: center; text-align: center; white-space: nowrap; }
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn.btn-primary { background: var(--ink); border-color: transparent; color: var(--bg); }
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn.btn-primary { background: var(--ink); border-color: transparent; color: var(--on-ink); }
 :is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn:disabled { opacity: .5; cursor: default; }
 :is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn-row { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 64px; min-height: 26px; padding: 0 10px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .75rem; cursor: pointer; }
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn-row.btn-row-fill { background: var(--ink); border-color: transparent; color: var(--bg); }
+:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn-row.btn-row-fill { background: var(--ink); border-color: transparent; color: var(--on-ink); }
 :is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn-row:disabled { opacity: .5; cursor: default; }
 /* exceptions : bouton de fermeture du panneau de zap, pastilles de montants */
 .zap-panel .zap-x { min-height: 32px; min-width: 32px; padding: 0; border: 0; background: var(--sheet-hover); }
