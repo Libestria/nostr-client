@@ -9177,7 +9177,16 @@ function renderFeed(main2, params = []) {
     eligible = entries.length;
     const shown = entries.slice(0, Math.min(shownLimit, MAX_SHOWN2));
     if (shown.length) setHolder(null);
-    const nodes = shown.map(build);
+    const nodes = [];
+    let budget = SLICE, leftover = false;
+    for (const e of shown) {
+      const have = cards.get(e.key);
+      if (have) nodes.push(have);
+      else if (budget > 0) {
+        budget--;
+        nodes.push(build(e));
+      } else leftover = true;
+    }
     const waiting2 = [...held, ...all.filter((e) => e.at <= mark && pre.live(e.key))];
     const keep = new Set(shown.map((e) => e.key));
     waiting2.forEach((e) => {
@@ -9191,7 +9200,8 @@ function renderFeed(main2, params = []) {
     reconcile(list, nodes);
     updateAuthors(list);
     pre.refresh();
-    if (pending6) scheduleDraw();
+    if (leftover) drawTimer ||= setTimeout(draw, 16);
+    else if (pending6) scheduleDraw();
   }
   const addLive = (ev, relay) => {
     const fresh = !notes.has(ev.id) && !reposts.has(ev.id);
@@ -9448,7 +9458,7 @@ function renderFeed(main2, params = []) {
     contactsSub?.close();
   };
 }
-var PAGE, CHUNK, LOW_BUFFER, GATE_MS, MAX_SHOWN2, POLL_MS, PAGE_RELAYS, NEW_CAP, MAX_AUTHORS, FEEDS;
+var PAGE, CHUNK, SLICE, LOW_BUFFER, GATE_MS, MAX_SHOWN2, POLL_MS, PAGE_RELAYS, NEW_CAP, MAX_AUTHORS, FEEDS;
 var init_feed = __esm({
   "js/ui/feed.js"() {
     init_i18n();
@@ -9475,6 +9485,7 @@ var init_feed = __esm({
     init_auth();
     PAGE = 30;
     CHUNK = 20;
+    SLICE = 5;
     LOW_BUFFER = 40;
     GATE_MS = 3e3;
     MAX_SHOWN2 = 300;
@@ -10309,18 +10320,26 @@ function renderProfile(main2, params) {
           eligible = all.length;
           const visible = all.slice(0, shownLimit);
           if (visible.length) holder.replaceChildren();
-          const nodes = visible.map((e) => {
+          const nodes = [];
+          let budget = SLICE, leftover = false;
+          for (const e of visible) {
             let card = cards.get(e.key);
             if (!card) {
+              if (budget <= 0) {
+                leftover = true;
+                continue;
+              }
+              budget--;
               card = noteCard(e.ev, { repostedBy: e.by, repostedAt: e.at, parent: true });
               cards.set(e.key, card);
             }
-            return card;
-          });
+            nodes.push(card);
+          }
           const keep = new Set(visible.map((e) => e.key));
           for (const k of cards.keys()) if (!keep.has(k)) cards.delete(k);
           reconcile(list, nodes);
           updateAuthors(list);
+          if (leftover) drawTimer ||= setTimeout(draw, 16);
         };
         const openGate = () => {
           if (gate || !live2) return;
@@ -12805,8 +12824,17 @@ function renderBookmarks(main2) {
     }
     holder.replaceChildren();
     const ids = all.slice(0, shownLimit);
-    const cards = ids.map((id) => bmCard(id) ?? el("article", { class: "note" }, el("p", { class: "hint" }, t("bookmarks.missing"))));
+    let budget = SLICE, leftover = false;
+    const cards = [];
+    for (const id of ids) {
+      if (bmCards.has(id) || !bmNotes.has(id)) cards.push(bmCard(id) ?? el("article", { class: "note" }, el("p", { class: "hint" }, t("bookmarks.missing"))));
+      else if (budget > 0) {
+        budget--;
+        cards.push(bmCard(id));
+      } else leftover = true;
+    }
     list.replaceChildren(...cards);
+    if (leftover) timer4 ||= setTimeout(draw, 16);
     updateAuthors(list);
     auto.shown();
     for (const k of [...bmCards.keys()]) if (!all.includes(k)) bmCards.delete(k);
