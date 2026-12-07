@@ -8676,6 +8676,11 @@ function contextLine(ev, repostedBy, detail, repostedAt = null) {
   if (!r) return null;
   return line("reply", ev.pubkey, t("note.replyTo"), ev.created_at);
 }
+function searchSummary(results, responded, total) {
+  const res = results === 0 ? t("search.res.none") : results === 1 ? t("search.res.one") : t("search.res.many", { n: results });
+  const rel = responded === 0 ? t("search.relays.none") : responded === 1 ? t("search.relays.one", { ok: responded, total }) : t("search.relays.many", { ok: responded, total });
+  return `${res}, ${rel}`;
+}
 function linkCard(url) {
   const slot = el("div", { class: "link-card-slot" });
   getPreview(url).then((p) => {
@@ -12850,7 +12855,24 @@ function renderBookmarks(main2) {
   const more = el("button", { type: "button", class: "btn" }, t("feed.more"));
   more.hidden = true;
   const auto = autoLoad(more, { load: () => revealMore(), count: () => Math.min(bookmarkIds().length, SHOWN), margin: 1500 });
-  main2.replaceChildren(pageTitle("nav.bookmarks"), holder, list, auto.sentinel, auto.endNote, more);
+  const listDate = el("span");
+  const listLine = el("p", { class: "note-context list-date", hidden: "" }, icon("bookmark", 20), listDate);
+  main2.replaceChildren(pageTitle("nav.bookmarks"), listLine, holder, list, auto.sentinel, auto.endNote, more);
+  const countPill = el("span", { class: "title-count", hidden: "" });
+  document.querySelector(".topbar-title")?.append(countPill);
+  const paintCount = () => {
+    const bk = state.get("bookmarks");
+    const total = bk?.loaded ? bk.ids.length : 0;
+    countPill.hidden = total === 0;
+    countPill.textContent = String(total);
+    const at = bk?.loaded ? bk.event?.created_at : 0;
+    listLine.hidden = !at;
+    if (at) {
+      const day = new Intl.DateTimeFormat(document.documentElement.lang || "fr", { dateStyle: "long" }).format(new Date(at * 1e3));
+      listDate.textContent = t("bookmarks.listDate", { date: day });
+    }
+  };
+  paintCount();
   holder.replaceChildren(stateBlock("loading", "state.loading"));
   function draw() {
     timer4 = null;
@@ -12923,7 +12945,7 @@ function renderBookmarks(main2) {
       } });
     });
   }
-  const off = [state.on("bookmarks", schedule), onProfiles(() => list.isConnected && updateAuthors(list))];
+  const off = [state.on("bookmarks", schedule), state.on("bookmarks", paintCount), onProfiles(() => list.isConnected && updateAuthors(list))];
   gateTimer = setTimeout(openGate, GATE_MS);
   prepareBookmarks().then(openGate);
   return () => {
@@ -12932,6 +12954,7 @@ function renderBookmarks(main2) {
     clearTimeout(gateTimer);
     sub5?.close();
     off.forEach((f) => f?.());
+    countPill.remove();
     auto.destroy();
     bmStash ||= el("div");
     bmCards.forEach((c) => bmStash.append(c));
@@ -13296,7 +13319,9 @@ function renderSearch(main2, params = []) {
     found.notes.forEach((n2) => requestProfile(n2.pubkey));
     found.articles.forEach((n2) => requestProfile(n2.pubkey));
     const n = counts(found);
-    const status = el("p", { class: "status", role: "status", "data-inline": "" }, t("search.status", { ok: responded, total, n: n.all }));
+    const summary = searchSummary(n.all, responded, total);
+    const status = el("p", { class: "note-context search-count", role: "status", "data-inline": "" }, icon("search", 20), el("span", {}, summary));
+    toast(summary, { error: responded === 0 });
     const body = el("div", { class: "search-body" });
     const sess = state.get("session");
     const follows2 = followController(sess?.pubkey, (text2, kind2) => {
