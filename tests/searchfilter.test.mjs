@@ -6,16 +6,20 @@ const {  parseSearchParams, searchHash, classify, counts, hasMedia  } = __m1;
 const A = 'a'.repeat(64), B = 'b'.repeat(64);
 const ev = (id, kind, extra = {}) => ({ id: String(id).repeat(64).slice(0, 64), pubkey: A, kind, created_at: 100, tags: [], content: '', ...extra });
 test('adresse : saisie et filtre', () => {
-  assert.deepEqual(parseSearchParams(['nostr']), { query: 'nostr', filter: 'all' });
+  assert.deepEqual(parseSearchParams(['nostr']), { query: 'nostr', filter: 'profiles' });
   assert.deepEqual(parseSearchParams(['nostr', 'f=notes']), { query: 'nostr', filter: 'notes' });
-  assert.deepEqual(parseSearchParams(['a', 'b']), { query: 'a/b', filter: 'all' });
-  assert.deepEqual(parseSearchParams(['f=notes']), { query: 'f=notes', filter: 'all' });   // une saisie seule n'est jamais prise pour un filtre
-  assert.deepEqual(parseSearchParams(['x', 'f=pirate']), { query: 'x/f=pirate', filter: 'all' });
+  assert.deepEqual(parseSearchParams(['a', 'b']), { query: 'a/b', filter: 'profiles' });
+  assert.deepEqual(parseSearchParams(['f=notes']), { query: 'f=notes', filter: 'profiles' });   // une saisie seule n'est jamais prise pour un filtre
+  assert.deepEqual(parseSearchParams(['x', 'f=pirate']), { query: 'x/f=pirate', filter: 'profiles' });
+  assert.deepEqual(parseSearchParams(['x', 'f=all']), { query: 'x', filter: 'profiles' });   // ancien lien « Tous » : ouvre les profils
 });
 test('adresse : construction', () => {
   assert.equal(searchHash('a b'), '#/search/a%20b');
   assert.equal(searchHash('a b', 'media'), '#/search/a%20b/f=media');
   assert.equal(searchHash('x', 'inconnu'), '#/search/x');
+  assert.equal(searchHash('x', 'profiles'), '#/search/x');   // profils : filtre par défaut, absent de l'adresse
+  assert.equal(searchHash('x', 'all'), '#/search/x');
+  assert.equal(searchHash('x', 'notes'), '#/search/x/f=notes');
 });
 test('médias : image ou vidéo https seulement', () => {
   assert.equal(hasMedia(ev(1, 1, { content: 'voir https://i.test/a.jpg' })), true);
