@@ -13356,7 +13356,7 @@ function renderSearch(main2, params = []) {
     const bar = el("div", { class: "search-filters", role: "group", "aria-label": t("search.filters") });
     const ICONS = { profiles: "user", notes: "reply", articles: "article", media: "image" };
     const buttons = FILTERS.map((f) => {
-      const b = el("button", { type: "button", class: `sf${n[f] ? "" : " sf-zero"}`, "aria-pressed": String(f === filter) }, icon(ICONS[f], 20), el("span", { class: "sf-label" }, t(`search.f.${f}`)), el("small", { class: "sf-count", "aria-label": t("search.count", { n: n[f] }) }, String(n[f])));
+      const b = el("button", { type: "button", class: `sf${n[f] ? "" : " sf-zero"}`, "aria-pressed": String(f === filter) }, el("span", { class: "sf-top" }, icon(ICONS[f], 20), el("small", { class: "sf-count", "aria-label": t("search.count", { n: n[f] }) }, String(n[f]))), el("span", { class: "sf-label" }, t(`search.f.${f}`)));
       b.addEventListener("click", () => {
         filter = f;
         buttons.forEach((x, i) => x.setAttribute("aria-pressed", String(FILTERS[i] === filter)));
