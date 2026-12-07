@@ -4029,10 +4029,10 @@ __export(searchfilter_exports, {
 });
 function parseSearchParams(params) {
   const list = [...params];
-  let filter = "all";
+  let filter = DEFAULT_FILTER;
   const m = list.length > 1 ? MARK.exec(list[list.length - 1]) : null;
   if (m) {
-    filter = m[1];
+    filter = m[1] === "all" ? DEFAULT_FILTER : m[1];
     list.pop();
   }
   return { query: list.join("/"), filter };
@@ -4056,14 +4056,15 @@ function classify2(events, parse2) {
   const articles = [...latest2.values()].sort(newest);
   return { profiles, notes, articles, media: notes.filter(hasMedia) };
 }
-var FILTERS, MARK, searchHash, hasMedia, newest, counts;
+var FILTERS, DEFAULT_FILTER, MARK, searchHash, hasMedia, newest, counts;
 var init_searchfilter = __esm({
   "js/nostr/searchfilter.js"() {
     init_content();
     init_article();
-    FILTERS = ["all", "profiles", "notes", "articles", "media"];
+    FILTERS = ["profiles", "notes", "articles", "media"];
+    DEFAULT_FILTER = "profiles";
     MARK = /^f=(all|profiles|notes|articles|media)$/;
-    searchHash = (query, filter = "all") => `#/search/${encodeURIComponent(query)}${filter !== "all" && FILTERS.includes(filter) ? `/f=${filter}` : ""}`;
+    searchHash = (query, filter = DEFAULT_FILTER) => `#/search/${encodeURIComponent(query)}${filter !== DEFAULT_FILTER && FILTERS.includes(filter) ? `/f=${filter}` : ""}`;
     hasMedia = (ev) => tokenizeContent(ev.content).some((tk) => tk.type === "link" && (tk.image || tk.video));
     newest = (a, b) => b.created_at - a.created_at;
     counts = (c) => ({ all: c.profiles.length + c.notes.length + c.articles.length, profiles: c.profiles.length, notes: c.notes.length, articles: c.articles.length, media: c.media.length });
@@ -4625,7 +4626,6 @@ var init_icons = __esm({
       bell: ["M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9", "M13.7 21a2 2 0 0 1-3.4 0"],
       mail: ["M3 5h18v14H3z", "M3 7l9 6 9-6"],
       plus: ["M12 5v14", "M5 12h14"],
-      grid: ["M4 4h6v6H4z", "M14 4h6v6h-6z", "M4 14h6v6H4z", "M14 14h6v6h-6z"],
       article: ["M5 3h14v18H5z", "M9 8h6", "M9 12h6", "M9 16h4"],
       image: ["M3 5h18v14H3z", "M3 16l5-5 4 4 3-3 6 6", "M15.5 9.5h.01"],
       user: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
@@ -13263,7 +13263,7 @@ function renderSearch(main2, params = []) {
       if (text2) toast(text2, kind2 === true ? { error: true } : kind2 ? { kind: kind2 } : {});
     });
     stops.push(() => {
-      body.querySelectorAll(".pcard").forEach((li) => li._dispose?.());
+      cache.forEach((node) => node._dispose?.());
       follows2.close();
     });
     const bioNodes = (text2) => tokenizeContent(text2).map((tk) => {
@@ -13296,37 +13296,81 @@ function renderSearch(main2, params = []) {
       if (act) li._dispose = act.dispose;
       return li;
     };
-    const profileList = () => el("ul", { class: "pcard-list" }, ...found.profiles.map(profileCard));
-    const cards = (list) => el("div", { class: "notes" }, ...list.map((x) => noteCard(x)));
+    const SEARCH_CHUNK = 20, SEARCH_SLICE = 5;
+    const cache = /* @__PURE__ */ new Map();
+    let shown = SEARCH_CHUNK, drawTimer = null;
+    const more = el("button", { type: "button", class: "btn" }, t("feed.more"));
+    more.hidden = true;
+    const entries = () => {
+      const list = filter === "profiles" ? found.profiles : filter === "notes" ? found.notes : filter === "articles" ? found.articles : found.media;
+      const kind2 = filter === "profiles" ? "p" : "n";
+      return list.map((x) => ({ kind: kind2, item: x, id: x.id ?? x.e.id }));
+    };
+    const totalCards = () => entries().length;
+    const auto = autoLoad(more, { load: () => loadMore(), count: () => Math.max(0, totalCards() - shown), margin: 1500 });
     const draw = () => {
-      body.querySelectorAll(".pcard").forEach((li) => li._dispose?.());
+      drawTimer = null;
+      if (!alive) return;
+      const seq = entries();
       const parts = [];
-      const group = (key, list, make) => {
-        if (list.length) parts.push(...filter === "all" ? [el("h2", {}, t(`search.${key}`))] : [], make(list));
-      };
-      if (filter === "all" || filter === "profiles") group("profiles", found.profiles, profileList);
-      if (filter === "all" || filter === "notes") group("notes", found.notes, cards);
-      if (filter === "all" || filter === "articles") group("articles", found.articles, cards);
-      if (filter === "media") group("media", found.media, cards);
-      if (!parts.length) parts.push(stateBlock("empty", n.all ? "search.empty.filter" : "search.empty"));
+      const nodes = [];
+      let count = 0, budget = SEARCH_SLICE, leftover = false;
+      for (const x of seq) {
+        if (count >= shown) break;
+        let node = cache.get(x.id);
+        if (!node) {
+          if (budget <= 0) {
+            leftover = true;
+            break;
+          }
+          budget--;
+          node = x.kind === "p" ? profileCard(x.item) : noteCard(x.item);
+          cache.set(x.id, node);
+        }
+        nodes.push(node);
+        count++;
+      }
+      if (nodes.length) parts.push(filter === "profiles" ? el("ul", { class: "pcard-list" }, ...nodes) : el("div", { class: "notes" }, ...nodes));
+      if (!seq.length) parts.push(stateBlock("empty", n.all ? "search.empty.filter" : "search.empty"));
       body.replaceChildren(...parts);
       updateAuthors(body);
+      if (leftover) drawTimer ||= setTimeout(draw, 16);
+      if (totalCards() > count || leftover) auto.shown();
+      else more.hidden = true;
     };
+    function loadMore() {
+      if (shown >= totalCards()) {
+        auto.cancel();
+        return;
+      }
+      shown += SEARCH_CHUNK;
+      clearTimeout(drawTimer);
+      draw();
+      auto.reset();
+    }
+    more.addEventListener("click", loadMore);
+    stops.push(() => {
+      clearTimeout(drawTimer);
+      auto.destroy();
+    });
     const bar = el("div", { class: "search-filters", role: "group", "aria-label": t("search.filters") });
-    const ICONS = { all: "grid", profiles: "user", notes: "reply", articles: "article", media: "image" };
+    const ICONS = { profiles: "user", notes: "reply", articles: "article", media: "image" };
     const buttons = FILTERS.map((f) => {
       const b = el("button", { type: "button", class: `sf${n[f] ? "" : " sf-zero"}`, "aria-pressed": String(f === filter) }, icon(ICONS[f], 20), el("span", { class: "sf-label" }, t(`search.f.${f}`)), el("small", { class: "sf-count", "aria-label": t("search.count", { n: n[f] }) }, String(n[f])));
       b.addEventListener("click", () => {
         filter = f;
         buttons.forEach((x, i) => x.setAttribute("aria-pressed", String(FILTERS[i] === filter)));
         history.replaceState(history.state, "", searchHash(query, filter));
+        shown = SEARCH_CHUNK;
+        clearTimeout(drawTimer);
         draw();
+        auto.reset();
       });
       return b;
     });
     bar.append(...buttons);
     draw();
-    out.replaceChildren(bar, status, body);
+    out.replaceChildren(bar, status, body, auto.sentinel, more);
     stops.push(onProfiles(() => {
       updateAuthors(out);
       out.querySelectorAll(".nip05-line").forEach((l) => l._paint?.());
