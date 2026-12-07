@@ -654,8 +654,8 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 .drawer-logout, .drawer-logout .icon, .drawer-logout:hover, html[data-kbd] .drawer-logout:focus-visible { color: var(--sheet-danger); }
 
 /* Panneau de zap (intégré à la note) : même style de bloc */
-.zap-panel { border: 1px solid var(--sheet-edge); border-radius: 18px; background: var(--sheet-solid); }
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) { .zap-panel { background: var(--sheet-bg); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); } }
+.zap-panel { border: 1px solid var(--sheet-edge); border-radius: 22px; background: var(--sheet-solid); }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) { .zap-panel { background: var(--sheet-bg); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); } }
 .drawer-close { min-height: 32px; min-width: 32px; padding: 0; border: 0; border-radius: 999px; background: rgb(0 0 0 / .4); color: #fff; }
 .zap-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .zap-head h3 { margin: 0; }
@@ -746,7 +746,7 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 .toasted .spinner { display: none !important; animation: none !important; }   /* l'élément source masqué n'anime rien : seule la fenêtre du bas a son cercle (évite un pixel qui clignote) */
 .toast {
   position: fixed; inset: auto 10px calc(var(--nav-h, 56px) + 10px) 10px; z-index: 30; margin: 0; width: auto; max-width: none; height: auto;
-  padding: .45rem .9rem; border: 0; border-radius: 18px; box-shadow: var(--sheet-shadow);
+  padding: .45rem .9rem; border: 1px solid var(--sheet-edge); border-radius: 22px; box-shadow: var(--sheet-shadow);
   background: var(--sheet-solid); color: var(--ink); font-size: .8rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; cursor: pointer;
   display: flex; align-items: center; justify-content: center; gap: .55rem;
 }
@@ -916,8 +916,8 @@ html[data-kbd] :is(.media-box .media-more, .link-card-box .link-more):focus-visi
 .nm-check { display: flex; align-items: center; gap: .75rem; min-height: 44px; font-size: 1.05rem; cursor: pointer; }
 .nm-check input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--focus); margin: 0; }
 .nm-select { width: 100%; max-width: none; min-height: 48px; font-size: 1.05rem; background: var(--sheet-hover); border-color: var(--sheet-sep); }
-/* Logo Libestria en haut de la page de connexion : 10 px sous la barre du haut */
-#view > .login-logo { display: flex; justify-content: center; margin: 10px auto 0; }
+/* Logo Libestria en haut de la page de connexion : 20 px sous la barre du haut, 20 px au-dessus du message d'accueil (marge de page) */
+#view > .login-logo { display: flex; justify-content: center; margin: 20px auto 0; }
 .login-logo img { display: block; width: 128px; height: 128px; object-fit: contain; }
 
 /* Sans compte : pas de barre du bas ni de barre latérale ; engrenage à droite et flèche de retour dans la barre du haut */
