@@ -3288,6 +3288,7 @@ __export(linkpreview_exports, {
   LEGACY_SERVICE: () => LEGACY_SERVICE,
   buildEndpoint: () => buildEndpoint,
   firstLinkUrl: () => firstLinkUrl,
+  decodeEntities: () => decodeEntities,
   parsePreview: () => parsePreview,
   previewLinkUrls: () => previewLinkUrls,
   validTemplate: () => validTemplate
@@ -3310,11 +3311,30 @@ function httpsUrl2(v) {
     return "";
   }
 }
+const NAMED_ENTITIES = (() => {
+  const m = { quot: '"', amp: '&', lt: '<', gt: '>', apos: "'", OElig: 'Œ', oelig: 'œ', Scaron: 'Š', scaron: 'š', Yuml: 'Ÿ', ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', sbquo: '‚', ldquo: '“', rdquo: '”', bdquo: '„', dagger: '†', bull: '•', hellip: '…', permil: '‰', euro: '€', trade: '™', larr: '←', rarr: '→' };
+  const latin1 = 'nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml'.split(' ');
+  latin1.forEach((name, i) => { m[name] = String.fromCharCode(160 + i); });
+  return m;
+})();
+// Décode les entités HTML d'un texte (une seule passe, sans analyse HTML ni innerHTML) : &egrave; &quot; &#039; &#x27;…
+// Une entité inconnue ou invalide reste telle quelle.
+function decodeEntities(text) {
+  if (typeof text !== 'string' || !text.includes('&')) return text;
+  return text.replace(/&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[A-Za-z][A-Za-z0-9]{1,9});/g, (whole, body) => {
+    if (body[0] === '#') {
+      const cp = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      return cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : whole;
+    }
+    return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, body) ? NAMED_ENTITIES[body] : whole;
+  });
+}
+
 function parsePreview(json, pageUrl) {
   if (!json || typeof json !== "object") return null;
   if (json.status && json.status !== "success") return null;
   const d = json.data && typeof json.data === "object" ? json.data : json;
-  const title = clean2(d.title, 160), description = clean2(d.description, 300), image = httpsUrl2(d.image);
+  const title = clean2(decodeEntities(d.title), 160), description = clean2(decodeEntities(d.description), 300), image = httpsUrl2(d.image);
   if (!title && !image) return null;
   let host = "";
   try {
@@ -7057,6 +7077,7 @@ function openCompose({ quote = null, reply = null, opener = null, onPublished = 
     updateAuthors(replyLine);
   }
   const view = el("div", { class: "compose-preview", hidden: "", inert: "" });
+  const spacer = reply ? el("div", { class: "compose-spacer", "aria-hidden": "true" }) : null;
   const area = form.querySelector("textarea");
   const grow = () => {
     area.style.height = "auto";
@@ -7066,7 +7087,7 @@ function openCompose({ quote = null, reply = null, opener = null, onPublished = 
   const bar = el("div", { class: "compose-bar" }, el("div", { class: "cs-left" }, closeX, backBtn), heading, el("div", { class: "cs-right" }, previewBtn, publish2));
   const foot = el("div", { class: "compose-foot" }, mediaBtn, form.countNode);
   const dock = el("div", { class: "compose-dock" }, form.mentionList, foot);
-  const scroll = el("div", { class: "sheet-scroll compose-scroll" }, bar, el("div", { class: "compose-content" }, parentBox, replyLine, row, view), dock);
+  const scroll = el("div", { class: "sheet-scroll compose-scroll" }, bar, el("div", { class: "compose-content" }, parentBox, replyLine, row, view, spacer), dock);
   const paintStuck = () => bar.classList.toggle("is-stuck", scroll.scrollTop > 1);
   let mirror = null;
   const caretBox = () => {
@@ -7097,6 +7118,16 @@ function openCompose({ quote = null, reply = null, opener = null, onPublished = 
     paintStuck();
     later();
   };
+  let auto = !!reply;
+  const place = () => {
+    if (!auto || !dlg.open || !replyLine) return;
+    const gap = 8;
+    const avail = scroll.clientHeight - bar.offsetHeight - dock.offsetHeight - gap;
+    const used = row.getBoundingClientRect().bottom - replyLine.getBoundingClientRect().top;
+    spacer.style.height = `${Math.max(0, Math.ceil(avail - used))}px`;
+    const need3 = replyLine.getBoundingClientRect().top - bar.getBoundingClientRect().bottom - gap;
+    if (need3 > 1) scroll.scrollTop += need3;
+  };
   const vv = window.visualViewport;
   const fit = () => {
     if (!vv) return;
@@ -7106,8 +7137,15 @@ function openCompose({ quote = null, reply = null, opener = null, onPublished = 
   const onView = () => {
     fit();
     refit();
+    if (auto) requestAnimationFrame(place);
   };
-  area.addEventListener("input", refit);
+  area.addEventListener("input", () => {
+    auto = false;
+    refit();
+  });
+  for (const ev of ["touchstart", "wheel", "pointerdown"]) scroll.addEventListener(ev, () => {
+    auto = false;
+  }, { passive: true });
   for (const ev of ["keyup", "click", "focus"]) area.addEventListener(ev, later);
   const onSel = () => {
     if (document.activeElement === area) later();
@@ -7134,6 +7172,8 @@ function openCompose({ quote = null, reply = null, opener = null, onPublished = 
     backBtn.hidden = !on;
     heading.hidden = !on;
     previewBtn.hidden = on;
+    if (spacer) spacer.hidden = on;
+    if (on) auto = false;
   };
   const edit = () => {
     setPreview(false);
@@ -7178,13 +7218,9 @@ function openCompose({ quote = null, reply = null, opener = null, onPublished = 
   refit();
   area.focus({ preventScroll: true });
   if (reply) {
-    const toLine = replyLine;
-    const place = () => {
-      const need3 = toLine.getBoundingClientRect().top - bar.getBoundingClientRect().bottom - 8;
-      if (need3 > 0) scroll.scrollTop += need3;
-    };
     requestAnimationFrame(place);
     setTimeout(place, 350);
+    setTimeout(place, 700);
   }
 }
 var init_composedialog = __esm({
@@ -8202,7 +8238,11 @@ var init_linkpreview2 = __esm({
     init_state();
     init_http();
     init_linkpreview();
-    KEY5 = "nostr-client:linkpreviews";
+    KEY5 = "nostr-client:linkpreviews-v2";
+    try {
+      localStorage.removeItem("nostr-client:linkpreviews");
+    } catch {
+    }
     TTL2 = 7 * 864e5;
     MAX_ENTRIES2 = 150;
     MAX_PARALLEL3 = 2;
@@ -8639,7 +8679,7 @@ function contextLine(ev, repostedBy, detail, repostedAt = null) {
 function linkCard(url) {
   const slot = el("div", { class: "link-card-slot" });
   getPreview(url).then((p) => {
-    if (!p || !slot.isConnected) return;
+    if (!p) return;   // sans test de connexion : une carte préparée hors de la page (favoris) garde son aperçu
     const body = el(
       "div",
       { class: "lc-body" },
