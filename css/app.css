@@ -797,6 +797,8 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 
 /* Barre du haut de l'accueil : liste déroulante des fils (nom + chevron rond), fenêtre « verre » à l'ouverture */
 .topbar-title.interactive { pointer-events: auto; }
+.topbar-title .title-count { flex: none; margin-inline-start: .5rem; padding: .2rem .55rem; border-radius: 999px; background: var(--sheet-hover); color: var(--ink); font-size: .85rem; font-weight: 600; line-height: 1; }   /* nombre de favoris, pastille grise du thème */
+.topbar-title .title-count[hidden] { display: none; }
 .feed-switch { display: inline-flex; align-items: center; gap: .55rem; height: 100%; padding: 0 .5rem; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .feed-chevron { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: rgb(127 127 127 / .28); color: var(--ink); }
 .nm-check { margin-left: auto; display: inline-flex; }
@@ -1204,7 +1206,6 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 .search-filters .sf-count { font-size: 1.125rem; font-weight: 600; line-height: 1; color: var(--ink); }   /* nombre à droite de l'icône, sans pastille */
 .search-filters .sf-zero .sf-count { color: var(--muted); }
 @media (hover: hover) { .search-filters .sf:hover { background: var(--nav-hover-bg); color: var(--nav-hover-text); } }
-.search-filters + .status { margin-top: 12px; }
 
 /* Menus à simples lignes : compensation de la forme des icônes pour que l'encre soit à 16 px du filet et de la bordure basse */
 .login-menu .sheet-scroll > .nm-list { padding: 1px 0; }
@@ -1349,3 +1350,7 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 :root { --read-size: 1.0625rem; }
 .note-text, .quote-text, .article-body, .p-about, .pcard-bio, .dm-msg p, .notif-text,
 .composer textarea, .dm-inputrow textarea { font-size: var(--read-size); }
+
+.note-context.list-date { color: var(--ink); margin-top: 20px; }
+.note-context.list-date[hidden] { display: none; }
+.note-context.search-count { color: var(--ink); margin-top: 20px; }
