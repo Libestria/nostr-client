@@ -581,11 +581,13 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 .note-context { display: flex; align-items: center; gap: .35rem; margin: 0 0 4px 2px; font-size: .8rem; color: var(--muted); }
 .note-context .who { color: inherit; font-weight: 600; text-decoration: none; }
 .quotes { display: grid; gap: .5rem; margin-top: .5rem; }
-.quote-card { display: grid; gap: .35rem; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.quote-card { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; }
 @media (hover: hover) { .quote-card:hover { background: var(--sheet-hover); } }   /* pas de bordure de survol ; l'anneau de focus clavier (base.css) suffit au clavier */
-.quote-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .8rem; color: var(--muted); }
-.quote-author { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; color: var(--ink); }
-.avatar-sm { width: 22px; height: 22px; }
+.quote-head { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ink); }
+.quote-who { display: grid; min-width: 0; line-height: 1.25; }
+.quote-who .who { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quote-time { font-size: .8rem; color: var(--muted); }
+.avatar-quote { width: 32px; height: 32px; }
 .quote-text { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .quote-slot .hint { margin: 0; }
 
@@ -1351,6 +1353,14 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .note-text, .quote-text, .article-body, .p-about, .pcard-bio, .dm-msg p, .notif-text,
 .composer textarea, .dm-inputrow textarea { font-size: var(--read-size); }
 
-.note-context.list-date { color: var(--ink); margin-top: 20px; }
+.note-context.list-date { color: var(--ink); margin-top: 20px; font-size: .92rem; }
 .note-context.list-date[hidden] { display: none; }
-.note-context.search-count { color: var(--ink); margin-top: 20px; }
+.note-context.search-count { color: var(--ink); margin-top: 20px; font-size: .92rem; }
+.notif-reaction { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; }
+.notif-rx-head { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: .92rem; color: var(--ink); }
+.notif-rx-head > .icon { flex: none; }
+.notif-rx-list { display: flex; flex-direction: column; gap: 12px; }
+.notif-acct { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+.notif-acct .quote-head { flex: 1; }
+.notif-emoji { flex: none; margin-left: auto; font-size: 1.4rem; line-height: 1; }
+.notif-rx-toggle { align-self: flex-start; min-height: 40px; padding: 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: .92rem; cursor: pointer; }
