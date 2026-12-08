@@ -4161,6 +4161,7 @@ var init_thread = __esm({
 var stats_exports = {};
 __export(stats_exports, {
   addInteraction: () => addInteraction,
+  removeInteraction: () => removeInteraction,
   compact: () => compact,
   emptyStats: () => emptyStats,
   snapshot: () => snapshot,
@@ -4174,12 +4175,12 @@ function addInteraction(stats3, ev, targetId, me3 = null) {
     if (!refs(ev, "e").includes(targetId) || ev.content === "-") return false;
     stats3.reactions++;
     if (mine) stats3.reacted = true;
-    if (stats3.reactors.length < MAX_LIST) stats3.reactors.push({ from: ev.pubkey, emoji: String(ev.content ?? "").slice(0, 20) || "+", at: ev.created_at });
+    if (stats3.reactors.length < MAX_LIST) stats3.reactors.push({ from: ev.pubkey, emoji: String(ev.content ?? "").slice(0, 20) || "+", at: ev.created_at, id: ev.id, kind: 7 });
   } else if (ev.kind === 6 || ev.kind === 16) {
     if (!refs(ev, "e").includes(targetId)) return false;
     stats3.reposts++;
     if (mine) stats3.reposted = true;
-    if (stats3.reposters.length < MAX_LIST) stats3.reposters.push({ from: ev.pubkey, at: ev.created_at });
+    if (stats3.reposters.length < MAX_LIST) stats3.reposters.push({ from: ev.pubkey, at: ev.created_at, id: ev.id, kind: ev.kind });
   } else if (ev.kind === 1) {
     if (ev.id === targetId) return false;
     if (parentId(ev) === targetId) {
@@ -4192,6 +4193,24 @@ function addInteraction(stats3, ev, targetId, me3 = null) {
   } else return false;
   if (changed) stats3.seen.add(ev.id);
   return changed;
+}
+function removeInteraction(stats3, id, me3 = null) {
+  stats3.seen.add(id);
+  let i = stats3.reactors.findIndex((r) => r.id === id);
+  if (i >= 0) {
+    stats3.reactors.splice(i, 1);
+    stats3.reactions = Math.max(0, stats3.reactions - 1);
+    stats3.reacted = !!me3 && stats3.reactors.some((r) => r.from === me3);
+    return true;
+  }
+  i = stats3.reposters.findIndex((r) => r.id === id);
+  if (i >= 0) {
+    stats3.reposters.splice(i, 1);
+    stats3.reposts = Math.max(0, stats3.reposts - 1);
+    stats3.reposted = !!me3 && stats3.reposters.some((r) => r.from === me3);
+    return true;
+  }
+  return false;
 }
 function compact(n, lang2 = "fr") {
   if (!Number.isFinite(n) || n <= 0) return "";
@@ -6489,19 +6508,27 @@ function watchStats(eventId, cb) {
   pending4.add(eventId);
   timer3 ||= setTimeout(flush3, 120);
 }
-function bumpStat(eventId, field) {
+function dropStat(eventId, id) {
+  const s = get(eventId);
+  if (removeInteraction(s, id, getSigner()?.pubkey)) emit2(eventId);
+}
+function bumpStat(eventId, field, ev = null) {
   const s = get(eventId);
   const me3 = getSigner()?.pubkey;
-  const at = Math.floor(Date.now() / 1e3);
+  const at = ev?.created_at ?? Math.floor(Date.now() / 1e3);
+  if (ev?.id) {
+    if (s.seen.has(ev.id)) return;
+    s.seen.add(ev.id);
+  }
   if (field === "reactions") {
     s.reactions++;
     s.reacted = true;
-    if (me3) s.reactors.unshift({ from: me3, emoji: "+", at });
+    if (me3) s.reactors.unshift({ from: me3, emoji: String(ev?.content || "+").slice(0, 20), at, id: ev?.id, kind: 7 });
   }
   if (field === "reposts") {
     s.reposts++;
     s.reposted = true;
-    if (me3) s.reposters.unshift({ from: me3, at });
+    if (me3) s.reposters.unshift({ from: me3, at, id: ev?.id, kind: ev?.kind ?? 6 });
   }
   if (field === "replies") {
     s.replies++;
@@ -6617,16 +6644,86 @@ var init_bookmarks2 = __esm({
 });
 
 // js/ui/statsdialog.js
-function openStatsDialog(key, getData, opener) {
+function openStatsDialog(key, getData, opener, { me: me3 = null, undo = null } = {}) {
   const list = el("ul", { class: "sd-list" });
+  const hint = el("p", { class: "hint sd-hint", hidden: true }, t("stats.undo.hint"));
+  let menu = null;
+  const closeMenu = () => {
+    menu?.remove();
+    menu = null;
+  };
   const title = el("h2", { id: `sd-title-${key}` }, t(`note.stat.${key}`));
   const close = closeButton(t("zap.close"));
-  const dlg = el("dialog", { class: "stats-dialog", "aria-labelledby": title.id, tabindex: "-1", autofocus: "" }, el("div", { class: "sd-bar" }, title, close), list);
+  const dlg = el("dialog", { class: "stats-dialog", "aria-labelledby": title.id, tabindex: "-1", autofocus: "" }, el("div", { class: "sd-bar" }, title, close), list, hint);
   const fill = () => {
+    closeMenu();
+    mineOf = undo ? me3 : null;
     const items2 = BUILDERS[key](getData()).slice(0, MAX_SHOWN);
     list.replaceChildren(...items2.length ? items2 : [el("li", { class: "hint" }, t("stats.empty"))]);
+    hint.hidden = !list.querySelector(".sd-mine");
     updateAuthors(list);
   };
+  if (undo) {
+    let timer4 = 0, swallow = false, x0 = 0, y0 = 0;
+    const openMenu = (li) => {
+      closeMenu();
+      const kind2 = Number(li.dataset.kind);
+      const b = el("button", { type: "button", role: "menuitem", class: "sd-menu-item" }, t(kind2 === 7 ? "stats.undo.react" : "stats.undo.repost"));
+      menu = el("div", { class: "sd-menu", role: "menu" }, b);
+      li.append(menu);
+      b.focus?.({ preventScroll: true });
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const r = { id: li.dataset.id, kind: kind2, emoji: li.dataset.emoji ?? "" };
+        closeMenu();
+        undo(r);
+      });
+    };
+    const cancel = () => clearTimeout(timer4);
+    list.addEventListener("pointerdown", (e) => {
+      swallow = false;
+      const li = e.target.closest?.(".sd-mine");
+      if (!li || e.target.closest(".sd-menu")) return;
+      x0 = e.clientX;
+      y0 = e.clientY;
+      clearTimeout(timer4);
+      timer4 = setTimeout(() => {
+        swallow = true;
+        openMenu(li);
+      }, 500);
+    });
+    list.addEventListener("pointermove", (e) => {
+      if (Math.abs(e.clientX - x0) > 8 || Math.abs(e.clientY - y0) > 8) cancel();
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) list.addEventListener(ev, cancel);
+    list.addEventListener("click", (e) => {
+      if (!swallow) return;
+      swallow = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+    list.addEventListener("contextmenu", (e) => {
+      const li = e.target.closest?.(".sd-mine");
+      if (!li) return;
+      e.preventDefault();
+      openMenu(li);
+    });
+    list.addEventListener("keydown", (e) => {
+      const li = e.target.closest?.(".sd-mine");
+      if (li && (e.key === "ContextMenu" || e.shiftKey && e.key === "F10")) {
+        e.preventDefault();
+        openMenu(li);
+      } else if (e.key === "Escape" && menu) {
+        e.stopPropagation();
+        e.preventDefault();
+        closeMenu();
+      }
+    });
+    dlg.addEventListener("pointerdown", (e) => {
+      if (menu && !menu.contains(e.target)) closeMenu();
+    }, true);
+  }
   const stop = onProfiles(() => {
     if (dlg.isConnected) updateAuthors(list);
   });
@@ -6649,7 +6746,7 @@ function openStatsDialog(key, getData, opener) {
     if (dlg.isConnected) fill();
   } };
 }
-var MAX_SHOWN, lang, linkRow, twoRow, reactRow, zapRow, recent, BUILDERS;
+var MAX_SHOWN, lang, linkRow, twoRow, reactRow, zapRow, recent, BUILDERS, mineOf, markMine;
 var init_statsdialog = __esm({
   "js/ui/statsdialog.js"() {
     init_i18n();
@@ -6672,13 +6769,24 @@ var init_statsdialog = __esm({
       el("span", { class: "sd-age" }, at ? timeAgo(at) : ""),
       msg ? el("p", { class: "sd-msg" }, msg) : el("span")
     );
-    reactRow = (r) => twoRow(r.from, r.at, r.emoji === "+" ? "\u2764\uFE0F" : r.emoji);
+    mineOf = null;
+    markMine = (li, r) => {
+      if (mineOf && r.from === mineOf && r.id) {
+        li.classList.add("sd-mine");
+        li.dataset.id = r.id;
+        li.dataset.kind = String(r.kind ?? 7);
+        li.dataset.emoji = r.emoji ?? "";
+        li.tabIndex = 0;
+      }
+      return li;
+    };
+    reactRow = (r) => markMine(twoRow(r.from, r.at, r.emoji === "+" ? "\u2764\uFE0F" : r.emoji), r);
     zapRow = (z) => twoRow(z.from, z.at, `\u26A1 ${compact(z.sats, lang()) || z.sats} sats`, z.comment);
     recent = (list, at) => [...list].sort((a, b) => (at(b) || 0) - (at(a) || 0));
     BUILDERS = {
       replies: (d) => recent(d.repliers, (r) => r.at).map((r) => linkRow(r.from, r.at)),
       reactions: (d) => recent(d.reactors, (r) => r.at).map(reactRow),
-      reposts: (d) => recent(d.reposters, (r) => r.at).map((r) => linkRow(r.from, r.at)),
+      reposts: (d) => recent(d.reposters, (r) => r.at).map((r) => markMine(linkRow(r.from, r.at), r)),
       quotes: (d) => recent(d.quoted, (e) => e.created_at).map((e) => linkRow(e.pubkey, e.created_at)),
       zaps: (d) => recent(d.zaps, (z) => z.at).map(zapRow)
     };
@@ -8403,6 +8511,26 @@ function renderTokens(tokens, { hideRefs = false, dims = null } = {}) {
   });
   return nodes;
 }
+var normEmoji = (e) => e === "+" || e === "" || e === "\u2764\uFE0F" || e === "\u2665\uFE0F" ? "+" : e;
+async function undoOwn(eventId, r, beforeDrop) {
+  const signer = getSigner();
+  if (!signer || !r?.id) return false;
+  try {
+    const res = await publishEvent(buildDeletion({ id: r.id, kind: r.kind ?? 7, pubkey: signer.pubkey }, signer.pubkey));
+    if (!res.ok) {
+      toast(t("react.undo.failed"), { error: true });
+      return false;
+    }
+    deleteEvent(r.id);
+    beforeDrop?.();
+    dropStat(eventId, r.id);
+    toast(t(r.kind === 7 ? "react.undone" : "repost.undone"), { kind: "ok" });
+    return true;
+  } catch (e) {
+    toast(t(errorKey(e)), { error: true });
+    return false;
+  }
+}
 function actionItem({ name, label: label2, interactive, onClick, why = "" }) {
   const text2 = el("span", { class: "act-label" });
   const kids = [icon(name, 20), text2];
@@ -8446,8 +8574,10 @@ function noteActions(ev, article, detail, via) {
     try {
       const res = await publishEvent(build());
       showResult(msg, res, () => publishEvent(build()));
-      if (res.ok) mark?.();
-      else b.disabled = false;
+      if (res.ok) {
+        mark?.(res);
+        b.disabled = false;
+      } else b.disabled = false;
     } catch (e) {
       msg.replaceChildren(el("span", { class: "status status-error" }, t(errorKey(e))));
       b.disabled = false;
@@ -8467,20 +8597,29 @@ function noteActions(ev, article, detail, via) {
   const repost = actionItem({ name: "repost", label: t("note.repost"), interactive: live2, why: needSigner, onClick: (b) => act(
     b,
     () => buildRepost(ev),
-    () => {
+    (res) => {
       done2.reposted.add(ev.id);
-      bumpStat(ev.id, "reposts");
+      bumpStat(ev.id, "reposts", res?.event);
     }
   ) });
-  const like = actionItem({ name: "like", label: t("note.like"), interactive: live2, why: needSigner, onClick: (b) => openReactionPicker(b, (sym) => act(
-    b,
-    () => buildReaction(ev, sym),
-    () => {
-      done2.reacted.add(ev.id);
-      bumpStat(ev.id, "reactions");
-      toast(t("react.done"), { kind: "ok" });
+  const like = actionItem({ name: "like", label: t("note.like"), interactive: live2, why: needSigner, onClick: (b) => openReactionPicker(b, (sym) => {
+    const sent = /* @__PURE__ */ new Set([...data.reactors.filter((r) => r.from === me3).map((r) => normEmoji(r.emoji)), ...done2.emojis.get(ev.id) ?? []]);
+    if (sent.has(normEmoji(sym))) {
+      toast(t("react.already"), { kind: "warn" });
+      return;
     }
-  )) });
+    act(
+      b,
+      () => buildReaction(ev, sym),
+      (res) => {
+        done2.reacted.add(ev.id);
+        if (!done2.emojis.has(ev.id)) done2.emojis.set(ev.id, /* @__PURE__ */ new Set());
+        done2.emojis.get(ev.id).add(normEmoji(sym));
+        bumpStat(ev.id, "reactions", res?.event);
+        toast(t("react.done"), { kind: "ok" });
+      }
+    );
+  }) });
   let panel = null;
   const zap = actionItem({ name: "zap", label: t("note.zap"), interactive: live2 && ev.pubkey !== signer?.pubkey, why: live2 ? t("note.act.self") : needSigner, onClick: () => {
     if (panel) {
@@ -8507,15 +8646,16 @@ function noteActions(ev, article, detail, via) {
   const data = { reactors: [], reposters: [], quoted: [], repliers: [], zaps: [] };
   let open3 = null;
   const stats3 = countRow((key, opener) => {
-    open3 = { key, ...openStatsDialog(key, () => data, opener) };
+    open3 = { key, ...openStatsDialog(key, () => data, opener, { me: me3, undo: (r) => undoOwn(ev.id, r, () => {
+      if (r.kind === 7) {
+        if (!data.reactors.some((x) => x.from === me3 && x.id !== r.id)) done2.reacted.delete(ev.id);
+        done2.emojis.get(ev.id)?.delete(normEmoji(r.emoji));
+      } else if (!data.reposters.some((x) => x.from === me3 && x.id !== r.id)) done2.reposted.delete(ev.id);
+    }) }) };
   });
   const fmt = (n) => n > 0 ? compact(n, lang2) : "0";
   const markOn = (item, on, doneLabel) => {
     item.node.classList.toggle("act-on", on);
-    if (live2 && item.node.tagName === "BUTTON") {
-      item.node.disabled = on;
-      item.node.setAttribute("aria-pressed", on ? "true" : "false");
-    }
     if (on) item.node.title = doneLabel;
   };
   markOn(like, done2.reacted.has(ev.id), t("note.liked"));
@@ -8890,7 +9030,7 @@ var init_note = __esm({
         n.textContent = p?.displayName || p?.name || shortNpub(n.dataset.pk);
       });
     };
-    done2 = { reacted: /* @__PURE__ */ new Set(), reposted: /* @__PURE__ */ new Set() };
+    done2 = { reacted: /* @__PURE__ */ new Set(), reposted: /* @__PURE__ */ new Set(), emojis: /* @__PURE__ */ new Map() };
     TAGS_SHOWN = 20;
   }
 });
@@ -13293,13 +13433,12 @@ function mountNotifGroup(group, tabs) {
       else if (targets2.has(g.target)) noteNode = el("a", { class: "note-ref", href: noteHref(g.target) }, t("note.ref"));
       else noteNode = el("p", { class: "hint" }, t("note.quote.loading"));
     }
-    const rowOf = (pk) => {
-      const it = g.items.find((i) => i.actor === pk) ?? g.items[0];
-      return el("a", { class: "notif-acct", href: `#/profile/${npubEncode(pk)}` }, authorBlockSmall(pk, it.created_at), el("span", { class: "notif-emoji" }, it.emoji ?? ""));
-    };
+    const isRp = g.type === "repost";
+    const rowOf = (it) => el("a", { class: "notif-acct", href: `#/profile/${npubEncode(it.actor)}` }, authorBlockSmall(it.actor, it.created_at), isRp ? null : el("span", { class: "notif-emoji" }, it.emoji ?? ""));
+    const lines = [...g.items].sort((a, b) => b.created_at - a.created_at);
     const open = expanded.has(key);
-    const rows = (open ? g.actors : g.actors.slice(0, RX_ROWS)).map(rowOf);
-    const toggle = g.actors.length > RX_ROWS ? el("button", { type: "button", class: "notif-rx-toggle", "aria-expanded": open ? "true" : "false" }, open ? t("notif.rx.less") : t("notif.rx.more", { n: g.actors.length - RX_ROWS })) : null;
+    const rows = (open ? lines : lines.slice(0, RX_ROWS)).map(rowOf);
+    const toggle = lines.length > RX_ROWS ? el("button", { type: "button", class: "notif-rx-toggle", "aria-expanded": open ? "true" : "false" }, open ? t("notif.rx.less") : t("notif.rx.more", { n: lines.length - RX_ROWS })) : null;
     toggle?.addEventListener("click", () => {
       if (open) expanded.delete(key);
       else expanded.add(key);
@@ -13308,7 +13447,7 @@ function mountNotifGroup(group, tabs) {
     return el(
       "li",
       { class: "card notif notif-reaction" },
-      el("p", { class: "notif-rx-head" }, icon(TAB_ICON.reactions, 20), el("span", {}, t(g.actors.length === 1 ? "notif.rx.one" : "notif.rx.many", { n: g.actors.length })), g.created_at > seenBefore ? newMark() : null),
+      el("p", { class: "notif-rx-head" }, icon(isRp ? TAB_ICON.reposts : TAB_ICON.reactions, 20), el("span", {}, t(isRp ? lines.length === 1 ? "notif.rp.one" : "notif.rp.many" : lines.length === 1 ? "notif.rx.one" : "notif.rx.many", { n: lines.length })), g.created_at > seenBefore ? newMark() : null),
       noteNode,
       el("div", { class: "notif-rx-list" }, ...rows, toggle)
     );
@@ -13346,7 +13485,7 @@ function mountNotifGroup(group, tabs) {
     );
   };
   const card = (g) => {
-    if (g.type === "reaction") return reactionCard(g);
+    if (g.type === "reaction" || g.type === "repost") return reactionCard(g);
     if (g.type === "reply" || g.type === "mention") return replyCard(g);
     const n = g.items[0];
     const href = g.type === "mention" || g.type === "reply" ? noteHref(n.id) : g.target ? noteHref(g.target) : `#/profile/${npubEncode(n.actor)}`;
