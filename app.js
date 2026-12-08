@@ -13040,13 +13040,54 @@ function startNotifications() {
     seen3[g] = v;
     if (readSeen(me2, g) == null) writeSeen(me2, g, v);
   }
+  rawSeen = /* @__PURE__ */ new Set();
+  oldest = startedAt - WEEK;
+  olderBusy = false;
   sub4 = pool.subscribe([{ kinds: NOTIF_KINDS, "#p": [me2], since: startedAt - WEEK, limit: 150 }], {
     onevent: (ev) => {
+      noteRaw(ev);
       take(ev, run2);
     },
     oneose: () => {
       live = true;
     }
+  });
+}
+function noteRaw(ev) {
+  rawSeen.add(ev.id);
+  if (ev.created_at < oldest) oldest = ev.created_at;
+}
+function notifRawCount() {
+  return rawSeen.size;
+}
+function notifLive() {
+  return live;
+}
+function loadOlderNotifications() {
+  const run2 = gen;
+  if (!me2 || olderBusy || !live) return Promise.resolve(0);
+  olderBusy = true;
+  return new Promise((resolve) => {
+    let fresh = 0, done3 = false, sub5 = null;
+    const finish2 = () => {
+      if (done3) return;
+      done3 = true;
+      clearTimeout(guard);
+      sub5?.close();
+      olderBusy = false;
+      resolve(fresh);
+    };
+    const guard = setTimeout(finish2, 12e3);
+    sub5 = pool.subscribe([{ kinds: NOTIF_KINDS, "#p": [me2], until: oldest, limit: 150 }], {
+      closeOnEose: true,
+      oneose: finish2,
+      onevent: (ev) => {
+        if (run2 !== gen || rawSeen.has(ev.id)) return;
+        fresh++;
+        noteRaw(ev);
+        take(ev, run2);
+      }
+    });
   });
 }
 function stopNotifications(clear = true) {
@@ -13055,13 +13096,15 @@ function stopNotifications(clear = true) {
   sub4 = null;
   if (clear) {
     items = /* @__PURE__ */ new Map();
+    rawSeen = /* @__PURE__ */ new Set();
+    olderBusy = false;
     me2 = null;
     seen3 = {};
     state.set("notif", { items: [], unread: 0, by: zeroBy() });
   }
 }
 function markNotificationsSeen(group) {
-  if (!me2 || !GROUPS.includes(group)) return;
+  if (!me2 || !GROUPS.includes(group) || !(state.get("notif").by?.[group] > 0)) return;
   seen3[group] = Math.max(seen3[group] ?? 0, Math.floor(Date.now() / 1e3));
   writeSeen(me2, group, seen3[group]);
   publish();
@@ -13090,7 +13133,7 @@ function initNotifications() {
   });
   refresh();
 }
-var MAX_ITEMS, WEEK, seenKey, readSeen, writeSeen, me2, sub4, items, seen3, live, startedAt, gen, zeroBy, publish, seenAt;
+var rawSeen, oldest, olderBusy, MAX_ITEMS, WEEK, seenKey, readSeen, writeSeen, me2, sub4, items, seen3, live, startedAt, gen, zeroBy, publish, seenAt;
 var init_notifications = __esm({
   "js/notifications.js"() {
     init_state();
@@ -13101,7 +13144,10 @@ var init_notifications = __esm({
     init_zap();
     init_mute();
     init_i18n();
-    MAX_ITEMS = 200;
+    rawSeen = /* @__PURE__ */ new Set();
+    oldest = 0;
+    olderBusy = false;
+    MAX_ITEMS = 1e3;
     WEEK = 7 * 86400;
     seenKey = (pk, g) => `nostr-client:notif-seen:${pk}${g ? `:${g}` : ""}`;
     readSeen = (pk, g) => {
@@ -13153,12 +13199,37 @@ function titleOf(g) {
   }
   return t(`notif.g.${g.type}`, { who: whoText(g.actors), emoji: emojis, n: formatSats(g.sats) });
 }
+function newMark() {
+  return el("span", { class: "notif-new-ico", role: "img", "aria-label": t("notif.new") }, icon("bell", 20));
+}
 function renderNotifications(main2, params = []) {
   const first2 = GROUPS.find((g) => state.get("notif").by?.[g] > 0) ?? GROUPS[0];
   const group = GROUPS.includes(params[0]) ? params[0] : first2;
   const seenBefore = seenAt(group);
   const tabs = el("nav", { class: "tabs tabs-icons", "aria-label": t("notif.tabs") });
   const list = el("ul", { class: "notif-list" });
+  const more = el("button", { type: "button", class: "btn", hidden: true }, t("notif.more"));
+  const auto = autoLoad(more, { load: () => loadMore(), count: () => notifRawCount() + 1 });
+  auto.endNote.textContent = t("notif.end");
+  let loadingOlder = false;
+  const loadMore = () => {
+    if (loadingOlder || !alive) return;
+    if (!notifLive()) {
+      auto.cancel();
+      setTimeout(() => {
+        if (alive) auto.reset();
+      }, 700);
+      return;
+    }
+    loadingOlder = true;
+    more.disabled = true;
+    loadOlderNotifications().then(() => {
+      loadingOlder = false;
+      more.disabled = false;
+      if (alive) auto.settled();
+    });
+  };
+  more.addEventListener("click", loadMore);
   const paintTabs = () => {
     const by = state.get("notif").by ?? {};
     tabs.replaceChildren(...GROUPS.map((g) => {
@@ -13205,8 +13276,8 @@ function renderNotifications(main2, params = []) {
     });
     return el(
       "li",
-      { class: `card notif notif-reaction${g.created_at > seenBefore ? " notif-new" : ""}` },
-      el("p", { class: "notif-rx-head" }, icon(TAB_ICON.reactions, 20), el("span", {}, t(g.actors.length === 1 ? "notif.rx.one" : "notif.rx.many", { n: g.actors.length }))),
+      { class: "card notif notif-reaction" },
+      el("p", { class: "notif-rx-head" }, icon(TAB_ICON.reactions, 20), el("span", {}, t(g.actors.length === 1 ? "notif.rx.one" : "notif.rx.many", { n: g.actors.length })), g.created_at > seenBefore ? newMark() : null),
       noteNode,
       el("div", { class: "notif-rx-list" }, ...rows, toggle)
     );
@@ -13234,7 +13305,8 @@ function renderNotifications(main2, params = []) {
     const text2 = n.content && !quote ? n.content.length > 160 ? `${n.content.slice(0, 160)}\u2026` : n.content : null;
     return el(
       "li",
-      { class: `card notif notif-${g.type}${g.created_at > seenBefore ? " notif-new" : ""}` },
+      { class: `card notif notif-${g.type}` },
+      g.created_at > seenBefore ? newMark() : null,
       el(
         "a",
         { href, class: "notif-main" },
@@ -13268,8 +13340,9 @@ function renderNotifications(main2, params = []) {
     }
     list.replaceChildren(...groupNotifs(items2).map(card));
     updateAuthors(list);
+    auto.shown();
   };
-  main2.replaceChildren(pageTitle("nav.notifications"), tabs, list);
+  main2.replaceChildren(pageTitle("nav.notifications"), tabs, list, auto.sentinel, auto.endNote, more);
   paintNow();
   markNotificationsSeen(group);
   const stops = [state.on("notif", () => {
@@ -13279,6 +13352,7 @@ function renderNotifications(main2, params = []) {
   return () => {
     alive = false;
     if (raf) cancelAnimationFrame(raf);
+    auto.destroy();
     stops.forEach((s) => s());
   };
 }
