@@ -1374,5 +1374,5 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .tabs-icons .tab-icon:hover { color: var(--nav-hover-text); }
 .tabs-icons .tab-icon[aria-current="page"] { color: var(--accent); background: var(--nav-hover-bg); border-bottom-color: var(--accent); font-weight: 600; }
 .tabs-icons .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#view > .tabs.tabs-icons { margin-bottom: 0; }
+#view > .tabs.tabs-icons { margin: 0; }   /* collée sous la barre du haut, pleine largeur */
 #view > .tabs-icons + .notif-list { margin-top: 0; }
