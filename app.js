@@ -13172,15 +13172,20 @@ function renderNotifications(main2, params = []) {
     }));
   };
   let alive = true;
+  const fetching = /* @__PURE__ */ new Set();
   const expanded = /* @__PURE__ */ new Set();
   const reactionCard = (g) => {
     const key = `${g.type}|${g.target}`;
     let noteNode = null;
     if (g.target) {
-      if (!targets2.has(g.target)) fetchRef({ id: g.target }).then((ev2) => {
-        targets2.set(g.target, ev2 ?? null);
-        if (alive) paint();
-      });
+      if (!targets2.has(g.target) && !fetching.has(g.target)) {
+        fetching.add(g.target);
+        fetchRef({ id: g.target }).then((ev2) => {
+          targets2.set(g.target, ev2 ?? null);
+          fetching.delete(g.target);
+          if (alive) paint();
+        });
+      }
       const ev = targets2.get(g.target);
       if (ev && !isMuted(ev)) noteNode = quoteCard(ev);
       else if (targets2.has(g.target)) noteNode = el("a", { class: "note-ref", href: noteHref(g.target) }, t("note.ref"));
@@ -13214,10 +13219,14 @@ function renderNotifications(main2, params = []) {
     const more = g.actors.length - shown.length;
     let quote = null;
     if (g.target && ["reaction", "repost", "zap"].includes(g.type)) {
-      if (!targets2.has(g.target)) fetchRef({ id: g.target }).then((ev2) => {
-        targets2.set(g.target, ev2 ?? null);
-        if (alive) paint();
-      });
+      if (!targets2.has(g.target) && !fetching.has(g.target)) {
+        fetching.add(g.target);
+        fetchRef({ id: g.target }).then((ev2) => {
+          targets2.set(g.target, ev2 ?? null);
+          fetching.delete(g.target);
+          if (alive) paint();
+        });
+      }
       const ev = targets2.get(g.target);
       const text3 = ev ? excerptOf(ev) : "";
       if (text3) quote = el("blockquote", { class: "notif-target" }, text3);
@@ -13241,7 +13250,15 @@ function renderNotifications(main2, params = []) {
       )
     );
   };
+  let raf = 0;
   const paint = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      if (alive) paintNow();
+    });
+  };
+  const paintNow = () => {
     const items2 = state.get("notif").items.filter((n) => groupOf(n.type) === group);
     items2.forEach((n) => requestProfile(n.actor));
     paintTabs();
@@ -13253,7 +13270,7 @@ function renderNotifications(main2, params = []) {
     updateAuthors(list);
   };
   main2.replaceChildren(pageTitle("nav.notifications"), tabs, list);
-  paint();
+  paintNow();
   markNotificationsSeen(group);
   const stops = [state.on("notif", () => {
     paint();
@@ -13261,6 +13278,7 @@ function renderNotifications(main2, params = []) {
   }), onProfiles(paint)];
   return () => {
     alive = false;
+    if (raf) cancelAnimationFrame(raf);
     stops.forEach((s) => s());
   };
 }
