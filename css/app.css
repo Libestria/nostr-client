@@ -1369,3 +1369,10 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .notif-rx-toggle { align-self: flex-start; min-height: 40px; padding: 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: .92rem; cursor: pointer; }
 .notif-list { gap: 0; }
 .notif-list > .notif { background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 28px 5px 16px; }
+.tabs.tabs-icons { position: sticky; top: 0; z-index: 8; gap: 0; margin: 0; border-block: 1px solid var(--rule); background: var(--bar-bg); }
+.tabs-icons .tab-icon { flex: 1 1 0; min-width: 0; min-height: 58px; flex-direction: column; gap: 2px; padding: .25rem 0; border-bottom: 3px solid transparent; color: var(--ink-2); font-size: .6875rem; transition: background .2s, color .2s; }
+.tabs-icons .tab-icon:hover { color: var(--nav-hover-text); }
+.tabs-icons .tab-icon[aria-current="page"] { color: var(--accent); background: var(--nav-hover-bg); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs-icons .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view > .tabs.tabs-icons { margin-bottom: 0; }
+#view > .tabs-icons + .notif-list { margin-top: 0; }
