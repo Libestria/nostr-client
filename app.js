@@ -8578,6 +8578,15 @@ function noteActions(ev, article, detail, via) {
   }
   return [stats3.node, row, msg];
 }
+function quoteCard(ev) {
+  const body = ev.content.length > 280 ? `${ev.content.slice(0, 280)}\u2026` : ev.content;
+  return el(
+    "a",
+    { class: "quote-card", href: noteHref(ev.id) },
+    authorBlockSmall(ev.pubkey, ev.created_at),
+    el("span", { class: "quote-text" }, ...renderContent(body, { hideRefs: true }))
+  );
+}
 function quoteSlot(ref) {
   const slot = el("div", { class: "quote-slot" }, el("p", { class: "hint" }, t("note.quote.loading")));
   fetchRef(ref).then((ev) => {
@@ -8591,13 +8600,7 @@ function quoteSlot(ref) {
       updateAuthors(slot);
       return;
     }
-    const body = ev.content.length > 280 ? `${ev.content.slice(0, 280)}\u2026` : ev.content;
-    slot.replaceChildren(el(
-      "a",
-      { class: "quote-card", href: noteHref(ev.id) },
-      el("span", { class: "quote-head" }, authorBlockSmall(ev.pubkey), el("time", { datetime: new Date(ev.created_at * 1e3).toISOString() }, fullAgo(ev.created_at, void 0, t("time.now")))),
-      el("span", { class: "quote-text" }, ...renderContent(body, { hideRefs: true }))
-    ));
+    slot.replaceChildren(quoteCard(ev));
     updateAuthors(slot);
   });
   return el("div", { class: "quotes" }, slot);
@@ -8653,11 +8656,12 @@ function renderBody(text2, tags = null, { links = true } = {}) {
   flush4();
   return out.filter(Boolean);
 }
-function authorBlockSmall(pk) {
+function authorBlockSmall(pk, createdAt) {
   requestProfile(pk);
-  const av = el("span", { class: "avatar avatar-sm", "aria-hidden": "true", "data-av": pk });
+  const av = el("span", { class: "avatar avatar-quote", "aria-hidden": "true", "data-av": pk });
   fillAvatar(av);
-  return el("span", { class: "quote-author" }, av, el("strong", { class: "who", "data-pk": pk }, shortNpub(pk)));
+  const time2 = el("time", { class: "quote-time", datetime: new Date(createdAt * 1e3).toISOString() }, agoLabel(createdAt));
+  return el("span", { class: "quote-head" }, av, el("span", { class: "quote-who" }, el("strong", { class: "who", "data-pk": pk }, shortNpub(pk)), time2));
 }
 function contextLine(ev, repostedBy, detail, repostedAt = null) {
   const line = (iconName, pk, label2, ts) => {
@@ -8678,8 +8682,9 @@ function contextLine(ev, repostedBy, detail, repostedAt = null) {
 }
 function searchSummary(results, responded, total) {
   const res = results === 0 ? t("search.res.none") : results === 1 ? t("search.res.one") : t("search.res.many", { n: results });
-  const rel = responded === 0 ? t("search.relays.none") : responded === 1 ? t("search.relays.one", { ok: responded, total }) : t("search.relays.many", { ok: responded, total });
-  return `${res}, ${rel}`;
+  const one = total === 1 ? "1" : "";
+  const rel = responded === 0 ? t(`search.relays.none${one}`) : t(responded === 1 ? `search.relays.one${one}` : "search.relays.many", { ok: responded, total });
+  return `${res} \u00b7 ${rel}`;
 }
 function linkCard(url) {
   const slot = el("div", { class: "link-card-slot" });
@@ -13167,7 +13172,42 @@ function renderNotifications(main2, params = []) {
     }));
   };
   let alive = true;
+  const expanded = /* @__PURE__ */ new Set();
+  const reactionCard = (g) => {
+    const key = `${g.type}|${g.target}`;
+    let noteNode = null;
+    if (g.target) {
+      if (!targets2.has(g.target)) fetchRef({ id: g.target }).then((ev2) => {
+        targets2.set(g.target, ev2 ?? null);
+        if (alive) paint();
+      });
+      const ev = targets2.get(g.target);
+      if (ev && !isMuted(ev)) noteNode = quoteCard(ev);
+      else if (targets2.has(g.target)) noteNode = el("a", { class: "note-ref", href: noteHref(g.target) }, t("note.ref"));
+      else noteNode = el("p", { class: "hint" }, t("note.quote.loading"));
+    }
+    const rowOf = (pk) => {
+      const it = g.items.find((i) => i.actor === pk) ?? g.items[0];
+      return el("a", { class: "notif-acct", href: `#/profile/${npubEncode(pk)}` }, authorBlockSmall(pk, it.created_at), el("span", { class: "notif-emoji" }, it.emoji ?? ""));
+    };
+    const open = expanded.has(key);
+    const rows = (open ? g.actors : g.actors.slice(0, RX_ROWS)).map(rowOf);
+    const toggle = g.actors.length > RX_ROWS ? el("button", { type: "button", class: "notif-rx-toggle", "aria-expanded": open ? "true" : "false" }, open ? t("notif.rx.less") : t("notif.rx.more", { n: g.actors.length - RX_ROWS })) : null;
+    toggle?.addEventListener("click", () => {
+      if (open) expanded.delete(key);
+      else expanded.add(key);
+      paint();
+    });
+    return el(
+      "li",
+      { class: `card notif notif-reaction${g.created_at > seenBefore ? " notif-new" : ""}` },
+      el("p", { class: "notif-rx-head" }, icon(TAB_ICON.reactions, 20), el("span", {}, t(g.actors.length === 1 ? "notif.rx.one" : "notif.rx.many", { n: g.actors.length }))),
+      noteNode,
+      el("div", { class: "notif-rx-list" }, ...rows, toggle)
+    );
+  };
   const card = (g) => {
+    if (g.type === "reaction") return reactionCard(g);
     const n = g.items[0];
     const href = g.type === "mention" || g.type === "reply" ? noteHref(n.id) : g.target ? noteHref(g.target) : `#/profile/${npubEncode(n.actor)}`;
     const shown = g.actors.slice(0, MAX_AVATARS);
@@ -13224,7 +13264,7 @@ function renderNotifications(main2, params = []) {
     stops.forEach((s) => s());
   };
 }
-var nameOf4, TAB_ICON, MAX_AVATARS, EXCERPT, targets2, excerptOf;
+var nameOf4, TAB_ICON, MAX_AVATARS, EXCERPT, RX_ROWS, targets2, excerptOf;
 var init_notifications2 = __esm({
   "js/ui/notifications.js"() {
     init_i18n();
@@ -13246,6 +13286,7 @@ var init_notifications2 = __esm({
     TAB_ICON = { mentions: "reply", reactions: "like", reposts: "repost", zaps: "zap", follows: "users" };
     MAX_AVATARS = 5;
     EXCERPT = 140;
+    RX_ROWS = 5;
     targets2 = /* @__PURE__ */ new Map();
     excerptOf = (ev) => {
       const txt = String(ev.content ?? "").replace(/https?:\/\/\S+/g, "").replace(/nostr:\S+/g, "").replace(/\s+/g, " ").trim();
