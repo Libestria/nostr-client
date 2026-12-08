@@ -13434,7 +13434,13 @@ function mountNotifGroup(group, tabs) {
       else noteNode = el("p", { class: "hint" }, t("note.quote.loading"));
     }
     const isRp = g.type === "repost";
-    const rowOf = (it) => el("a", { class: "notif-acct", href: `#/profile/${npubEncode(it.actor)}` }, authorBlockSmall(it.actor, it.created_at), isRp ? null : el("span", { class: "notif-emoji" }, it.emoji ?? ""));
+    const isZp = g.type === "zap";
+    const satsText = (n) => `${compact(n, document.documentElement.lang || "fr") || n} sats`;
+    const rowOf = (it) => {
+      const link = el("a", { class: "notif-acct", href: `#/profile/${npubEncode(it.actor)}` }, authorBlockSmall(it.actor, it.created_at), isZp ? el("span", { class: "notif-sats" }, icon(TAB_ICON.zaps, 16), satsText(it.sats ?? 0)) : isRp ? null : el("span", { class: "notif-emoji" }, it.emoji ?? ""));
+      if (!isZp || !it.content) return link;
+      return el("div", { class: "notif-zap-row" }, link, el("p", { class: "notif-zmsg" }, it.content));
+    };
     const lines = [...g.items].sort((a, b) => b.created_at - a.created_at);
     const open = expanded.has(key);
     const rows = (open ? lines : lines.slice(0, RX_ROWS)).map(rowOf);
@@ -13447,7 +13453,7 @@ function mountNotifGroup(group, tabs) {
     return el(
       "li",
       { class: "card notif notif-reaction" },
-      el("p", { class: "notif-rx-head" }, icon(isRp ? TAB_ICON.reposts : TAB_ICON.reactions, 20), el("span", {}, t(isRp ? lines.length === 1 ? "notif.rp.one" : "notif.rp.many" : lines.length === 1 ? "notif.rx.one" : "notif.rx.many", { n: lines.length })), g.created_at > seenBefore ? newMark() : null),
+      el("p", { class: "notif-rx-head" }, icon(isZp ? TAB_ICON.zaps : isRp ? TAB_ICON.reposts : TAB_ICON.reactions, 20), el("span", {}, isZp && !g.target ? t("notif.zp.profile") : isZp ? t(lines.length === 1 ? "notif.zp.one" : "notif.zp.many", { n: lines.length, sats: satsText(lines.reduce((a, it) => a + (it.sats ?? 0), 0)).replace(/ sats$/, "") }) : t(isRp ? lines.length === 1 ? "notif.rp.one" : "notif.rp.many" : lines.length === 1 ? "notif.rx.one" : "notif.rx.many", { n: lines.length })), g.created_at > seenBefore ? newMark() : null),
       noteNode,
       el("div", { class: "notif-rx-list" }, ...rows, toggle)
     );
@@ -13485,7 +13491,7 @@ function mountNotifGroup(group, tabs) {
     );
   };
   const card = (g) => {
-    if (g.type === "reaction" || g.type === "repost") return reactionCard(g);
+    if (g.type === "reaction" || g.type === "repost" || g.type === "zap") return reactionCard(g);
     if (g.type === "reply" || g.type === "mention") return replyCard(g);
     const n = g.items[0];
     const href = g.type === "mention" || g.type === "reply" ? noteHref(n.id) : g.target ? noteHref(g.target) : `#/profile/${npubEncode(n.actor)}`;
