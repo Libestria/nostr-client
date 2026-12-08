@@ -13237,8 +13237,8 @@ function mountNotifGroup(group, tabs) {
   const seenBefore = seenAt(group);
   const list = el("ul", { class: "notif-list" });
   const more = el("button", { type: "button", class: "btn", hidden: true, disabled: true }, t("notif.more"));
-  const wait = el("div", { class: "state state-loading notif-wait", role: "status", "data-inline": "" }, el("span", { class: "spinner", "aria-hidden": "true" }), el("p", {}, t("state.loading")));
-  let ready = false, gate = 0;
+  const waitKey = el("span", { hidden: true });
+  let ready = false, gate = 0, soft = 0, profilesOk = false;
   const auto = autoLoad(more, { load: () => loadMore(), count: () => notifRawCount() + 1 });
   auto.endNote.textContent = t("notif.end");
   let loadingOlder = false;
@@ -13402,7 +13402,9 @@ function mountNotifGroup(group, tabs) {
     if (ready) return;
     ready = true;
     clearTimeout(gate);
-    wait.hidden = true;
+    clearTimeout(soft);
+    gate = 0;
+    if (owner === waitKey) hide();
     more.disabled = false;
     auto.reset();
   };
@@ -13414,7 +13416,7 @@ function mountNotifGroup(group, tabs) {
       const e = targets2.get(id);
       if (e) pks.add(e.pubkey);
     });
-    return [...pks].every((pk) => getCached(pk));
+    return profilesOk || [...pks].every((pk) => getCached(pk));
   });
   const paintNow = () => {
     const items2 = state.get("notif").items.filter((n) => groupOf(n.type) === group);
@@ -13426,6 +13428,35 @@ function mountNotifGroup(group, tabs) {
       return;
     }
     const groups = groupNotifs(items2);
+    if (!ready) {
+      groups.slice(0, NOTIF_CHUNK).forEach((g) => {
+        need(g.target);
+        if (g.type === "reply" || g.type === "mention") need(g.items[0].id);
+        g.actors.slice(0, RX_ROWS).forEach((pk) => requestProfile(pk));
+        [g.target, g.items[0].id].forEach((id) => {
+          const e = id && targets2.get(id);
+          if (e) requestProfile(e.pubkey);
+        });
+      });
+      if (!ripe(groups)) {
+        if (!gate) {
+          toast(t("state.loading"), { from: waitKey });
+          soft = setTimeout(() => {
+            profilesOk = true;
+            if (alive) paintNow();
+          }, NOTIF_SOFT);
+          gate = setTimeout(() => {
+            gate = 0;
+            if (alive) {
+              release();
+              paintNow();
+            }
+          }, NOTIF_WAIT);
+        }
+        return;
+      }
+      release();
+    }
     const keep = /* @__PURE__ */ new Set();
     const nodes = [];
     let budget = first ? NOTIF_CHUNK : NOTIF_SLICE, more2 = false;
@@ -13447,19 +13478,6 @@ function mountNotifGroup(group, tabs) {
       cards.set(key, { sig, node });
       nodes.push(node);
     }
-    if (!ready) {
-      if (!ripe(groups)) {
-        if (!gate) gate = setTimeout(() => {
-          gate = 0;
-          if (alive) {
-            release();
-            paintNow();
-          }
-        }, NOTIF_WAIT);
-        return;
-      }
-      release();
-    }
     first = false;
     for (const k of cards.keys()) if (!keep.has(k)) cards.delete(k);
     syncChildren(list, nodes);
@@ -13474,7 +13492,7 @@ function mountNotifGroup(group, tabs) {
   };
   let stops = [];
   return {
-    nodes: [list, wait, auto.sentinel, auto.endNote, more],
+    nodes: [list, waitKey, auto.sentinel, auto.endNote, more],
     start() {
       paintNow();
       markNotificationsSeen(group);
@@ -13488,12 +13506,14 @@ function mountNotifGroup(group, tabs) {
       if (raf) cancelAnimationFrame(raf);
       clearTimeout(stage);
       clearTimeout(gate);
+      clearTimeout(soft);
+      if (owner === waitKey) hide();
       auto.destroy();
       stops.forEach((s) => s());
     }
   };
 }
-var nameOf4, TAB_ICON, MAX_AVATARS, EXCERPT, RX_ROWS, NOTIF_CHUNK, NOTIF_SLICE, NOTIF_WAIT, targets2, excerptOf;
+var nameOf4, TAB_ICON, MAX_AVATARS, EXCERPT, RX_ROWS, NOTIF_CHUNK, NOTIF_SLICE, NOTIF_WAIT, NOTIF_SOFT, targets2, excerptOf;
 var init_notifications2 = __esm({
   "js/ui/notifications.js"() {
     init_i18n();
@@ -13519,6 +13539,7 @@ var init_notifications2 = __esm({
     NOTIF_CHUNK = 20;
     NOTIF_SLICE = 5;
     NOTIF_WAIT = 3e3;
+    NOTIF_SOFT = 1200;
     targets2 = /* @__PURE__ */ new Map();
     excerptOf = (ev) => {
       const txt = String(ev.content ?? "").replace(/https?:\/\/\S+/g, "").replace(/nostr:\S+/g, "").replace(/\s+/g, " ").trim();
