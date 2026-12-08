@@ -1388,3 +1388,6 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .stats-dialog .sd-menu-item { display: block; min-height: 44px; padding: 0 16px; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; border-radius: 8px; }
 .stats-dialog .sd-menu-item:hover, .stats-dialog .sd-menu-item:focus-visible { background: var(--sheet-hover); outline: none; }
 .stats-dialog .sd-hint { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--sheet-sep); }
+
+.notif-sats { display: inline-flex; align-items: center; gap: 3px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.notif-zmsg { margin: 4px 0 0 42px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
