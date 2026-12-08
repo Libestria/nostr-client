@@ -392,6 +392,8 @@
   "notif.more": "Charger plus de notifications",
   "notif.end": "Fin des notifications",
   "notif.new": "Nouveau",
+  "notif.reply.head": "Réponse à ta note",
+  "notif.mention.head": "Mention",
   "notif.reaction": "{name} a réagi {emoji}",
   "notif.zap": "{name} vous a zappé {n} sats",
   "notif.empty": "Aucune notification pour l'instant.",
