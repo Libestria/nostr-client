@@ -3933,7 +3933,7 @@ var init_notif = __esm({
       return (e.find((t2) => t2[3] === "reply") ?? e.at(-1))?.[1] ?? null;
     };
     NOTIF_KINDS = [1, 3, 6, 7, 16, 9735];
-    GROUPS = ["mentions", "reactions", "reposts", "zaps", "follows"];
+    GROUPS = ["mentions", "reposts", "reactions", "zaps", "follows"];
     GROUP_OF = { mention: "mentions", reply: "mentions", reaction: "reactions", repost: "reposts", zap: "zaps", follow: "follows" };
     groupOf = (type) => GROUP_OF[type] ?? "mentions";
     GROUPABLE = /* @__PURE__ */ new Set(["reaction", "repost", "zap"]);
@@ -13209,13 +13209,36 @@ function syncChildren(parent, nodes) {
 function newMark() {
   return el("span", { class: "notif-new-ico", role: "img", "aria-label": t("notif.new") }, icon("bell", 20));
 }
+var notifPage = null;
 function renderNotifications(main2, params = []) {
-  const first2 = GROUPS.find((g) => state.get("notif").by?.[g] > 0) ?? GROUPS[0];
-  const group = GROUPS.includes(params[0]) ? params[0] : first2;
-  const seenBefore = seenAt(group);
+  const pick = (p) => GROUPS.includes(p?.[0]) ? p[0] : GROUPS.find((g) => state.get("notif").by?.[g] > 0) ?? "reactions";
   const tabs = el("nav", { class: "tabs tabs-icons", "aria-label": t("notif.tabs") });
+  const title = pageTitle("nav.notifications");
+  let cur = null;
+  const show = (group) => {
+    cur?.destroy();
+    cur = mountNotifGroup(group, tabs);
+    main2.replaceChildren(title, tabs, ...cur.nodes);
+    cur.start();
+  };
+  show(pick(params));
+  const page = {
+    main: main2,
+    tabs,
+    go: (p) => show(pick(p))
+  };
+  notifPage = page;
+  return () => {
+    if (notifPage === page) notifPage = null;
+    cur?.destroy();
+  };
+}
+function mountNotifGroup(group, tabs) {
+  const seenBefore = seenAt(group);
   const list = el("ul", { class: "notif-list" });
-  const more = el("button", { type: "button", class: "btn", hidden: true }, t("notif.more"));
+  const more = el("button", { type: "button", class: "btn", hidden: true, disabled: true }, t("notif.more"));
+  const wait = el("div", { class: "state state-loading notif-wait", role: "status", "data-inline": "" }, el("span", { class: "spinner", "aria-hidden": "true" }), el("p", {}, t("state.loading")));
+  let ready = false, gate = 0;
   const auto = autoLoad(more, { load: () => loadMore(), count: () => notifRawCount() + 1 });
   auto.endNote.textContent = t("notif.end");
   let loadingOlder = false;
@@ -13290,8 +13313,41 @@ function renderNotifications(main2, params = []) {
       el("div", { class: "notif-rx-list" }, ...rows, toggle)
     );
   };
+  const need = (id) => {
+    if (!id || targets2.has(id) || fetching.has(id)) return;
+    fetching.add(id);
+    fetchRef({ id }).then((ev2) => {
+      targets2.set(id, ev2 ?? null);
+      fetching.delete(id);
+      if (alive) paint();
+    });
+  };
+  const quoteFor = (id) => {
+    const ev = targets2.get(id);
+    if (ev && !isMuted(ev)) return quoteCard(ev);
+    if (targets2.has(id)) return el("a", { class: "note-ref", href: noteHref(id) }, t("note.ref"));
+    return el("p", { class: "hint" }, t("note.quote.loading"));
+  };
+  const replyCard = (g) => {
+    const n = g.items[0];
+    need(g.target);
+    need(n.id);
+    const ev = targets2.get(n.id);
+    let body;
+    if (ev && !isMuted(ev)) body = noteCard(ev, { context: false });
+    else if (targets2.has(n.id)) body = el("a", { class: "quote-card", href: noteHref(n.id) }, authorBlockSmall(n.actor, n.created_at), el("span", { class: "quote-text" }, ...renderContent(n.content, { hideRefs: true })));
+    else body = el("p", { class: "hint" }, t("note.quote.loading"));
+    return el(
+      "li",
+      { class: "card notif notif-reply" },
+      el("p", { class: "notif-rx-head" }, icon(TAB_ICON.mentions, 20), el("span", {}, t(`notif.${g.type}.head`)), g.created_at > seenBefore ? newMark() : null),
+      g.target ? quoteFor(g.target) : null,
+      body
+    );
+  };
   const card = (g) => {
     if (g.type === "reaction") return reactionCard(g);
+    if (g.type === "reply" || g.type === "mention") return replyCard(g);
     const n = g.items[0];
     const href = g.type === "mention" || g.type === "reply" ? noteHref(n.id) : g.target ? noteHref(g.target) : `#/profile/${npubEncode(n.actor)}`;
     const shown = g.actors.slice(0, MAX_AVATARS);
@@ -13331,8 +13387,9 @@ function renderNotifications(main2, params = []) {
     );
   };
   const cards = /* @__PURE__ */ new Map();
+  let first = true, stage = 0;
   const targetState = (g) => g.target ? targets2.has(g.target) ? targets2.get(g.target) ? 2 : 1 : 0 : -1;
-  const sigOf = (g) => [g.type, g.target ?? "", g.items.length, g.items[0].id, g.actors.length, g.created_at, targetState(g), expanded.has(`${g.type}|${g.target}`) ? 1 : 0, g.type === "reaction" ? "" : g.actors.slice(0, 3).map(nameOf4).join("\u0001")].join("|");
+  const sigOf = (g) => [g.type, g.target ?? "", g.items.length, g.items[0].id, g.actors.length, g.created_at, targetState(g), expanded.has(`${g.type}|${g.target}`) ? 1 : 0, g.type === "reply" || g.type === "mention" ? (targets2.has(g.items[0].id) ? targets2.get(g.items[0].id) ? 2 : 1 : 0) : "", g.type === "reaction" || g.type === "reply" || g.type === "mention" ? "" : g.actors.slice(0, 3).map(nameOf4).join("\u0001")].join("|");
   let raf = 0;
   const paint = () => {
     if (raf) return;
@@ -13341,46 +13398,102 @@ function renderNotifications(main2, params = []) {
       if (alive) paintNow();
     });
   };
+  const release = () => {
+    if (ready) return;
+    ready = true;
+    clearTimeout(gate);
+    wait.hidden = true;
+    more.disabled = false;
+    auto.reset();
+  };
+  const ripe = (groups) => groups.slice(0, NOTIF_CHUNK).every((g) => {
+    const ids = [g.target, g.type === "reply" || g.type === "mention" ? g.items[0].id : null].filter(Boolean);
+    if (!ids.every((id) => targets2.has(id))) return false;
+    const pks = new Set(g.actors.slice(0, RX_ROWS));
+    ids.forEach((id) => {
+      const e = targets2.get(id);
+      if (e) pks.add(e.pubkey);
+    });
+    return [...pks].every((pk) => getCached(pk));
+  });
   const paintNow = () => {
     const items2 = state.get("notif").items.filter((n) => groupOf(n.type) === group);
     items2.forEach((n) => requestProfile(n.actor));
     paintTabs();
     if (!items2.length) {
+      release();
       list.replaceChildren(el("li", {}, stateBlock("empty", "notif.emptyTab")));
       return;
     }
     const groups = groupNotifs(items2);
     const keep = /* @__PURE__ */ new Set();
-    const nodes = groups.map((g) => {
+    const nodes = [];
+    let budget = first ? NOTIF_CHUNK : NOTIF_SLICE, more2 = false;
+    for (const g of groups) {
       const key = `${g.type}|${g.target ?? ""}|${g.items[0].id}`;
       const sig = sigOf(g);
       keep.add(key);
       const hit = cards.get(key);
-      if (hit && hit.sig === sig) return hit.node;
+      if (hit && hit.sig === sig) {
+        nodes.push(hit.node);
+        continue;
+      }
+      if (budget <= 0) {
+        more2 = true;
+        break;
+      }
+      budget--;
       const node = card(g);
       cards.set(key, { sig, node });
-      return node;
-    });
+      nodes.push(node);
+    }
+    if (!ready) {
+      if (!ripe(groups)) {
+        if (!gate) gate = setTimeout(() => {
+          gate = 0;
+          if (alive) {
+            release();
+            paintNow();
+          }
+        }, NOTIF_WAIT);
+        return;
+      }
+      release();
+    }
+    first = false;
     for (const k of cards.keys()) if (!keep.has(k)) cards.delete(k);
     syncChildren(list, nodes);
+    if (more2) {
+      clearTimeout(stage);
+      stage = setTimeout(() => {
+        if (alive) paintNow();
+      }, 16);
+    }
     updateAuthors(list);
     auto.shown();
   };
-  main2.replaceChildren(pageTitle("nav.notifications"), tabs, list, auto.sentinel, auto.endNote, more);
-  paintNow();
-  markNotificationsSeen(group);
-  const stops = [state.on("notif", () => {
-    paint();
-    markNotificationsSeen(group);
-  }), onProfiles(paint)];
-  return () => {
-    alive = false;
-    if (raf) cancelAnimationFrame(raf);
-    auto.destroy();
-    stops.forEach((s) => s());
+  let stops = [];
+  return {
+    nodes: [list, wait, auto.sentinel, auto.endNote, more],
+    start() {
+      paintNow();
+      markNotificationsSeen(group);
+      stops = [state.on("notif", () => {
+        paint();
+        markNotificationsSeen(group);
+      }), onProfiles(paint)];
+    },
+    destroy() {
+      alive = false;
+      if (raf) cancelAnimationFrame(raf);
+      clearTimeout(stage);
+      clearTimeout(gate);
+      auto.destroy();
+      stops.forEach((s) => s());
+    }
   };
 }
-var nameOf4, TAB_ICON, MAX_AVATARS, EXCERPT, RX_ROWS, targets2, excerptOf;
+var nameOf4, TAB_ICON, MAX_AVATARS, EXCERPT, RX_ROWS, NOTIF_CHUNK, NOTIF_SLICE, NOTIF_WAIT, targets2, excerptOf;
 var init_notifications2 = __esm({
   "js/ui/notifications.js"() {
     init_i18n();
@@ -13403,6 +13516,9 @@ var init_notifications2 = __esm({
     MAX_AVATARS = 5;
     EXCERPT = 140;
     RX_ROWS = 5;
+    NOTIF_CHUNK = 20;
+    NOTIF_SLICE = 5;
+    NOTIF_WAIT = 3e3;
     targets2 = /* @__PURE__ */ new Map();
     excerptOf = (ev) => {
       const txt = String(ev.content ?? "").replace(/https?:\/\/\S+/g, "").replace(/nostr:\S+/g, "").replace(/\s+/g, " ").trim();
@@ -13642,6 +13758,11 @@ function parseHash() {
   return { name: parts[0] || "feed", params: parts.slice(1) };
 }
 async function render(focus = false) {
+  if (parseHash().name === "notifications" && notifPage && notifPage.main === main && main.contains(notifPage.tabs) && state.get("session")) {
+    if (focus) scrollToTop(false);
+    notifPage.go(parseHash().params);
+    return;
+  }
   const id = ++renderId;
   if (cleanup) {
     cleanup();
