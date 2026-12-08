@@ -1377,4 +1377,3 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 #view > .tabs.tabs-icons { margin: 0; }   /* collée sous la barre du haut, pleine largeur */
 #view > .tabs-icons + .notif-list { margin-top: 0; }
 
-.notif-wait[hidden] { display: none; }
