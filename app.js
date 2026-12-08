@@ -13199,6 +13199,13 @@ function titleOf(g) {
   }
   return t(`notif.g.${g.type}`, { who: whoText(g.actors), emoji: emojis, n: formatSats(g.sats) });
 }
+function syncChildren(parent, nodes) {
+  nodes.forEach((node, i) => {
+    const cur = parent.children[i];
+    if (cur !== node) parent.insertBefore(node, cur ?? null);
+  });
+  while (parent.children.length > nodes.length) parent.lastElementChild.remove();
+}
 function newMark() {
   return el("span", { class: "notif-new-ico", role: "img", "aria-label": t("notif.new") }, icon("bell", 20));
 }
@@ -13323,6 +13330,9 @@ function renderNotifications(main2, params = []) {
       )
     );
   };
+  const cards = /* @__PURE__ */ new Map();
+  const targetState = (g) => g.target ? targets2.has(g.target) ? targets2.get(g.target) ? 2 : 1 : 0 : -1;
+  const sigOf = (g) => [g.type, g.target ?? "", g.items.length, g.items[0].id, g.actors.length, g.created_at, targetState(g), expanded.has(`${g.type}|${g.target}`) ? 1 : 0, g.type === "reaction" ? "" : g.actors.slice(0, 3).map(nameOf4).join("\u0001")].join("|");
   let raf = 0;
   const paint = () => {
     if (raf) return;
@@ -13339,7 +13349,20 @@ function renderNotifications(main2, params = []) {
       list.replaceChildren(el("li", {}, stateBlock("empty", "notif.emptyTab")));
       return;
     }
-    list.replaceChildren(...groupNotifs(items2).map(card));
+    const groups = groupNotifs(items2);
+    const keep = /* @__PURE__ */ new Set();
+    const nodes = groups.map((g) => {
+      const key = `${g.type}|${g.target ?? ""}|${g.items[0].id}`;
+      const sig = sigOf(g);
+      keep.add(key);
+      const hit = cards.get(key);
+      if (hit && hit.sig === sig) return hit.node;
+      const node = card(g);
+      cards.set(key, { sig, node });
+      return node;
+    });
+    for (const k of cards.keys()) if (!keep.has(k)) cards.delete(k);
+    syncChildren(list, nodes);
     updateAuthors(list);
     auto.shown();
   };
