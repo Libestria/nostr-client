@@ -1364,3 +1364,5 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .notif-acct .quote-head { flex: 1; }
 .notif-emoji { flex: none; margin-left: auto; font-size: 1.4rem; line-height: 1; }
 .notif-rx-toggle { align-self: flex-start; min-height: 40px; padding: 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: .92rem; cursor: pointer; }
+.notif-list { gap: 0; }
+.notif-list > .notif { background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 28px 5px 16px; }
