@@ -13238,7 +13238,8 @@ function renderNotifications(main2, params = []) {
       return el(
         "a",
         { class: "tab tab-icon", href: `#/notifications/${g}`, "aria-current": g === group ? "page" : false, "aria-label": n ? `${label2} (${n})` : label2, title: label2 },
-        el("span", { class: "tab-ico" }, icon(TAB_ICON[g], 20), n ? el("span", { class: "pill" }, n > 99 ? "99+" : String(n)) : null)
+        el("span", { class: "tab-ico" }, icon(TAB_ICON[g], 20), n ? el("span", { class: "pill" }, n > 99 ? "99+" : String(n)) : null),
+        el("span", { class: "tab-label" }, t(`notif.tabs.short.${g}`))
       );
     }));
   };
