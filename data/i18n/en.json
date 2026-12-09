@@ -395,6 +395,7 @@
   "notif.rp.one": "1 repost",
   "notif.rp.many": "{n} reposts",
   "notif.zp.profile": "Zap on your profile",
+  "notif.follow.head": "New follower",
   "notif.zp.one": "1 zap · {sats} sats",
   "notif.zp.many": "{n} zaps · {sats} sats",
   "notif.rx.one": "1 reaction",
