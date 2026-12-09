@@ -433,8 +433,6 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .tabs-icons .tab-icon { min-width: 52px; }
 .tab-ico { position: relative; display: inline-flex; }
 .pill { position: absolute; top: -8px; left: 55%; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #c62828; color: #fff; font-weight: 700; font-size: .7rem; line-height: 18px; text-align: center; }
-.notif-main { display: flex; align-items: center; gap: .6rem; text-decoration: none; }
-.notif-main .icon { color: var(--accent); flex: none; }
 
 /* Menu « … » d'une note */
 .note-more { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; margin: -6px -8px -6px 0; padding: 0; background: none; border: 0; border-radius: 50%; color: var(--muted); cursor: pointer; }
@@ -1299,19 +1297,10 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .thread-flatlist .note-focus.link-prev { border-top: 0; }
 
 /* Notifications : avatars, titre, extrait de la note concernée */
-.notif-main { align-items: flex-start; }
-.notif-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
-.notif-avs { display: flex; align-items: center; }
-.notif-avs .avatar { width: 56px; height: 56px; border: 2px solid var(--surface); margin-left: -16px; }
-.notif-avs .avatar:first-child { margin-left: 0; }
-.notif-more { margin-left: 6px; font-size: .85rem; color: var(--muted); }
-.notif-title { font-weight: 600; overflow-wrap: anywhere; }
 .notif-text { overflow-wrap: anywhere; }
-.notif-target { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-hover); color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .notif time { font-size: .8rem; color: var(--muted); }
 #view > .notif-list { margin-inline: 0; }   /* pleine largeur, comme le flux */
 .notif { padding-inline: 5px; }
-.notif-main { color: var(--ink); }   /* textes en blanc (et non en couleur de lien) */
 
 /* Champ de recherche : bouton X d'effacement, à droite dans le champ (la croix native du navigateur est masquée) */
 .searchbox input[type="search"]::-webkit-search-cancel-button,
@@ -1349,7 +1338,7 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .nav a:active { background: var(--nav-hover-bg); color: var(--nav-hover-text); }
 .topbar-avatar:active, .topbar-btn:active, button.act:active, .search-clear:active, .icon-btn:active { background: var(--line); }
 .drawer-list a:active, .drawer-logout:active { background: var(--sheet-hover); }
-.dm-row a:active, .sf:active, .notif-main:active { background: var(--nav-hover-bg); }
+.dm-row a:active, .sf:active { background: var(--nav-hover-bg); }
 .btn:active, .p-abtn:active, .btn-row:active, .p-rbtn:active { opacity: .65; }
 
 /* Arrivée d'une page : fondu court, sans mouvement */
