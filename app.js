@@ -5332,7 +5332,7 @@ function fetchRef(ref, timeout = 6e3) {
         if (ref.id ? ev.id !== ref.id : ev.kind !== ref.kind || ev.pubkey !== ref.pubkey) return;
         if (!best || ev.created_at > best.created_at) best = ev;
       } });
-    });
+    }).then((found) => found || !ref.id || !(ref.hints?.length || ref.author || ref.via) ? found : fetchElsewhere(ref));
   })().then((ev) => {
     if (ev) {
       memory.set(key, ev);
@@ -5343,6 +5343,68 @@ function fetchRef(ref, timeout = 6e3) {
   });
   pending3.set(key, p);
   return p;
+}
+function parentHint(ev, parentId) {
+  const tag = (ev?.tags ?? []).find((x) => x[0] === "e" && x[1] === parentId && typeof x[2] === "string" && x[2]);
+  const url = tag ? normalizeRelayUrl(tag[2]) : null;
+  return url ? [url] : [];
+}
+async function authorWriteRelays(pubkey) {
+  if (!pubkey) return [];
+  let ev = await getReplaceable(10002, pubkey);
+  if (!ev) {
+    ev = await new Promise((resolve) => {
+      let best = null, sub5 = null, done3 = false;
+      const finish2 = () => {
+        if (done3) return;
+        done3 = true;
+        clearTimeout(timer4);
+        sub5?.close();
+        resolve(best);
+      };
+      const timer4 = setTimeout(finish2, ELSE_LIST_MS);
+      sub5 = pool.subscribe([{ kinds: [10002], authors: [pubkey], limit: 2 }], { closeOnEose: true, oneose: finish2, onevent: (e) => {
+        if (e.kind === 10002 && e.pubkey === pubkey && (!best || e.created_at > best.created_at)) best = e;
+      } });
+    });
+    if (ev) putEvent(ev);
+  }
+  return ev ? writeRelaysOf(ev) : [];
+}
+function fetchElsewhere(ref) {
+  const last = missedElsewhere.get(ref.id);
+  if (last && Date.now() - last < ELSE_RETRY_MS) return Promise.resolve(null);
+  return (async () => {
+    const known = new Set([...pool.relays.values()].filter((r) => r.scope === "account").map((r) => r.url));
+    const urls = [];
+    const add = (list) => {
+      for (const raw of list ?? []) {
+        const u = normalizeRelayUrl(raw);
+        if (u && !known.has(u) && !urls.includes(u) && !pool.isMuted(u)) urls.push(u);
+      }
+    };
+    add(ref.hints);
+    add(ref.via ? seenOn(ref.via) : []);
+    add(await authorWriteRelays(ref.author));
+    const targets3 = urls.slice(0, ELSE_MAX_RELAYS);
+    if (!targets3.length) return null;
+    return new Promise((resolve) => {
+      let best = null, sub5 = null, done3 = false;
+      const finish2 = () => {
+        if (done3) return;
+        done3 = true;
+        clearTimeout(timer4);
+        sub5?.close();
+        if (!best) missedElsewhere.set(ref.id, Date.now());
+        resolve(best);
+      };
+      const timer4 = setTimeout(finish2, ELSE_MS);
+      const filters = targets3.map((u) => [u, [{ ids: [ref.id], limit: 1 }]]);
+      sub5 = pool.subscribe([{ ids: [ref.id], limit: 1 }], { closeOnEose: true, relayFilters: new Map(filters), oneose: finish2, onevent: (ev) => {
+        if (ev.id === ref.id) best = ev;
+      } });
+    });
+  })().catch(() => null);
 }
 function fetchRefs(ids, timeout = 6e3) {
   const out = /* @__PURE__ */ new Map();
@@ -5383,12 +5445,17 @@ function fetchRefs(ids, timeout = 6e3) {
     } });
   }) : out);
 }
-var MAX_PARALLEL2, busy, waiting, acquire, release, memory, pending3;
+var MAX_PARALLEL2, busy, waiting, acquire, release, memory, pending3, ELSE_MS, ELSE_LIST_MS, ELSE_MAX_RELAYS, ELSE_RETRY_MS, missedElsewhere;
 var init_embed = __esm({
   "js/embed.js"() {
     init_pool();
     init_db();
     MAX_PARALLEL2 = 4;
+    ELSE_MS = 4e3;
+    ELSE_LIST_MS = 3e3;
+    ELSE_MAX_RELAYS = 4;
+    ELSE_RETRY_MS = 5 * 60 * 1e3;
+    missedElsewhere = /* @__PURE__ */ new Map();
     busy = 0;
     waiting = [];
     acquire = () => busy < MAX_PARALLEL2 ? (busy++, Promise.resolve()) : new Promise((r) => waiting.push(r));
@@ -8958,7 +9025,7 @@ function replyChain(ev, r, opts) {
   const slot = el("div", { class: "chain-slot" });
   const card = buildNoteCard(ev, { ...opts, context: false });
   const box2 = el("div", { class: "note-chain" }, contextLine(ev, null, false), slot, card);
-  fetchRef({ id: r.parentId }).then((parent) => {
+  fetchRef({ id: r.parentId, hints: parentHint(ev, r.parentId), author: r.parentAuthor, via: ev.id }).then((parent) => {
     if (!parent || parent.kind !== 1 || isMuted(parent)) return;
     const row = buildNoteCard(parent, { nested: { row: true } });
     row.classList.add("link-next");
