@@ -314,9 +314,7 @@ input[type="text"] {
 .status.warn { border-inline-start: 3px solid var(--focus); padding-inline-start: .5rem; }
 
 /* Zaps */
-.zap-panel { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--line); border-radius: var(--r-md); margin-top: .5rem; }
 .zap-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
-.zap-panel label { display: grid; gap: .25rem; }
 .zap-pr { display: block; overflow-wrap: anywhere; word-break: break-all; max-height: 6rem; overflow: auto; font-size: .75rem; }
 .zap-total { font-size: .85rem; }
 
@@ -660,12 +658,7 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 .drawer-logout, .drawer-logout .icon, .drawer-logout:hover, html[data-kbd] .drawer-logout:focus-visible { color: var(--sheet-danger); }
 
 /* Panneau de zap (intégré à la note) : même style de bloc */
-.zap-panel { border: 1px solid var(--sheet-edge); border-radius: 22px; background: var(--sheet-solid); }
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) { .zap-panel { background: var(--sheet-bg); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); } }
 .drawer-close { min-height: 32px; min-width: 32px; padding: 0; border: 0; border-radius: 999px; background: rgb(0 0 0 / .4); color: #fff; }
-.zap-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
-.zap-head h3 { margin: 0; }
-.zap-x { min-height: 32px; min-width: 32px; padding: 0; border: 0; border-radius: 999px; background: var(--sheet-hover); color: var(--ink); }
 
 /* Fenêtres : en haut de l'écran, marge de 10 px à gauche, à droite et en haut, 4 coins arrondis */
 .note-menu, .stats-dialog, .compose-dialog {
@@ -1071,25 +1064,26 @@ button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset:
 /* ============================================================================
    BOUTONS DES FENÊTRES LIQUID : deux règles communes (existantes et à venir)
    Périmètre : .note-menu (dont listes, relais, connexion, réglages, confirmations),
-   .stats-dialog, .compose-dialog et .zap-panel. Les boutons de l'en-tête (retour, fermer) gardent leur style propre.
+   .stats-dialog, .compose-dialog et . Les boutons de l'en-tête (retour, fermer) gardent leur style propre.
    A. Bouton d'action de fenêtre : .btn (pilule 36 px, largeur du contenu) ; .btn-primary = action principale, pleine ;
       les autres sont en contour fin. Plusieurs boutons : alignés à droite, le secondaire à gauche du principal.
    B. Bouton de ligne de liste : .btn-row (pilule 26 px, texte .75 rem, 64 px minimum) ; .btn-row-fill = action positive
       (Suivre), pleine ; les autres (Retirer, Flux…) sont en contour fin.
    ============================================================================ */
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn { width: auto; min-height: 36px; padding: 0 16px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font-size: 1rem; font-weight: 400; justify-content: center; text-align: center; white-space: nowrap; }
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn.btn-primary { background: var(--ink); border-color: transparent; color: var(--on-ink); }
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn:disabled { opacity: .5; cursor: default; }
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn-row { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 64px; min-height: 26px; padding: 0 10px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .75rem; cursor: pointer; }
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn-row.btn-row-fill { background: var(--ink); border-color: transparent; color: var(--on-ink); }
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) .btn-row:disabled { opacity: .5; cursor: default; }
+:is(.note-menu, .stats-dialog, .compose-dialog) .btn { width: auto; min-height: 36px; padding: 0 16px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font-size: 1rem; font-weight: 400; justify-content: center; text-align: center; white-space: nowrap; }
+:is(.note-menu, .stats-dialog, .compose-dialog) .btn.btn-primary { background: var(--ink); border-color: transparent; color: var(--on-ink); }
+:is(.note-menu, .stats-dialog, .compose-dialog) .btn:disabled { opacity: .5; cursor: default; }
+:is(.note-menu, .stats-dialog, .compose-dialog) .btn-row { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 64px; min-height: 26px; padding: 0 10px; border: 1px solid var(--sheet-edge-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .75rem; cursor: pointer; }
+:is(.note-menu, .stats-dialog, .compose-dialog) .btn-row.btn-row-fill { background: var(--ink); border-color: transparent; color: var(--on-ink); }
+:is(.note-menu, .stats-dialog, .compose-dialog) .btn-row:disabled { opacity: .5; cursor: default; }
 /* exceptions : bouton de fermeture du panneau de zap, pastilles de montants */
-.zap-panel .zap-x { min-height: 32px; min-width: 32px; padding: 0; border: 0; background: var(--sheet-hover); }
-.zap-panel .zap-chips .btn { min-height: 32px; padding: 0 12px; font-size: .85rem; }
+.zap-window .zap-chips .btn { min-height: 32px; padding: 0 12px; font-size: .85rem; }
+.zap-window .zap-form label { display: grid; gap: var(--lq-gap-after); }
+.zap-window .zap-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 /* disposition */
 .confirm-actions, .nc-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 /* un bouton seul sous son texte ou son champ : à gauche, à la largeur de son contenu (jamais étiré par la grille) */
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) :is(.login-page, .login-field, .login-stack, .nc-body, .zap-panel, .nm-page) > .btn { justify-self: start; align-self: flex-start; }
+:is(.note-menu, .stats-dialog, .compose-dialog) :is(.login-page, .login-field, .login-stack, .nc-body, .nm-page) > .btn { justify-self: start; align-self: flex-start; }
 
 /* Titres principaux des fenêtres Liquid : dégradé Libestria (--grad-title, selon le thème) */
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
@@ -1107,8 +1101,8 @@ button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset:
 /* image avec dimensions annoncées : la hauteur suit le rapport largeur/hauteur (place réservée avant le chargement) */
 .note-img { height: auto; }
 /* placement d'un bouton seul dans une fenêtre : centré (.btn-center) ou aligné sur le bord droit du champ (.btn-end) */
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) :is(.login-page, .login-field, .login-stack, .nc-body, .nm-page) > .btn.btn-center { justify-self: center; align-self: center; }
-:is(.note-menu, .stats-dialog, .compose-dialog, .zap-panel) :is(.login-page, .login-field, .login-stack, .nc-body, .nm-page) > .btn.btn-end { justify-self: end; margin-left: auto; }
+:is(.note-menu, .stats-dialog, .compose-dialog) :is(.login-page, .login-field, .login-stack, .nc-body, .nm-page) > .btn.btn-center { justify-self: center; align-self: center; }
+:is(.note-menu, .stats-dialog, .compose-dialog) :is(.login-page, .login-field, .login-stack, .nc-body, .nm-page) > .btn.btn-end { justify-self: end; margin-left: auto; }
 
 /* Barre d'actions : 4 px sous le corps de la note (le corps laisse 8 px) ; collée aux statistiques dans la note ouverte */
 .note-body + .note-actions { margin-top: -4px; }
@@ -1352,7 +1346,7 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .note-context.list-date[hidden] { display: none; }
 .note-context.search-count { color: var(--ink); margin-top: 20px; font-size: .92rem; }
 .notif-reaction, .notif-reply { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; }
-.notif-rx-head { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: .92rem; color: var(--ink); }
+.notif-rx-head { display: flex; align-items: center; gap: .5rem; margin: 0; padding-left: 18px; font-size: .92rem; color: var(--ink); }   /* icône à 23 px du bord, comme « en réponse » / « a reposté » du flux (centrée sur la verticale d'un avatar de note) */
 .notif-rx-head > .icon { flex: none; }
 .notif-rx-list { display: flex; flex-direction: column; gap: 12px; }
 .notif-acct { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
