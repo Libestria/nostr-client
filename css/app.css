@@ -314,13 +314,24 @@ input[type="text"] {
 .status.warn { border-inline-start: 3px solid var(--focus); padding-inline-start: .5rem; }
 
 /* Zaps */
-.zap-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.zap-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .zap-pr { display: block; overflow-wrap: anywhere; word-break: break-all; max-height: 6rem; overflow: auto; font-size: .75rem; }
 .zap-total { font-size: .85rem; }
 
 .wallet { display: grid; gap: .5rem; margin-top: 1.5rem; }
 .wallet label, .zap-unlock label { display: grid; gap: .25rem; }
 .zap-unlock { display: grid; gap: .5rem; }
+.wallet-card { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--border, currentColor); border-radius: 12px; }
+.wallet-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; }
+.wallet-badge { font-size: .75rem; padding: .05rem .5rem; border-radius: 999px; background: var(--ink); color: var(--on-ink); }
+.wallet-meta { margin: 0; overflow-wrap: anywhere; }
+.wallet-line { margin: 0; font-size: .9rem; }
+.wallet-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.wallet-lock { display: grid; gap: .5rem; }
+.wallet-add { display: grid; gap: .5rem; }
+.wallet-add summary { cursor: pointer; font-weight: 600; padding: .35rem 0; }
+.zap-confirm { display: grid; gap: .75rem; padding: .75rem; border: 1px solid var(--border, currentColor); border-radius: 12px; }
+.zap-confirm-text { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 
 /* Sourdine */
 .mute { display: grid; gap: .5rem; margin-top: 1.5rem; }
@@ -1077,9 +1088,26 @@ button.hashtag:focus-visible { outline: 2px solid var(--accent); outline-offset:
 :is(.note-menu, .stats-dialog, .compose-dialog) .btn-row.btn-row-fill { background: var(--ink); border-color: transparent; color: var(--on-ink); }
 :is(.note-menu, .stats-dialog, .compose-dialog) .btn-row:disabled { opacity: .5; cursor: default; }
 /* exceptions : bouton de fermeture du panneau de zap, pastilles de montants */
-.zap-window .zap-chips .btn { min-height: 32px; padding: 0 12px; font-size: .85rem; }
-.zap-window .zap-form label { display: grid; gap: var(--lq-gap-after); }
-.zap-window .zap-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.zap-window .zap-who { display: flex; align-items: center; gap: 12px; }
+.zap-window .zap-id { display: grid; gap: 2px; min-width: 0; }
+.zap-window .zap-name { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.zap-window .zap-ln { display: flex; align-items: flex-start; gap: 4px; font-size: .8125rem; color: var(--muted); overflow-wrap: anywhere; }
+.zap-window .zap-ln[hidden] { display: none; }
+.zap-window .zap-ln .icon { flex: none; margin-top: 2px; color: var(--ink); }
+.zap-window .zap-quote { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--sheet-sep); border-radius: 12px; }
+.zap-window .zap-quote-text { display: -webkit-box; flex: 1; min-width: 0; font-size: .8125rem; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.zap-window .zap-thumb { width: 48px; height: 48px; flex: none; border-radius: 8px; object-fit: cover; background: var(--rule); }
+.zap-window .zap-chips .btn { width: 100%; min-height: 34px; padding: 0; font-size: .9rem; }
+.zap-window .zap-chips .btn.zap-chip-on { background: var(--ink); border-color: transparent; color: var(--on-ink); font-weight: 600; }
+.zap-window .zap-block { display: grid; gap: var(--lq-gap-after); }
+.zap-window .zap-block[hidden] { display: none; }
+.zap-window .zap-label { font-size: 1rem; font-weight: 600; line-height: 1.5; color: var(--label-color); }
+.zap-window .zap-form textarea { resize: none; overflow-y: auto; box-sizing: border-box; width: 100%; min-height: 0; line-height: 1.4; }   /* 2 lignes, hauteur fixe : au-delà, la zone défile */
+.zap-window .zap-count { justify-self: end; font-size: .8rem; color: var(--muted); }
+.zap-window .zap-count.zap-count-warn { color: var(--warn); }
+.zap-window .zap-count.zap-count-max { color: var(--danger); }
+.zap-window .zap-send { display: inline-flex; align-items: center; gap: 6px; }
+.zap-window .zap-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; }
 /* disposition */
 .confirm-actions, .nc-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 /* un bouton seul sous son texte ou son champ : à gauche, à la largeur de son contenu (jamais étiré par la grille) */
