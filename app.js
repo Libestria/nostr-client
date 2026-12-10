@@ -3661,10 +3661,14 @@ var nip47_exports = {};
 __export(nip47_exports, {
   NwcError: () => NwcError,
   checkInfo: () => checkInfo,
+  parseBalance: () => parseBalance,
+  parseBudget: () => parseBudget,
   parseConnection: () => parseConnection,
   parseInfo: () => parseInfo,
   parseResponse: () => parseResponse,
+  parseWalletInfo: () => parseWalletInfo,
   payRequestPlain: () => payRequestPlain,
+  requestPlain: () => requestPlain,
   payRequestTemplate: () => payRequestTemplate,
   responseMatches: () => responseMatches
 });
@@ -3692,12 +3696,15 @@ function parseInfo(event) {
   const enc2 = event.tags?.find((t2) => t2[0] === "encryption")?.[1];
   return { methods, encryption: enc2 ? enc2.split(/\s+/) : ["nip04"] };
 }
-function checkInfo(info) {
+function checkInfo(info, method = "pay_invoice") {
   if (!info) return;
   if (!info.encryption.includes("nip44_v2")) throw new NwcError("NWC_ENCRYPTION");
-  if (info.methods.length && !info.methods.includes("pay_invoice")) throw new NwcError("NWC_UNSUPPORTED");
+  if (info.methods.length && !info.methods.includes(method)) throw new NwcError("NWC_UNSUPPORTED");
 }
-function parseResponse(plain) {
+function requestPlain(method, params = {}) {
+  return JSON.stringify({ method, params });
+}
+function parseResponse(plain, type = "pay_invoice") {
   let r;
   try {
     r = JSON.parse(plain);
@@ -3705,18 +3712,59 @@ function parseResponse(plain) {
     throw new NwcError("NWC_ERROR");
   }
   if (!r || typeof r !== "object") throw new NwcError("NWC_ERROR");
-  if (r.error) throw new NwcError("NWC_REFUSED", `${String(r.error.code ?? "").slice(0, 40)} ${String(r.error.message ?? "").slice(0, 160)}`.trim());
-  if (r.result_type !== "pay_invoice" || !r.result || typeof r.result.preimage !== "string") throw new NwcError("NWC_ERROR");
-  return { preimage: r.result.preimage };
+  if (r.error) {
+    const code = String(r.error.code ?? "").slice(0, 40);
+    const detail = `${code} ${String(r.error.message ?? "").slice(0, 160)}`.trim();
+    throw new NwcError(ERROR_CODES[code] ?? "NWC_REFUSED", detail);
+  }
+  if (r.result_type !== type || !r.result || typeof r.result !== "object") throw new NwcError("NWC_ERROR");
+  if (type === "pay_invoice") {
+    if (typeof r.result.preimage !== "string") throw new NwcError("NWC_ERROR");
+    return { preimage: r.result.preimage };
+  }
+  return r.result;
+}
+function wholeSats(msats) {
+  const n = Number(msats);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n / 1e3) : null;
+}
+function cleanTime(v) {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 1e9 && n < 4e9 ? n : null;
+}
+function parseWalletInfo(res) {
+  const methods = Array.isArray(res?.methods) ? res.methods.filter((m) => typeof m === "string").map((m) => m.slice(0, 40)).slice(0, 40) : null;
+  return { alias: typeof res?.alias === "string" ? res.alias.slice(0, 60) : "", methods, expiresAt: cleanTime(res?.expires_at ?? res?.expiry) };
+}
+function parseBalance(res) {
+  const sats = wholeSats(res?.balance);
+  if (sats === null) throw new NwcError("NWC_ERROR");
+  return { sats };
+}
+function parseBudget(res) {
+  const total = wholeSats(res?.total_budget);
+  if (total === null || total === 0) return null;
+  const used = wholeSats(res?.used_budget) ?? 0;
+  const period = typeof res?.renewal_period === "string" ? res.renewal_period.slice(0, 12) : "";
+  return { total, used, left: Math.max(0, total - used), period, renewsAt: cleanTime(res?.renews_at), expiresAt: cleanTime(res?.expires_at) };
 }
 function responseMatches(ev, { walletPubkey, clientPubkey, requestId }) {
   return ev?.kind === 23195 && ev.pubkey === walletPubkey && Array.isArray(ev.tags) && ev.tags.some((t2) => t2[0] === "e" && t2[1] === requestId) && ev.tags.some((t2) => t2[0] === "p" && t2[1] === clientPubkey);
 }
-var HEX6410, NwcError;
+var HEX6410, ERROR_CODES, NwcError;
 var init_nip47 = __esm({
   "js/nostr/nip47.js"() {
     init_relayurl();
     HEX6410 = /^[0-9a-f]{64}$/;
+    ERROR_CODES = {
+      QUOTA_EXCEEDED: "NWC_QUOTA",
+      INSUFFICIENT_BALANCE: "NWC_BALANCE",
+      RESTRICTED: "NWC_RESTRICTED",
+      UNAUTHORIZED: "NWC_UNAUTHORIZED",
+      EXPIRED: "NWC_EXPIRED",
+      RATE_LIMITED: "NWC_RATE",
+      NOT_IMPLEMENTED: "NWC_UNSUPPORTED"
+    };
     NwcError = class extends Error {
       constructor(code, detail) {
         super(code);
@@ -4246,7 +4294,7 @@ var nwc_exports = {};
 __export(nwc_exports, {
   nwcExchange: () => nwcExchange
 });
-function nwcExchange({ relay, walletPubkey, clientPubkey, signRequest, onResponse, WS = globalThis.WebSocket, timeout = 6e4, infoWait = 4e3 }) {
+function nwcExchange({ relay, walletPubkey, clientPubkey, signRequest, onResponse, WS = globalThis.WebSocket, timeout = 6e4, infoWait = 4e3, method = "pay_invoice" }) {
   return new Promise((resolve, reject) => {
     let ws, done3 = false, request = null, phase = "info";
     const timers = [];
@@ -4303,7 +4351,7 @@ function nwcExchange({ relay, walletPubkey, clientPubkey, signRequest, onRespons
       if (!Array.isArray(m)) return;
       if (m[0] === "EVENT" && m[1] === "info" && phase === "info") {
         try {
-          checkInfo(parseInfo(m[2]));
+          checkInfo(parseInfo(m[2]), method);
         } catch (e) {
           return finish2(e);
         }
@@ -6311,43 +6359,142 @@ var init_zap = __esm({
 });
 
 // js/wallet.js
-function walletInfo() {
-  const c = read2();
-  return c ? { walletPubkey: c.walletPubkey, relays: c.relays, lud16: c.lud16, maxSats: c.maxSats } : null;
+function cleanLimit(n) {
+  return Number.isInteger(n) && n > 0 ? Math.min(n, 1e6) : DEFAULT_MAX_SATS;
 }
-async function saveWallet(uri, password, maxSats = DEFAULT_MAX_SATS) {
-  const conn = parseConnection(uri);
-  if (String(password ?? "").length < MIN_PASSWORD) throw new NwcError("WEAK_PASSWORD");
-  const limit = Number.isInteger(maxSats) && maxSats > 0 ? Math.min(maxSats, 1e6) : DEFAULT_MAX_SATS;
-  const blob = await seal(password, conn.secret);
-  localStorage.setItem(KEY4, JSON.stringify({ v: 1, walletPubkey: conn.walletPubkey, relays: conn.relays, lud16: conn.lud16, maxSats: limit, blob }));
-  unlocked = conn.secret;
+function cleanWallet(w) {
+  if (!w || typeof w !== "object" || !/^[\w-]{1,24}$/.test(w.id ?? "") || !w.blob || typeof w.blob !== "object" || !HEX_WALLET.test(w.walletPubkey ?? "")) return null;
+  const relays = (Array.isArray(w.relays) ? w.relays : []).map(normalizeRelayUrl).filter(Boolean).slice(0, 3);
+  if (!relays.length) return null;
+  return { id: w.id, name: String(w.name ?? "").slice(0, 40) || DEFAULT_NAME, walletPubkey: w.walletPubkey, relays, lud16: String(w.lud16 ?? "").slice(0, 120), maxSats: cleanLimit(w.maxSats), blob: w.blob };
 }
-function setMaxSats(n) {
-  const c = read2();
-  if (!c || !Number.isInteger(n) || n < 1) return;
-  c.maxSats = Math.min(n, 1e6);
-  localStorage.setItem(KEY4, JSON.stringify(c));
+function writeWallets(s) {
+  localStorage.setItem(KEY_NWC2, JSON.stringify({ v: 2, def: s.def, wallets: s.wallets }));
 }
-function removeWallet() {
-  unlocked = null;
+function readWallets() {
   try {
+    const v = JSON.parse(localStorage.getItem(KEY_NWC2));
+    if (v?.v === 2 && Array.isArray(v.wallets)) {
+      const wallets = v.wallets.map(cleanWallet).filter(Boolean).slice(0, MAX_WALLETS);
+      if (wallets.length) return { v: 2, def: wallets.some((w) => w.id === v.def) ? v.def : wallets[0].id, wallets };
+    }
+  } catch {
+  }
+  let old = null;
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY4));
+    old = v?.v === 1 ? cleanWallet({ ...v, id: "w1", name: v.lud16 || DEFAULT_NAME }) : null;
+  } catch {
+  }
+  if (!old) return null;
+  const store = { v: 2, def: old.id, wallets: [old] };
+  try {
+    writeWallets(store);
     localStorage.removeItem(KEY4);
+  } catch {
+  }
+  return store;
+}
+function publicOf(w, def) {
+  return { id: w.id, name: w.name, walletPubkey: w.walletPubkey, relays: w.relays, lud16: w.lud16, maxSats: w.maxSats, isDefault: w.id === def };
+}
+function walletList() {
+  const s = readWallets();
+  return s ? s.wallets.map((w) => publicOf(w, s.def)) : [];
+}
+function walletInfo(id = null) {
+  const s = readWallets();
+  const w = s?.wallets.find((x) => x.id === (id ?? s.def));
+  return w ? publicOf(w, s.def) : null;
+}
+async function checkPassword(store, password) {
+  const pw = String(password ?? "");
+  if (store) {
+    await open2(pw, store.wallets[0].blob);
+    return;
+  }
+  if (pw.length < MIN_PASSWORD) throw new NwcError("WEAK_PASSWORD");
+}
+function pushWallet(store, f) {
+  const s = store ?? { v: 2, def: null, wallets: [] };
+  if (s.wallets.length >= MAX_WALLETS) throw new NwcError("TOO_MANY");
+  const w = cleanWallet({ id: `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: String(f.name ?? "").trim(), walletPubkey: f.walletPubkey, relays: f.relays, lud16: f.lud16, maxSats: f.maxSats, blob: f.blob });
+  if (!w) throw new NwcError("INVALID_URI");
+  s.wallets.push(w);
+  s.def ||= w.id;
+  writeWallets(s);
+  return w;
+}
+async function saveWallet(uri, password, { name = "", maxSats = DEFAULT_MAX_SATS } = {}) {
+  const conn = parseConnection(uri);
+  const store = readWallets();
+  if (store && store.wallets.length >= MAX_WALLETS) throw new NwcError("TOO_MANY");
+  await checkPassword(store, password);
+  const blob = await seal(password, conn.secret);
+  const w = pushWallet(store, { name: name || conn.lud16, walletPubkey: conn.walletPubkey, relays: conn.relays, lud16: conn.lud16, maxSats: cleanLimit(maxSats), blob });
+  unlocked.set(w.id, conn.secret);
+  return w.id;
+}
+function updateWallet(id, change) {
+  const s = readWallets();
+  const w = s?.wallets.find((x) => x.id === id);
+  if (!w) return;
+  change(w, s);
+  writeWallets(s);
+}
+function setMaxSats(id, n) {
+  if (!Number.isInteger(n) || n < 1) return;
+  updateWallet(id, (w) => {
+    w.maxSats = Math.min(n, 1e6);
+  });
+}
+function renameWallet(id, name) {
+  updateWallet(id, (w) => {
+    w.name = String(name ?? "").trim().slice(0, 40) || DEFAULT_NAME;
+  });
+}
+function setDefaultWallet(id) {
+  updateWallet(id, (w, s) => {
+    s.def = w.id;
+  });
+}
+function removeWallet(id) {
+  unlocked.delete(id);
+  const s = readWallets();
+  if (!s) return;
+  s.wallets = s.wallets.filter((w) => w.id !== id);
+  try {
+    if (!s.wallets.length) localStorage.removeItem(KEY_NWC2);
+    else {
+      if (!s.wallets.some((w) => w.id === s.def)) s.def = s.wallets[0].id;
+      writeWallets(s);
+    }
+  } catch {
+  }
+}
+function clearWallets() {
+  unlocked.clear();
+  try {
+    localStorage.removeItem(KEY_NWC2);
+    localStorage.removeItem(KEY4);
+    localStorage.removeItem(KEY_PENDING);
   } catch {
   }
 }
 async function unlock(password) {
-  const c = read2();
-  if (!c) throw new NwcError("NO_WALLET");
-  unlocked = await open2(password, c.blob);
+  const s = readWallets();
+  if (!s) throw new NwcError("NO_WALLET");
+  const first = s.wallets.find((w) => w.id === s.def) ?? s.wallets[0];
+  unlocked.set(first.id, await open2(password, first.blob));
+  await Promise.allSettled(s.wallets.filter((w) => w !== first).map(async (w) => {
+    unlocked.set(w.id, await open2(password, w.blob));
+  }));
 }
-async function payWithWallet(pr, amountSats, { lib: lib2, WS } = {}) {
-  const c = read2();
-  if (!c) throw new NwcError("NO_WALLET");
-  if (!unlocked) throw new NwcError("LOCKED");
-  if (!Number.isInteger(amountSats) || amountSats > c.maxSats) throw new NwcError("AMOUNT_LIMIT", String(c.maxSats));
+async function callWallet(c, method, params, type, { lib: lib2, WS, timeout } = {}) {
+  const secretHex = unlocked.get(c.id);
+  if (!secretHex) throw new NwcError("LOCKED");
   lib2 ||= await import("./vendor/nostr-tools-2.26.0.bundle.js");
-  const sk = hexToBytes(unlocked);
+  const sk = hexToBytes(secretHex);
   const clientPubkey = lib2.getPublicKey(sk);
   const key = lib2.nip44.getConversationKey(sk, c.walletPubkey);
   let last = new NwcError("NWC_RELAY");
@@ -6358,10 +6505,12 @@ async function payWithWallet(pr, amountSats, { lib: lib2, WS } = {}) {
         walletPubkey: c.walletPubkey,
         clientPubkey,
         WS,
-        signRequest: async () => lib2.finalizeEvent(payRequestTemplate(c.walletPubkey, lib2.nip44.encrypt(payRequestPlain(pr), key)), sk),
+        method,
+        ...timeout ? { timeout } : {},
+        signRequest: async () => lib2.finalizeEvent(payRequestTemplate(c.walletPubkey, lib2.nip44.encrypt(requestPlain(method, params), key)), sk),
         onResponse: async (ev, request) => {
           if (!responseMatches(ev, { walletPubkey: c.walletPubkey, clientPubkey, requestId: request.id }) || !lib2.verifyEvent(ev)) throw new Error("ignore");
-          return parseResponse(lib2.nip44.decrypt(ev.content, key));
+          return parseResponse(lib2.nip44.decrypt(ev.content, key), type);
         }
       });
     } catch (e) {
@@ -6371,12 +6520,75 @@ async function payWithWallet(pr, amountSats, { lib: lib2, WS } = {}) {
   }
   throw last;
 }
+async function payWithWallet(pr, amountSats, { id = null, lib: lib2, WS } = {}) {
+  const c = walletInfo(id);
+  if (!c) throw new NwcError("NO_WALLET");
+  if (!unlocked.has(c.id)) throw new NwcError("LOCKED");
+  if (!Number.isInteger(amountSats) || amountSats > c.maxSats) throw new NwcError("AMOUNT_LIMIT", String(c.maxSats));
+  return callWallet(c, "pay_invoice", { invoice: pr }, "pay_invoice", { lib: lib2, WS });
+}
+async function walletStatus(id, { lib: lib2, WS } = {}) {
+  const c = walletInfo(id);
+  if (!c) throw new NwcError("NO_WALLET");
+  if (!unlocked.has(c.id)) throw new NwcError("LOCKED");
+  const one = (method, parse) => callWallet(c, method, {}, method, { lib: lib2, WS, timeout: STATUS_MS }).then((r) => ({ ok: true, value: parse(r) }), (error) => ({ ok: false, error }));
+  const [info, balance, budget] = await Promise.all([one("get_info", parseWalletInfo), one("get_balance", parseBalance), one("get_budget", parseBudget)]);
+  return { info, balance, budget };
+}
+function authBase(base) {
+  let u;
+  try {
+    u = new URL(String(base ?? "").trim());
+  } catch {
+    throw new NwcError("BAD_AUTH_URL");
+  }
+  if (u.protocol !== "https:" || u.username || u.password || !u.hostname.includes(".") || u.hash) throw new NwcError("BAD_AUTH_URL");
+  return u;
+}
+async function beginAuthorization({ base, name = "", password, maxSats = DEFAULT_MAX_SATS, lib: lib2 }) {
+  const u = authBase(base);
+  const store = readWallets();
+  if (store && store.wallets.length >= MAX_WALLETS) throw new NwcError("TOO_MANY");
+  await checkPassword(store, password);
+  lib2 ||= await import("./vendor/nostr-tools-2.26.0.bundle.js");
+  const sk = lib2.generateSecretKey();
+  const secret = bytesToHex(sk);
+  const blob = await seal(password, secret);
+  localStorage.setItem(KEY_PENDING, JSON.stringify({ v: 1, pub: lib2.getPublicKey(sk), blob, name: String(name).trim().slice(0, 40), maxSats: cleanLimit(maxSats), ts: Date.now() }));
+  u.searchParams.set("name", APP_NAME);
+  u.searchParams.set("pubkey", lib2.getPublicKey(sk));
+  u.searchParams.set("return_to", `${location.origin}${location.pathname}`);
+  u.searchParams.set("request_methods", "pay_invoice get_info get_balance get_budget");
+  return u.href;
+}
+function finishAuthorization(search, { now = Date.now() } = {}) {
+  let p = null;
+  try {
+    p = JSON.parse(localStorage.getItem(KEY_PENDING));
+  } catch {
+  }
+  if (!p) return null;
+  if (p.v !== 1 || !p.blob || !(now - p.ts < PENDING_MS)) {
+    try {
+      localStorage.removeItem(KEY_PENDING);
+    } catch {
+    }
+    return null;
+  }
+  const q = new URLSearchParams(search);
+  const walletPubkey = (q.get("pubkey") ?? "").toLowerCase();
+  const relays = q.getAll("relay").map(normalizeRelayUrl).filter(Boolean).slice(0, 3);
+  if (!HEX_WALLET.test(walletPubkey) || !relays.length) return null;
+  localStorage.removeItem(KEY_PENDING);
+  const w = pushWallet(readWallets(), { name: p.name, walletPubkey, relays, lud16: (q.get("lud16") ?? "").slice(0, 120), maxSats: p.maxSats, blob: p.blob });
+  return { id: w.id, name: w.name };
+}
 function initWallet() {
   state.on("session", (s) => {
-    if (!s) removeWallet();
+    if (!s) clearWallets();
   });
 }
-var KEY4, MIN_PASSWORD, DEFAULT_MAX_SATS, unlocked, read2, isUnlocked, lock;
+var KEY4, KEY_NWC2, KEY_PENDING, MIN_PASSWORD, DEFAULT_MAX_SATS, MAX_WALLETS, STATUS_MS, PENDING_MS, APP_NAME, DEFAULT_NAME, HEX_WALLET, unlocked, isUnlocked, lock;
 var init_wallet = __esm({
   "js/wallet.js"() {
     init_state();
@@ -6384,26 +6596,42 @@ var init_wallet = __esm({
     init_vault();
     init_nwc();
     init_nip19();
+    init_relayurl();
     KEY4 = "nostr-client:nwc";
+    KEY_NWC2 = "nostr-client:nwc2";
+    KEY_PENDING = "nostr-client:nwc-pending";
     MIN_PASSWORD = 8;
     DEFAULT_MAX_SATS = 5e3;
-    unlocked = null;
-    read2 = () => {
-      try {
-        const v = JSON.parse(localStorage.getItem(KEY4));
-        return v?.v === 1 && v.blob ? v : null;
-      } catch {
-        return null;
-      }
-    };
-    isUnlocked = () => unlocked !== null;
+    MAX_WALLETS = 5;
+    STATUS_MS = 15e3;
+    PENDING_MS = 60 * 60 * 1e3;
+    APP_NAME = "Libestria Nostr";
+    DEFAULT_NAME = "Portefeuille";
+    HEX_WALLET = /^[0-9a-f]{64}$/;
+    unlocked = /* @__PURE__ */ new Map();
+    isUnlocked = (id = null) => id ? unlocked.has(id) : unlocked.size > 0;
     lock = () => {
-      unlocked = null;
+      unlocked.clear();
     };
   }
 });
 
 // js/ui/zap.js
+function zapQuote(ev) {
+  const raw = String(ev.content ?? "").slice(0, 5e3);
+  const text2 = raw.replace(/nostr:\S+/g, "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim().slice(0, 280);
+  const media = !!state.get("settings")?.loadMedia && !saveData();
+  const url = media ? tokenizeContent(raw).find((tk) => tk.type === "link" && tk.image && /^https:/i.test(tk.url))?.url : null;
+  if (!text2 && !url) return null;
+  const kids = [];
+  if (text2) kids.push(el("span", { class: "zap-quote-text" }, text2));
+  if (url) {
+    const img = el("img", { class: "zap-thumb", src: url, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
+    img.addEventListener("error", () => img.remove());
+    kids.push(img);
+  }
+  return el("div", { class: "zap-quote" }, ...kids);
+}
 function openZap({ recipient, event, opener = null, onClose = null }) {
   requestProfile(recipient);
   let dlg = null;
@@ -6411,20 +6639,38 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
   const status = el("p", { class: "compose-result", role: "status" });
   let info = null, amount = 21, busy2 = false, lud16 = null;
   const amountInput = el("input", { type: "number", min: 1, max: MAX_SATS, step: 1, value: "21", inputmode: "numeric", id: `zap-amt-${Math.random().toString(36).slice(2, 7)}` });
-  const comment = el("input", { type: "text", maxlength: 200, autocomplete: "off", "aria-label": t("zap.comment") });
+  const commentId = `zap-msg-${Math.random().toString(36).slice(2, 7)}`;
+  const comment = el("textarea", { rows: 2, maxlength: 200, autocomplete: "off", id: commentId });
+  const count = el("span", { class: "zap-count", "aria-hidden": "true" });
+  const paintCount = () => {
+    const n = comment.value.length, max = comment.maxLength;
+    count.textContent = `${n} / ${max}`;
+    count.classList.toggle("zap-count-warn", n >= max * 0.9 && n < max);
+    count.classList.toggle("zap-count-max", n >= max);
+  };
+  comment.addEventListener("input", paintCount);
+  const commentBlock = el("div", { class: "zap-block", hidden: true }, el("label", { for: commentId, class: "zap-label" }, t("zap.comment")), comment, count);
+  const markChips = () => chips.forEach((b, i) => {
+    const on = amountInput.value !== "" && Number(amountInput.value) === PRESETS[i];
+    b.classList.toggle("zap-chip-on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
   const chips = PRESETS.map((n) => {
-    const b = el("button", { type: "button", class: "btn btn-small" }, formatSats(n));
+    const b = el("button", { type: "button", class: "btn btn-small", "aria-pressed": "false" }, formatSats(n));
     b.addEventListener("click", () => {
       amountInput.value = String(n);
       amount = n;
+      markChips();
     });
     return b;
   });
-  const send = el("button", { type: "submit", class: "btn btn-primary" }, t("zap.send"));
+  const send = el("button", { type: "submit", class: "btn btn-primary zap-send" }, icon("zap", 16), t("zap.send"));
   const invoiceBox = el("div", { class: "zap-invoice" });
   amountInput.addEventListener("input", () => {
     amount = Number(amountInput.value);
+    markChips();
   });
+  markChips();
   const cancel = el("button", { type: "button", class: "btn btn-small" }, t("zap.cancel"));
   cancel.addEventListener("click", () => dlg?.close());
   const load = async () => {
@@ -6440,15 +6686,29 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
       setStatus(status, "", "info");
       amountInput.min = Math.ceil(info.min / 1e3);
       amountInput.max = Math.min(MAX_SATS, Math.floor(info.max / 1e3));
-      comment.hidden = !info.commentAllowed;
+      commentBlock.hidden = !info.commentAllowed;
       comment.maxLength = info.commentAllowed || 0;
+      paintCount();
       send.disabled = false;
     } catch (e) {
       setStatus(status, errMsg(e), "error");
       send.disabled = true;
     }
   };
+  const nameNode = el("strong", { class: "zap-name" }, shortNpub(recipient));
+  const lnText = el("span", {});
+  const lnNode = el("div", { class: "zap-ln", hidden: true }, icon("zap", 16), lnText);
+  const avNode = avatarNode(recipient);
+  const paintWho = () => {
+    const p = getCached(recipient);
+    nameNode.textContent = p?.displayName || p?.name || shortNpub(recipient);
+    fillAvatar(avNode);
+    lnText.textContent = p?.lud16 ?? "";
+    lnNode.hidden = !p?.lud16;
+  };
+  paintWho();
   const stop = onProfiles(() => {
+    paintWho();
     if (!info && getCached(recipient)?.lud16 && !busy2) load();
   });
   send.disabled = true;
@@ -6469,38 +6729,64 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
     }
     invoiceBox.replaceChildren(...nodes);
   };
-  const payNwc = async (pr, sats) => {
-    if (!isUnlocked()) {
-      const pw = el("input", { type: "password", autocomplete: "current-password", "aria-label": t("nwc.password") });
-      const go = el("button", { type: "button", class: "btn btn-primary" }, t("nwc.unlockpay"));
-      const row = el("div", { class: "zap-unlock" }, el("label", {}, t("nwc.password"), pw), go);
-      invoiceBox.replaceChildren(row);
-      setStatus(status, t("nwc.locked"), "info");
-      go.addEventListener("click", async () => {
-        go.disabled = true;
-        try {
-          await unlock(pw.value);
-          pw.value = "";
-          row.remove();
-          await payNwc(pr, sats);
-        } catch (err) {
-          setStatus(status, nwcErrMsg(err), "error");
-          go.disabled = false;
-        }
-      });
-      return;
-    }
-    setStatus(status, t("nwc.paying"), "info");
-    try {
-      await payWithWallet(pr, sats);
-      setStatus(status, t("zap.paid", { n: formatSats(sats) }), "ok");
-      invoiceBox.replaceChildren();
-      if (event) refreshZaps(event.id);
-    } catch (err) {
-      setStatus(status, nwcErrMsg(err), "error");
+  const payNwc = (pr, sats) => new Promise((resolve) => {
+    const w = walletInfo();
+    if (sats > w.maxSats) {
+      setStatus(status, nwcErrMsg(new NwcError("AMOUNT_LIMIT", String(w.maxSats))), "error");
       showInvoice(pr);
+      return resolve();
     }
-  };
+    const needPw = !isUnlocked(w.id);
+    const pw = needPw ? el("input", { type: "password", autocomplete: "current-password", id: `zap-pw-${Math.random().toString(36).slice(2, 7)}` }) : null;
+    const ok = el("button", { type: "button", class: "btn btn-primary zap-send" }, icon("zap", 16), t("nwc.confirm.pay"));
+    const no = el("button", { type: "button", class: "btn btn-small" }, t("nwc.confirm.cancel"));
+    const panel = el(
+      "div",
+      { class: "zap-confirm", role: "group", "aria-label": t("nwc.confirm.title") },
+      el("p", { class: "zap-confirm-text" }, t("nwc.confirm.text", { n: formatSats(sats), who: nameNode.textContent, wallet: w.name })),
+      pw ? el("div", { class: "zap-unlock" }, el("label", { for: pw.id }, t("nwc.password")), pw) : null,
+      el("div", { class: "zap-actions" }, no, ok)
+    );
+    invoiceBox.replaceChildren(panel);
+    setStatus(status, "", "info");
+    (pw ?? ok).focus({ preventScroll: true });
+    panel.scrollIntoView?.({ block: "nearest" });
+    no.addEventListener("click", () => {
+      invoiceBox.replaceChildren();
+      setStatus(status, t("nwc.confirm.cancelled"), "info");
+      resolve();
+    });
+    pw?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        ok.click();
+      }
+    });
+    ok.addEventListener("click", async () => {
+      ok.disabled = no.disabled = true;
+      if (pw) pw.disabled = true;
+      try {
+        if (needPw) await unlock(pw.value);
+      } catch (err) {
+        setStatus(status, nwcErrMsg(err), "error");
+        ok.disabled = no.disabled = false;
+        pw.disabled = false;
+        pw.focus();
+        return;
+      }
+      invoiceBox.replaceChildren();
+      setStatus(status, t("nwc.paying"), "info");
+      try {
+        await payWithWallet(pr, sats, { id: w.id });
+        setStatus(status, t("zap.paid", { n: formatSats(sats) }), "ok");
+        if (event) refreshZaps(event.id);
+      } catch (err) {
+        setStatus(status, nwcErrMsg(err), "error");
+        showInvoice(pr);
+      }
+      resolve();
+    });
+  });
   box2.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (busy2 || !info) return;
@@ -6513,7 +6799,7 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
     invoiceBox.replaceChildren();
     setStatus(status, t("zap.invoice"), "info");
     try {
-      const { pr } = await createInvoice({ recipient, lud16, event, amountSats: amount, comment: comment.value });
+      const { pr } = await createInvoice({ recipient, lud16, event, amountSats: amount, comment: comment.value.replace(/[\r\n]+/g, " ") });
       if (walletInfo()) {
         await payNwc(pr, amount);
         busy2 = false;
@@ -6542,10 +6828,11 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
     send.disabled = false;
   });
   box2.append(
-    el("div", { class: "zap-chips" }, ...chips),
-    el("label", {}, t("zap.amount"), amountInput),
-    el("label", {}, t("zap.comment"), comment),
-    el("div", { class: "zap-actions" }, send, " ", cancel),
+    el("div", { class: "zap-who" }, avNode, el("div", { class: "zap-id" }, nameNode, lnNode)),
+    ...event ? [zapQuote(event)].filter(Boolean) : [],
+    el("div", { class: "zap-block" }, el("label", { for: amountInput.id, class: "zap-label" }, t("zap.amount")), el("div", { class: "zap-chips" }, ...chips), amountInput),
+    commentBlock,
+    el("div", { class: "zap-actions" }, cancel, send),
     status,
     invoiceBox
   );
@@ -6564,13 +6851,13 @@ var init_zap2 = __esm({
     init_nip57();
     init_wallet();
     init_common();
-    PRESETS = [21, 100, 500, 1e3, 5e3];
+    PRESETS = [5, 10, 21, 42, 50, 100, 210, 420, 500, 1e3, 2100, 4200];
     BOLT11 = /^ln(?:bc|tbs|tb|bcrt)[0-9a-z]+$/i;
     nwcErrMsg = (e) => {
       const code = e?.code;
-      const known = ["INVALID_URI", "NO_RELAY", "NO_SECRET", "WEAK_PASSWORD", "BAD_PASSWORD", "LOCKED", "AMOUNT_LIMIT", "NWC_ENCRYPTION", "NWC_UNSUPPORTED", "NWC_TIMEOUT", "NWC_RELAY", "NWC_REFUSED", "NWC_ERROR", "NO_WALLET"];
+      const known = ["INVALID_URI", "NO_RELAY", "NO_SECRET", "WEAK_PASSWORD", "BAD_PASSWORD", "LOCKED", "AMOUNT_LIMIT", "NWC_ENCRYPTION", "NWC_UNSUPPORTED", "NWC_TIMEOUT", "NWC_RELAY", "NWC_REFUSED", "NWC_ERROR", "NO_WALLET", "NWC_QUOTA", "NWC_BALANCE", "NWC_RESTRICTED", "NWC_UNAUTHORIZED", "NWC_EXPIRED", "NWC_RATE", "TOO_MANY", "BAD_AUTH_URL"];
       const base = t(`nwc.error.${known.includes(code) ? code : "GENERIC"}`, { n: e?.detail ?? "" });
-      return code === "NWC_REFUSED" && e.detail ? `${base} (${e.detail})` : base;
+      return ["NWC_REFUSED", "NWC_RESTRICTED"].includes(code) && e.detail ? `${base} (${e.detail})` : base;
     };
     errMsg = (e) => {
       const code = e?.code ?? e?.message;
@@ -10956,65 +11243,166 @@ function walletSection() {
     msg.className = kind2 ? `status status-${kind2}` : "status";
     msg.textContent = text2;
   };
-  const draw = () => {
-    const info = walletInfo();
-    const kids = [el("p", { class: "hint" }, t("nwc.hint"))];
-    if (info) {
-      const limit = el("input", { type: "number", id: "nwc-limit", min: 1, max: 1e6, value: String(info.maxSats), inputmode: "numeric", "aria-label": t("nwc.limit") });
-      limit.addEventListener("change", () => {
-        setMaxSats(Number(limit.value));
-        say(t("settings.saved"), "ok");
-      });
-      const off = el("button", { type: "button", class: "btn" }, t("nwc.remove"));
-      off.addEventListener("click", () => {
-        removeWallet();
-        say(t("nwc.removed"), "ok");
+  const day = (ts) => new Date(ts * 1e3).toLocaleDateString(currentLang || void 0, { dateStyle: "medium" });
+  const statusNodes = (st) => {
+    const out = [];
+    const line = (text2, warn = false) => out.push(el("p", { class: warn ? "wallet-line status-warn" : "wallet-line" }, text2));
+    if (!st.info.ok && !st.balance.ok && !st.budget.ok) {
+      line(nwcErrMsg(st.info.error), true);
+      return out;
+    }
+    const lost = [st.info, st.balance, st.budget].find((r) => !r.ok && ["NWC_UNAUTHORIZED", "NWC_EXPIRED"].includes(r.error?.code));
+    if (lost) line(nwcErrMsg(lost.error), true);
+    if (st.info.ok) {
+      const { alias, methods, expiresAt } = st.info.value;
+      if (alias) line(t("nwc.st.alias", { n: alias }));
+      if (methods && !methods.includes("pay_invoice")) line(t("nwc.st.nopay"), true);
+      if (expiresAt) line(t("nwc.st.expires", { d: day(expiresAt) }));
+    }
+    if (st.balance.ok) line(t("nwc.st.balance", { n: formatSats(st.balance.value.sats) }));
+    if (st.budget.ok && st.budget.value) {
+      const b = st.budget.value;
+      const period = ["daily", "weekly", "monthly", "yearly"].includes(b.period) ? ` (${t(`nwc.period.${b.period}`)})` : "";
+      line(t("nwc.st.budget", { left: formatSats(b.left), total: formatSats(b.total) }) + period + (b.renewsAt ? ` \xB7 ${t("nwc.st.renews", { d: day(b.renewsAt) })}` : ""));
+      if (b.expiresAt && !(st.info.ok && st.info.value.expiresAt)) line(t("nwc.st.expires", { d: day(b.expiresAt) }));
+    }
+    if (!out.length) line(t("nwc.st.none"));
+    return out;
+  };
+  const card = (w, many) => {
+    const nameId = `nwc-name-${w.id}`, limitId = `nwc-limit-${w.id}`;
+    const name = el("input", { type: "text", id: nameId, maxlength: 40, value: w.name, autocomplete: "off" });
+    name.addEventListener("change", () => {
+      renameWallet(w.id, name.value);
+      say(t("settings.saved"), "ok");
+      draw();
+    });
+    const limit = el("input", { type: "number", id: limitId, min: 1, max: 1e6, value: String(w.maxSats), inputmode: "numeric" });
+    limit.addEventListener("change", () => {
+      setMaxSats(w.id, Number(limit.value));
+      say(t("settings.saved"), "ok");
+    });
+    const box2 = el("div", { class: "wallet-status", "aria-live": "polite" });
+    const refresh = el("button", { type: "button", class: "btn btn-small" }, t("nwc.refresh"));
+    refresh.addEventListener("click", async () => {
+      if (!isUnlocked(w.id)) {
+        box2.replaceChildren(el("p", { class: "wallet-line status-warn" }, t("nwc.error.LOCKED")));
+        return;
+      }
+      refresh.disabled = true;
+      box2.replaceChildren(el("p", { class: "wallet-line" }, t("nwc.st.loading")));
+      try {
+        box2.replaceChildren(...statusNodes(await walletStatus(w.id)));
+      } catch (err) {
+        box2.replaceChildren(el("p", { class: "wallet-line status-warn" }, nwcErrMsg(err)));
+      }
+      refresh.disabled = false;
+    });
+    const off = el("button", { type: "button", class: "btn btn-small" }, t("nwc.remove"));
+    off.addEventListener("click", () => {
+      removeWallet(w.id);
+      say(t("nwc.removed"), "ok");
+      draw();
+    });
+    const actions = [refresh];
+    if (!w.isDefault) {
+      const def = el("button", { type: "button", class: "btn btn-small" }, t("nwc.makedefault"));
+      def.addEventListener("click", () => {
+        setDefaultWallet(w.id);
+        say(t("nwc.defaultset", { n: w.name }), "ok");
         draw();
       });
-      kids.push(
-        el("p", {}, el("strong", {}, t("nwc.connected")), ` ${shortNpub(info.walletPubkey)} \xB7 ${info.relays[0].replace(/^wss:\/\//, "")}${info.lud16 ? ` \xB7 ${info.lud16}` : ""}`),
-        el("p", { class: "ident" }, isUnlocked() ? t("nwc.unlocked") : t("nwc.locked.state")),
-        el("div", { class: "field" }, el("label", { for: "nwc-limit" }, t("nwc.limit")), limit)
-      );
-      if (isUnlocked()) {
-        const lk = el("button", { type: "button", class: "btn btn-small" }, t("nwc.lock"));
-        lk.addEventListener("click", () => {
-          lock();
-          draw();
-        });
-        kids.push(el("p", {}, lk));
-      }
-      kids.push(el("p", {}, off));
-    } else {
-      const uri = el("input", { type: "password", id: "nwc-uri", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
-      const pw = el("input", { type: "password", id: "nwc-pw", autocomplete: "new-password" });
-      const limit = el("input", { type: "number", id: "nwc-limit", min: 1, max: 1e6, value: String(DEFAULT_MAX_SATS), inputmode: "numeric" });
-      const go = el("button", { type: "submit", class: "btn btn-primary" }, t("nwc.save"));
-      const form = el(
-        "form",
-        { class: "form" },
-        el("div", { class: "field" }, el("label", { for: "nwc-uri" }, t("nwc.uri")), uri),
-        el("div", { class: "field" }, el("label", { for: "nwc-pw" }, t("nwc.newpassword")), pw),
-        el("div", { class: "field" }, el("label", { for: "nwc-limit" }, t("nwc.limit")), limit),
-        go
-      );
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        go.disabled = true;
-        say("");
-        try {
-          await saveWallet(uri.value, pw.value, Number(limit.value));
-          uri.value = "";
-          pw.value = "";
-          say(t("nwc.saved"), "ok");
-          draw();
-        } catch (err) {
-          say(nwcErrMsg(err), "error");
-          go.disabled = false;
-        }
-      });
-      kids.push(form);
+      actions.unshift(def);
     }
+    actions.push(off);
+    return el(
+      "div",
+      { class: "wallet-card" },
+      el("p", { class: "wallet-head" }, el("strong", {}, w.name), w.isDefault && many ? el("span", { class: "wallet-badge" }, t("nwc.default")) : null),
+      el("p", { class: "hint wallet-meta" }, `${shortNpub(w.walletPubkey)} \xB7 ${w.relays[0].replace(/^wss:\/\//, "")}${w.lud16 ? ` \xB7 ${w.lud16}` : ""}`),
+      el("div", { class: "field" }, el("label", { for: nameId }, t("nwc.name")), name),
+      el("div", { class: "field" }, el("label", { for: limitId }, t("nwc.limit")), limit),
+      box2,
+      el("div", { class: "wallet-actions" }, ...actions)
+    );
+  };
+  const lockBlock = () => {
+    if (isUnlocked()) {
+      const lk = el("button", { type: "button", class: "btn btn-small" }, t("nwc.lock"));
+      lk.addEventListener("click", () => {
+        lock();
+        draw();
+      });
+      return el("div", { class: "wallet-lock" }, el("p", { class: "ident" }, t("nwc.unlocked")), lk);
+    }
+    const pw = el("input", { type: "password", id: "nwc-unlock", autocomplete: "current-password" });
+    const go = el("button", { type: "submit", class: "btn btn-primary btn-small" }, t("nwc.unlock"));
+    const form = el("form", { class: "wallet-lock" }, el("p", { class: "ident" }, t("nwc.locked.state")), el("div", { class: "field" }, el("label", { for: "nwc-unlock" }, t("nwc.password")), pw), go);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      go.disabled = true;
+      try {
+        await unlock(pw.value);
+        say(t("nwc.unlocked"), "ok");
+        draw();
+      } catch (err) {
+        say(nwcErrMsg(err), "error");
+        go.disabled = false;
+      }
+    });
+    return form;
+  };
+  const addForms = (list) => {
+    const existing = list.length > 0;
+    const pwLabel = existing ? t("nwc.samepassword") : t("nwc.newpassword");
+    const pwAuto = existing ? "current-password" : "new-password";
+    const field = (id, label, input) => el("div", { class: "field" }, el("label", { for: id }, label), input);
+    const run = (go, fn) => async (e) => {
+      e.preventDefault();
+      go.disabled = true;
+      say("");
+      try {
+        await fn();
+      } catch (err) {
+        say(nwcErrMsg(err), "error");
+        go.disabled = false;
+      }
+    };
+    const aName = el("input", { type: "text", id: "nwc-a-name", maxlength: 40, autocomplete: "off" });
+    const aBase = el("input", { type: "url", id: "nwc-a-base", value: "https://nwc.getalby.com/apps/new", autocapitalize: "off", spellcheck: "false" });
+    const aPw = el("input", { type: "password", id: "nwc-a-pw", autocomplete: pwAuto });
+    const aLimit = el("input", { type: "number", id: "nwc-a-limit", min: 1, max: 1e6, value: String(DEFAULT_MAX_SATS), inputmode: "numeric" });
+    const aGo = el("button", { type: "submit", class: "btn btn-primary" }, t("nwc.authorize"));
+    const aForm = el("form", { class: "form" }, el("p", { class: "hint" }, t("nwc.authorize.hint")), field("nwc-a-name", t("nwc.name"), aName), field("nwc-a-base", t("nwc.authurl"), aBase), field("nwc-a-pw", pwLabel, aPw), field("nwc-a-limit", t("nwc.limit"), aLimit), aGo);
+    aForm.addEventListener("submit", run(aGo, async () => {
+      const url = await beginAuthorization({ base: aBase.value, name: aName.value, password: aPw.value, maxSats: Number(aLimit.value) });
+      location.assign(url);
+    }));
+    const pName = el("input", { type: "text", id: "nwc-p-name", maxlength: 40, autocomplete: "off" });
+    const pUri = el("input", { type: "password", id: "nwc-uri", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+    const pPw = el("input", { type: "password", id: "nwc-pw", autocomplete: pwAuto });
+    const pLimit = el("input", { type: "number", id: "nwc-limit", min: 1, max: 1e6, value: String(DEFAULT_MAX_SATS), inputmode: "numeric" });
+    const pGo = el("button", { type: "submit", class: "btn btn-primary" }, t("nwc.save"));
+    const pForm = el("form", { class: "form" }, field("nwc-p-name", t("nwc.name"), pName), field("nwc-uri", t("nwc.uri"), pUri), field("nwc-pw", pwLabel, pPw), field("nwc-limit", t("nwc.limit"), pLimit), pGo);
+    pForm.addEventListener("submit", run(pGo, async () => {
+      await saveWallet(pUri.value, pPw.value, { name: pName.value, maxSats: Number(pLimit.value) });
+      say(t("nwc.saved"), "ok");
+      draw();
+    }));
+    return el(
+      "div",
+      { class: "wallet-add" },
+      el("details", { open: !existing }, el("summary", {}, t("nwc.add.authorize")), aForm),
+      el("details", {}, el("summary", {}, t("nwc.add.paste")), pForm)
+    );
+  };
+  const draw = () => {
+    const list = walletList();
+    const kids = [el("p", { class: "hint" }, t("nwc.hint"))];
+    if (list.length) {
+      kids.push(lockBlock(), ...list.map((w) => card(w, list.length > 1)));
+    }
+    kids.push(list.length >= MAX_WALLETS ? el("p", { class: "hint" }, t("nwc.max", { n: MAX_WALLETS })) : addForms(list));
     node.replaceChildren(...kids, msg);
   };
   draw();
@@ -14127,6 +14515,12 @@ async function boot() {
   const settings = loadSettings();
   state.set("settings", settings);
   state.set("session", loadSession());
+  let walletAdded = null;
+  try {
+    walletAdded = finishAuthorization(location.search);
+  } catch {
+  }
+  if (walletAdded) history.replaceState(null, "", location.pathname + location.hash);
   restoreRemoteSession();
   pool.onVerified = putEvent;
   pool.signer = (tpl) => getSigner()?.signEvent(tpl) ?? null;
@@ -14236,6 +14630,10 @@ async function boot() {
   });
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   render();
+  if (walletAdded) {
+    toast(t("nwc.added", { n: walletAdded.name }), { kind: "ok" });
+    if (state.get("session")) openSettings(["wallet"]);
+  }
 }
 var routes, main, renderId, currentLang, cleanup, OPEN_ROUTES;
 var init_main = __esm({
