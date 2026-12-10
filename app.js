@@ -6155,14 +6155,23 @@ async function lnurlInfo(lud16) {
     if (hit.error) throw hit.error;
     return hit.info;
   }
-  try {
-    const info = parseLnurlPay(await getJson(url), lud16);
-    infoCache.set(lud16, { at: Date.now(), info });
-    return info;
-  } catch (e) {
-    if (e instanceof ZapError && e.code !== "LNURL_UNREACHABLE") infoCache.set(lud16, { at: Date.now(), error: e });
-    throw e;
+  let p = infoPending.get(lud16);
+  if (!p) {
+    p = (async () => {
+      try {
+        const info = parseLnurlPay(await getJson(url), lud16);
+        infoCache.set(lud16, { at: Date.now(), info });
+        return info;
+      } catch (e) {
+        if (e instanceof ZapError && e.code !== "LNURL_UNREACHABLE") infoCache.set(lud16, { at: Date.now(), error: e });
+        throw e;
+      } finally {
+        infoPending.delete(lud16);
+      }
+    })();
+    infoPending.set(lud16, p);
   }
+  return p;
 }
 async function createInvoice({ recipient, lud16, event, amountSats, comment = "" }) {
   const signer = getSigner();
@@ -6275,7 +6284,7 @@ function refreshZaps(eventId) {
   if (t2) t2.loaded = false;
   timer2 ||= setTimeout(flush2, 4e3);
 }
-var TIMEOUT, MAX_BODY, infoCache, TTL, readRelays, hasWebln, totals, watchers, targets, timer2, emit;
+var TIMEOUT, MAX_BODY, infoCache, infoPending, TTL, readRelays, hasWebln, totals, watchers, targets, timer2, emit;
 var init_zap = __esm({
   "js/zap.js"() {
     init_state();
@@ -6286,6 +6295,7 @@ var init_zap = __esm({
     TIMEOUT = 1e4;
     MAX_BODY = 5e4;
     infoCache = /* @__PURE__ */ new Map();
+    infoPending = /* @__PURE__ */ new Map();
     TTL = 10 * 60 * 1e3;
     readRelays = () => (state.get("lists")?.pub?.relays ?? []).filter((r) => r.read !== false).map((r) => r.url).slice(0, 5);
     hasWebln = () => typeof window !== "undefined" && !!window.webln;
@@ -6394,9 +6404,10 @@ var init_wallet = __esm({
 });
 
 // js/ui/zap.js
-function zapPanel({ recipient, event, onClose }) {
+function openZap({ recipient, event, opener = null, onClose = null }) {
   requestProfile(recipient);
-  const box2 = el("form", { class: "zap-panel", "aria-label": t("zap.title") });
+  let dlg = null;
+  const box2 = el("form", { class: "form nc-body zap-form", "aria-label": t("zap.title") });
   const status = el("p", { class: "compose-result", role: "status" });
   let info = null, amount = 21, busy2 = false, lud16 = null;
   const amountInput = el("input", { type: "number", min: 1, max: MAX_SATS, step: 1, value: "21", inputmode: "numeric", id: `zap-amt-${Math.random().toString(36).slice(2, 7)}` });
@@ -6414,15 +6425,8 @@ function zapPanel({ recipient, event, onClose }) {
   amountInput.addEventListener("input", () => {
     amount = Number(amountInput.value);
   });
-  const dismiss = () => {
-    stop();
-    box2.remove();
-    onClose?.();
-  };
   const cancel = el("button", { type: "button", class: "btn btn-small" }, t("zap.cancel"));
-  cancel.addEventListener("click", dismiss);
-  const xBtn = closeButton(t("zap.close"), { cls: "zap-x", title: t("zap.close") });
-  xBtn.addEventListener("click", dismiss);
+  cancel.addEventListener("click", () => dlg?.close());
   const load = async () => {
     lud16 = getCached(recipient)?.lud16;
     if (!lud16) {
@@ -6538,15 +6542,18 @@ function zapPanel({ recipient, event, onClose }) {
     send.disabled = false;
   });
   box2.append(
-    el("div", { class: "zap-head" }, el("h3", {}, t("zap.title")), xBtn),
     el("div", { class: "zap-chips" }, ...chips),
     el("label", {}, t("zap.amount"), amountInput),
     el("label", {}, t("zap.comment"), comment),
-    el("div", {}, send, " ", cancel),
+    el("div", { class: "zap-actions" }, send, " ", cancel),
     status,
     invoiceBox
   );
-  return box2;
+  dlg = openSheet({ title: t("zap.title"), body: box2, opener, cls: "zap-window", onClose: () => {
+    stop();
+    onClose?.();
+  } });
+  return dlg;
 }
 var PRESETS, BOLT11, nwcErrMsg, errMsg;
 var init_zap2 = __esm({
@@ -6720,6 +6727,7 @@ function initBookmarks() {
     if (state.get("lists").status === "ready") loadBookmarks(s.pubkey);
   };
   state.on("session", refresh);
+  state.on("mute", () => publish());
   state.on("lists", (l) => {
     if (l.status !== lastStatus) {
       lastStatus = l.status;
@@ -8726,17 +8734,8 @@ function noteActions(ev, article, detail, via) {
       }
     );
   }) });
-  let panel = null;
-  const zap = actionItem({ name: "zap", label: t("note.zap"), interactive: live2 && ev.pubkey !== signer?.pubkey, why: live2 ? t("note.act.self") : needSigner, onClick: () => {
-    if (panel) {
-      panel.remove();
-      panel = null;
-      return;
-    }
-    panel = zapPanel({ recipient: ev.pubkey, event: ev, onClose: () => {
-      panel = null;
-    } });
-    article.append(panel);
+  const zap = actionItem({ name: "zap", label: t("note.zap"), interactive: live2 && ev.pubkey !== signer?.pubkey, why: live2 ? t("note.act.self") : needSigner, onClick: (node) => {
+    openZap({ recipient: ev.pubkey, event: ev, opener: node });
   } });
   const row = el("div", { class: "note-actions" }, reply.node, repost.node, quote.node, like.node, zap.node);
   const me3 = signer?.pubkey;
@@ -10489,7 +10488,6 @@ function renderProfile(main2, params) {
     if (me3 && me3 !== pubkey) {
       actions.append(follow);
       if (getSigner()) {
-        let panel2 = null;
         const roundBtn = (el0, name, label2) => {
           el0.append(icon(name, 16));
           el0.title = label2;
@@ -10498,15 +10496,7 @@ function renderProfile(main2, params) {
         };
         const zap = roundBtn(el("button", { type: "button", class: "p-rbtn" }), "zap", t("profile.zap"));
         zap.addEventListener("click", () => {
-          if (panel2) {
-            panel2.remove();
-            panel2 = null;
-            return;
-          }
-          panel2 = zapPanel({ recipient: pubkey, onClose: () => {
-            panel2 = null;
-          } });
-          msg.before(panel2);
+          openZap({ recipient: pubkey, opener: zap });
         });
         const dm = roundBtn(el("a", { class: "p-rbtn", href: `#/messages/${npubEncode(pubkey)}` }), "mail", t("profile.message"));
         const hide2 = el("button", { type: "button", class: "p-abtn" });
@@ -13227,12 +13217,39 @@ var init_bookmarks3 = __esm({
 });
 
 // js/notifications.js
-async function verifyZap(ev) {
-  const lud16 = getCached(me2)?.lud16;
+function waitLud16() {
+  const now2 = getCached(me2)?.lud16;
+  if (now2) return Promise.resolve(now2);
+  if (lud16Wait) return lud16Wait;
+  const owner3 = me2;
+  lud16Wait = new Promise((resolve) => {
+    let off = null, timer4 = 0;
+    const done3 = (v) => {
+      clearTimeout(timer4);
+      off?.();
+      if (!v) lud16Wait = null;
+      resolve(v);
+    };
+    const get = () => owner3 === me2 ? getCached(owner3)?.lud16 ?? null : null;
+    timer4 = setTimeout(() => done3(get()), LUD16_WAIT_MS);
+    off = onProfiles(() => {
+      const v = get();
+      if (v) done3(v);
+    });
+    requestProfile(owner3);
+  });
+  return lud16Wait;
+}
+async function verifyZap(ev, attempt = 0) {
+  const lud16 = await waitLud16();
   if (!lud16) return null;
   try {
     return checkReceipt(ev, { recipient: me2, nostrPubkey: (await lnurlInfo(lud16)).nostrPubkey });
-  } catch {
+  } catch (e) {
+    if (e?.code === "LNURL_UNREACHABLE" && attempt < ZAP_RETRIES) {
+      await new Promise((r) => setTimeout(r, ZAP_RETRY_MS * (attempt + 1)));
+      return verifyZap(ev, attempt + 1);
+    }
     return null;
   }
 }
@@ -13288,8 +13305,10 @@ function startNotifications() {
   }
   rawSeen = /* @__PURE__ */ new Set();
   oldest = startedAt - WEEK;
+  oldestZ = startedAt;
+  lud16Wait = null;
   olderBusy = false;
-  sub4 = pool.subscribe([{ kinds: NOTIF_KINDS, "#p": [me2], since: startedAt - WEEK, limit: 150 }], {
+  sub4 = pool.subscribe([{ kinds: NOTIF_KINDS.filter((k) => k !== 9735), "#p": [me2], since: startedAt - WEEK, limit: 150 }], {
     onevent: (ev) => {
       noteRaw(ev);
       take(ev, run2);
@@ -13298,10 +13317,18 @@ function startNotifications() {
       live = true;
     }
   });
+  subZ = pool.subscribe([{ kinds: [9735], "#p": [me2], limit: ZAP_PAGE }], {
+    onevent: (ev) => {
+      noteRaw(ev);
+      take(ev, run2);
+    }
+  });
 }
 function noteRaw(ev) {
   rawSeen.add(ev.id);
-  if (ev.created_at < oldest) oldest = ev.created_at;
+  if (ev.kind === 9735) {
+    if (ev.created_at < oldestZ) oldestZ = ev.created_at;
+  } else if (ev.created_at < oldest) oldest = ev.created_at;
 }
 function notifRawCount() {
   return rawSeen.size;
@@ -13309,8 +13336,9 @@ function notifRawCount() {
 function notifLive() {
   return live;
 }
-function loadOlderNotifications() {
+function loadOlderNotifications(group = null) {
   const run2 = gen;
+  const zaps = group === "zaps";
   if (!me2 || olderBusy || !live) return Promise.resolve(0);
   olderBusy = true;
   return new Promise((resolve) => {
@@ -13324,7 +13352,7 @@ function loadOlderNotifications() {
       resolve(fresh);
     };
     const guard = setTimeout(finish2, 12e3);
-    sub5 = pool.subscribe([{ kinds: NOTIF_KINDS, "#p": [me2], until: oldest, limit: 150 }], {
+    sub5 = pool.subscribe([zaps ? { kinds: [9735], "#p": [me2], until: oldestZ, limit: ZAP_PAGE } : { kinds: NOTIF_KINDS.filter((k) => k !== 9735), "#p": [me2], until: oldest, limit: 150 }], {
       closeOnEose: true,
       oneose: finish2,
       onevent: (ev) => {
@@ -13340,6 +13368,8 @@ function stopNotifications(clear = true) {
   gen++;
   sub4?.close();
   sub4 = null;
+  subZ?.close();
+  subZ = null;
   if (clear) {
     items = /* @__PURE__ */ new Map();
     rawSeen = /* @__PURE__ */ new Set();
@@ -13379,7 +13409,7 @@ function initNotifications() {
   });
   refresh();
 }
-var rawSeen, oldest, olderBusy, MAX_ITEMS, WEEK, seenKey, readSeen, writeSeen, me2, sub4, items, seen3, live, startedAt, gen, zeroBy, publish, seenAt;
+var rawSeen, oldest, oldestZ, subZ, lud16Wait, LUD16_WAIT_MS, ZAP_RETRIES, ZAP_RETRY_MS, ZAP_PAGE, olderBusy, MAX_ITEMS, WEEK, seenKey, readSeen, writeSeen, me2, sub4, items, seen3, live, startedAt, gen, zeroBy, publish, seenAt;
 var init_notifications = __esm({
   "js/notifications.js"() {
     init_state();
@@ -13392,6 +13422,13 @@ var init_notifications = __esm({
     init_i18n();
     rawSeen = /* @__PURE__ */ new Set();
     oldest = 0;
+    oldestZ = 0;
+    subZ = null;
+    lud16Wait = null;
+    LUD16_WAIT_MS = 1e4;
+    ZAP_RETRIES = 2;
+    ZAP_RETRY_MS = 15e3;
+    ZAP_PAGE = 100;
     olderBusy = false;
     MAX_ITEMS = 1e3;
     WEEK = 7 * 86400;
@@ -13420,7 +13457,8 @@ var init_notifications = __esm({
     zeroBy = () => Object.fromEntries(GROUPS.map((g) => [g, 0]));
     state.set("notif", { items: [], unread: 0, by: zeroBy() });
     publish = () => {
-      const list = [...items.values()].sort((a, b) => b.created_at - a.created_at).slice(0, MAX_ITEMS);
+      const mute = state.get("mute");
+      const list = [...items.values()].filter((n) => !muteReason({ pubkey: n.actor, id: n.id, kind: n.type === "follow" ? 3 : 1, tags: [], content: "" }, mute)).sort((a, b) => b.created_at - a.created_at).slice(0, MAX_ITEMS);
       const by = zeroBy();
       for (const n of list) if (n.created_at > (seen3[groupOf(n.type)] ?? 0)) by[groupOf(n.type)]++;
       state.set("notif", { items: list, unread: GROUPS.reduce((a, g) => a + by[g], 0), by });
@@ -13487,7 +13525,7 @@ function mountNotifGroup(group, tabs, shared) {
     }
     loadingOlder = true;
     more.disabled = true;
-    loadOlderNotifications().then(() => {
+    loadOlderNotifications(group).then(() => {
       loadingOlder = false;
       more.disabled = false;
       if (alive) auto.settled();
@@ -13578,6 +13616,7 @@ function mountNotifGroup(group, tabs, shared) {
     const ev = targets2.get(n.id);
     let body;
     if (ev && !isMuted(ev)) body = noteCard(ev, { context: false });
+    else if (ev || muteReason({ pubkey: n.actor, id: n.id, kind: 1, tags: [], content: n.content ?? "" }, state.get("mute"))) body = el("a", { class: "note-ref", href: noteHref(n.id) }, t("note.ref"));
     else if (targets2.has(n.id)) body = el("a", { class: "quote-card", href: noteHref(n.id) }, authorBlockSmall(n.actor, n.created_at), el("span", { class: "quote-text" }, ...renderContent(n.content, { hideRefs: true })));
     else body = el("p", { class: "hint" }, t("note.quote.loading"));
     return el(
