@@ -774,5 +774,11 @@
   "nwc.add.btn": "Ajouter un portefeuille",
   "nwc.sec.info": "Informations",
   "nwc.sec.settings": "Réglages",
-  "nwc.sec.actions": "Actions"
+  "nwc.sec.actions": "Actions",
+  "nwc.row.bal": "{n} sats",
+  "nwc.locked.short": "Verrouillé",
+  "nwc.unlocked.short": "Déverrouillé",
+  "zap.wallet.label": "Payer avec",
+  "zap.wallet.title": "Choisir un portefeuille",
+  "zap.wallet.limit": "Ce portefeuille limite les zaps à {n} sats."
 }

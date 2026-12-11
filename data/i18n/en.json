@@ -774,5 +774,11 @@
   "nwc.add.btn": "Add a wallet",
   "nwc.sec.info": "Information",
   "nwc.sec.settings": "Settings",
-  "nwc.sec.actions": "Actions"
+  "nwc.sec.actions": "Actions",
+  "nwc.row.bal": "{n} sats",
+  "nwc.locked.short": "Locked",
+  "nwc.unlocked.short": "Unlocked",
+  "zap.wallet.label": "Pay with",
+  "zap.wallet.title": "Choose a wallet",
+  "zap.wallet.limit": "This wallet limits zaps to {n} sats."
 }
