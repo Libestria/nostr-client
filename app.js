@@ -2318,7 +2318,7 @@ function buildBackup({ settings, lists, mute }, now2 = Math.floor(Date.now() / 1
     app: BACKUP_APP,
     version: 1,
     exported_at: now2,
-    settings: { theme: settings.theme, lang: settings.lang, loadMedia: settings.loadMedia, browserNotify: !!settings.browserNotify },
+    settings: { lang: settings.lang, loadMedia: settings.loadMedia, browserNotify: !!settings.browserNotify },
     relays: { pub: relayRows(lists.pub, "pub"), search: relayRows(lists.search, "search"), dm: relayRows(lists.dm, "dm") },
     muted: { pubkeys: [...mute.pubkeys], words: [...mute.words], events: [...mute.events], hashtags: [...mute.hashtags] }
   };
@@ -2338,7 +2338,6 @@ function parseBackup(text2) {
   let skipped = 0;
   const s = j.settings && typeof j.settings === "object" ? j.settings : {};
   const settings = {};
-  if (THEMES.includes(s.theme)) settings.theme = s.theme;
   if (LANGS.includes(s.lang)) settings.lang = s.lang;
   if (typeof s.loadMedia === "boolean") settings.loadMedia = s.loadMedia;
   if (typeof s.browserNotify === "boolean") settings.browserNotify = s.browserNotify;
@@ -2388,7 +2387,7 @@ function importPlan(parsed, { lists, mute }) {
   for (const [field, kind2] of Object.entries(kinds)) for (const v of parsed.muted[field]) if (!mute[field].includes(v)) muteOps.push({ type: "add", kind: kind2, value: v });
   return { relayOps, muteOps, settings: parsed.settings };
 }
-var BACKUP_APP, MAX_BACKUP_BYTES, THEMES, LANGS, BackupError, relayRows;
+var BACKUP_APP, MAX_BACKUP_BYTES, LANGS, BackupError, relayRows;
 var init_backup = __esm({
   "js/nostr/backup.js"() {
     init_relayurl();
@@ -2396,7 +2395,6 @@ var init_backup = __esm({
     init_relaylists();
     BACKUP_APP = "nostr-client";
     MAX_BACKUP_BYTES = 3e5;
-    THEMES = ["auto", "light", "dark"];
     LANGS = ["fr", "en"];
     BackupError = class extends Error {
       constructor(code) {
@@ -4567,7 +4565,6 @@ function normalize(raw) {
   const s = raw && typeof raw === "object" ? raw : {};
   return {
     version: VERSION,
-    theme: THEMES2.includes(s.theme) ? s.theme : d.theme,
     lang: LANGS2.includes(s.lang) ? s.lang : d.lang,
     loadMedia: typeof s.loadMedia === "boolean" ? s.loadMedia : d.loadMedia,
     shareClient: typeof s.shareClient === "boolean" ? s.shareClient : d.shareClient,
@@ -4601,18 +4598,16 @@ function updateSettings(patch) {
   }
   return next;
 }
-var KEY, VERSION, THEMES2, LANGS2, defaults, mediaServers;
+var KEY, VERSION, LANGS2, defaults, mediaServers;
 var init_settings = __esm({
   "js/storage/settings.js"() {
     init_blossom();
     init_linkpreview();
     KEY = "nostr-client:settings";
     VERSION = 1;
-    THEMES2 = ["auto", "light", "dark"];
     LANGS2 = ["fr", "en"];
     defaults = () => ({
       version: VERSION,
-      theme: "dark",
       lang: (navigator.language || "").startsWith("fr") ? "fr" : "en",
       loadMedia: true,
       linkPreviews: true,
@@ -12208,7 +12203,6 @@ function buildSection(id) {
   };
   if (id === "account") return { node: accountSection() };
   if (id === "appearance") return { node: form(
-    select("theme", "settings.theme", [["auto", "theme.auto"], ["light", "theme.light"], ["dark", "theme.dark"]], s.theme, (v) => save({ theme: v })),
     select("lang", "settings.lang", [["fr", "lang.fr"], ["en", "lang.en"]], s.lang, (v) => save({ lang: v })),
     select("threadMode", "settings.threadMode", [["flat", "threadMode.flat"], ["nested", "threadMode.nested"]], s.threadMode ?? "flat", (v) => save({ threadMode: v }))
   ) };
@@ -13370,7 +13364,6 @@ function openSettingsMenu(opener) {
     toast(t("settings.chosen", { label: t(labelKey), value: t(choices.find((c) => c[0] === value)[1]) }), { kind: "ok" });
   };
   const rubrics = [
-    { ic: "eye", labelKey: "settings.theme", choices: THEMES3, key: "theme" },
     { ic: "globe", labelKey: "settings.lang", choices: LANGS3, key: "lang" }
   ];
   const list = el("ul", { class: "drawer-list nm-list" });
@@ -13403,7 +13396,7 @@ function openSettingsMenu(opener) {
   document.body.append(dlg);
   dlg.showModal?.() ?? dlg.setAttribute("open", "");
 }
-var THEMES3, LANGS3;
+var LANGS3;
 var init_settingsmenu = __esm({
   "js/ui/settingsmenu.js"() {
     init_i18n();
@@ -13414,7 +13407,6 @@ var init_settingsmenu = __esm({
     init_toast();
     init_sheetnav();
     init_choice();
-    THEMES3 = [["auto", "theme.auto"], ["light", "theme.light"], ["dark", "theme.dark"]];
     LANGS3 = [["fr", "lang.fr"], ["en", "lang.en"]];
   }
 });
@@ -14723,10 +14715,6 @@ async function render(focus = false) {
   }
   if (id === renderId) document.dispatchEvent(new Event("app:rendered"));
 }
-function applyTheme(theme) {
-  if (theme === "auto") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.dataset.theme = theme;
-}
 function syncNav() {
   const connected = !!state.get("session");
   document.querySelectorAll("#nav a[data-route]").forEach((a) => {
@@ -14782,11 +14770,9 @@ async function boot() {
   document.addEventListener("visibilitychange", resume);
   window.addEventListener("online", resume);
   setTimeout(() => prune(), 5e3);
-  applyTheme(settings.theme);
   await applyLang(settings.lang);
   state.on("settings", async (s) => {
     bmCards.clear();
-    applyTheme(s.theme);
     if (s.lang !== currentLang) {
       await applyLang(s.lang);
       render();
