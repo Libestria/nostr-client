@@ -1,72 +1,24 @@
-/* Jetons de couleur alignés sur Libestria.fr (thème sombre = identité du site).
-   Le thème clair est une variante violette ; "auto" suit le système. */
+/* Jetons de couleur alignés sur Libestria.fr : thème sombre unique. */
 :root {
-  color-scheme: light dark;
-  --bg: #f5f3fa;
-  --surface: #ffffff;
-  --bar-bg: #f2f2f7;
-  --on-ink: #f2f2f7;
-  --rule: #c6c6c8;
-  --surface-hover: #ece7f7;
-  --ink: #1c1730;
-  --ink-2: #463f5c;
-  --muted: #5f5a75; --thread-line: #4d4d4d; --label-color: #c4259f;
-  --line: #cfc7e2;
-  --field-border: #827a9b; --act-done: #c4259f; --act-like: #c2410c; --act-repost: #15803d;   /* contour des champs : ≥ 3:1 (WCAG 1.4.11) */
-  --line-hover: #7c4fd0;
-  --accent: #6a2fd1;
-  --accent-ink: #ffffff;
-  --focus: #7c3aed;
-  --danger: #b42318;
-  --ok: #15803d;
-  --warn: #b45309;
-  --title: #1c1730;
-  --nav-hover-bg: #ece7f7;
-  --nav-hover-text: #4b1fa8;
-  --stops: #e6dcfa 0%, #e0e4fa 25%, #eef0fb 50%, #f5f3fa 75%;
-  --grad-title: linear-gradient(105deg, #8a2be2 0%, #7b2fd6 25%, #c4259f 52%, #5b4bd8 75%, #0f86c8 100%);   /* titre de bienvenue, thème clair : teintes du site, plus foncées */
-  --grad-title-v: linear-gradient(180deg, #8a2be2 0%, #7b2fd6 25%, #c4259f 52%, #5b4bd8 75%, #0f86c8 100%);
-  --scrim: rgb(28 23 48 / 55%);
-
-  /* Dérivés : valables pour les deux thèmes */
-  --divider: linear-gradient(90deg, var(--stops));
-  --divider-width: 2px;
-  --grad-card: linear-gradient(160deg, var(--stops));
-  --grad-side: linear-gradient(180deg, var(--stops));
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #000000; --surface: #15131e; --surface-hover: #211b30; --bar-bg: #1c1c1e; --on-ink: #1c1c1e; --rule: #38383a;
-    --ink: #f2f0f7; --ink-2: #bdb9cf; --muted: #9693aa; --thread-line: #b2b2b2; --label-color: #f26adf;
-    --line: #3c3453; --field-border: #7a7494; --act-done: #f26adf; --act-like: #fb923c; --act-repost: #4ade80; --line-hover: #8b63d8;
-    --accent: #39c8ff; --accent-ink: #000000; --focus: #9b6bf2; --danger: #fca5a5; --ok: #4ade80; --warn: #fbbf24;
-    --title: #ffffff; --nav-hover-bg: #211b2d; --nav-hover-text: #bca0ff;
-    --stops: #302044 0%, #281d40 21%, #20264a 42%, #10121d 60%, #000 75%;
-    --grad-title: linear-gradient(105deg, #d9a4ff 0%, #b45cff 25%, #f26adf 52%, #8e7bff 75%, #39c8ff 100%);
-  --grad-title-v: linear-gradient(180deg, #d9a4ff 0%, #b45cff 25%, #f26adf 52%, #8e7bff 75%, #39c8ff 100%);
-    --scrim: rgb(0 0 0 / 68%);
-  }
-}
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #000000; --surface: #15131e; --surface-hover: #211b30; --bar-bg: #1c1c1e; --on-ink: #1c1c1e; --rule: #38383a;
+  --bg: #000000; --surface: #1c1c1e; --surface-hover: #2c2c2e; --bar-bg: #1c1c1e; --on-ink: #1c1c1e; --rule: #38383a;
   --ink: #f2f0f7; --ink-2: #bdb9cf; --muted: #9693aa; --thread-line: #b2b2b2; --label-color: #f26adf;
-  --line: #3c3453; --field-border: #7a7494; --act-done: #f26adf; --act-like: #fb923c; --act-repost: #4ade80; --line-hover: #8b63d8;
+  --line: #3c3453; --field-border: #7a7494; --act-done: #f26adf; --act-like: #fb923c; --act-repost: #4ade80; --line-hover: #8b63d8;   /* contour des champs : ≥ 3:1 (WCAG 1.4.11) */
   --accent: #39c8ff; --accent-ink: #000000; --focus: #9b6bf2; --danger: #fca5a5; --ok: #4ade80; --warn: #fbbf24;
   --title: #ffffff; --nav-hover-bg: #211b2d; --nav-hover-text: #bca0ff;
   --stops: #302044 0%, #281d40 21%, #20264a 42%, #10121d 60%, #000 75%;
   --grad-title: linear-gradient(105deg, #d9a4ff 0%, #b45cff 25%, #f26adf 52%, #8e7bff 75%, #39c8ff 100%);
   --grad-title-v: linear-gradient(180deg, #d9a4ff 0%, #b45cff 25%, #f26adf 52%, #8e7bff 75%, #39c8ff 100%);
   --scrim: rgb(0 0 0 / 68%);
+
+  --divider: linear-gradient(90deg, var(--stops));
+  --divider-width: 2px;
+  --grad-card: linear-gradient(160deg, var(--stops));
+  --grad-side: linear-gradient(180deg, var(--stops));
 }
 
 /* Fenêtres de type iOS : fond translucide, filets fins, rouge système pour les actions destructrices */
-:root { --sheet-bg: rgb(246 246 250 / .6); --sheet-solid: #f2f2f7; --sheet-sep: rgb(60 60 67 / .2); --sheet-edge: rgb(255 255 255 / .7); --sheet-hover: rgb(60 60 67 / .1); --sheet-gap: rgb(60 60 67 / .08); --sheet-danger: #ff3b30; --sheet-shadow: 0 12px 40px rgb(0 0 0 / .25); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --sheet-bg: rgb(44 44 46 / .6); --sheet-solid: #2c2c2e; --sheet-sep: rgb(255 255 255 / .14); --sheet-edge: rgb(255 255 255 / .12); --sheet-hover: rgb(255 255 255 / .1); --sheet-gap: rgb(0 0 0 / .22); --sheet-danger: #ff453a; --sheet-shadow: 0 12px 40px rgb(0 0 0 / .6); }
-}
-:root[data-theme="dark"] { --sheet-bg: rgb(44 44 46 / .6); --sheet-solid: #2c2c2e; --sheet-sep: rgb(255 255 255 / .14); --sheet-edge: rgb(255 255 255 / .12); --sheet-hover: rgb(255 255 255 / .1); --sheet-gap: rgb(0 0 0 / .22); --sheet-danger: #ff453a; --sheet-shadow: 0 12px 40px rgb(0 0 0 / .6); }
+:root { --sheet-bg: rgb(44 44 46 / .6); --sheet-solid: #2c2c2e; --sheet-sep: rgb(255 255 255 / .14); --sheet-edge: rgb(255 255 255 / .12); --sheet-hover: rgb(255 255 255 / .1); --sheet-gap: rgb(0 0 0 / .22); --sheet-danger: #ff453a; --sheet-shadow: 0 12px 40px rgb(0 0 0 / .6); }
 @font-face {
   font-family: "Exo 2";
   src: url("../fonts/exo-2-v26-latin-regular.woff2") format("woff2");
