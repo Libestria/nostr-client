@@ -4751,6 +4751,7 @@ var init_icons = __esm({
       eye: ["M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],
       puzzle: ["M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"],
       lock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4"],
+      unlock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 7.5-1.4"],
       link: ["M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7", "M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"],
       down: ["M6 9l6 6 6-6"],
       check: ["M5 12.5l4.5 4.5L19 7"],
@@ -6618,6 +6619,12 @@ async function walletStatus(id, { lib: lib2, WS } = {}) {
   const [info, balance, budget] = await Promise.all([one("get_info", parseWalletInfo), one("get_balance", parseBalance), one("get_budget", parseBudget)]);
   return { info, balance, budget };
 }
+async function walletBalance(id, { lib: lib2, WS } = {}) {
+  const c = walletInfo(id);
+  if (!c) throw new NwcError("NO_WALLET");
+  if (!unlocked.has(c.id)) throw new NwcError("LOCKED");
+  return parseBalance(await callWallet(c, "get_balance", {}, "get_balance", { lib: lib2, WS, timeout: STATUS_MS })).sats;
+}
 function authBase(base) {
   let u;
   try {
@@ -6721,6 +6728,7 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
   const box2 = el("form", { class: "form nc-body zap-form", "aria-label": t("zap.title") });
   const status = el("p", { class: "compose-result", role: "status" });
   let info = null, amount = 21, busy2 = false, lud16 = null;
+  let walletId = walletInfo()?.id ?? null;
   const amountInput = el("input", { type: "number", min: 1, max: MAX_SATS, step: 1, value: "21", inputmode: "numeric", id: `zap-amt-${Math.random().toString(36).slice(2, 7)}` });
   const commentId = `zap-msg-${Math.random().toString(36).slice(2, 7)}`;
   const comment = el("textarea", { rows: 2, maxlength: 200, autocomplete: "off", id: commentId });
@@ -6744,16 +6752,74 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
       amountInput.value = String(n);
       amount = n;
       markChips();
+      paintLimit();
     });
     return b;
   });
   const send = el("button", { type: "submit", class: "btn btn-primary zap-send" }, icon("zap", 16), t("zap.send"));
   const invoiceBox = el("div", { class: "zap-invoice" });
+  const walletBlock = el("div", { class: "zap-block zap-wallet", hidden: true });
+  const limitNote = el("p", { class: "zap-limit hint", "aria-live": "polite", hidden: true });
+  const paintLimit = () => {
+    const w = walletId ? walletInfo(walletId) : null;
+    const over = !!w && Number.isFinite(amount) && amount > w.maxSats;
+    limitNote.hidden = !over;
+    limitNote.textContent = over ? t("zap.wallet.limit", { n: formatSats(w.maxSats) }) : "";
+  };
+  const walletLine = (w, many2) => {
+    const v = walletBalances?.get(w.id);
+    return [
+      el("span", { class: "zap-wallet-name" }, w.name, w.isDefault && many2 ? el("span", { class: "wallet-badge" }, t("nwc.default")) : null),
+      isUnlocked(w.id) && v ? el("span", { class: "wallet-bal" }, t("nwc.row.bal", { n: formatSats(v.sats) })) : null
+    ];
+  };
+  const paintWallet = () => {
+    const list = walletList();
+    if (list.length < 2) {
+      walletBlock.hidden = true;
+      return;
+    }
+    if (!list.some((w) => w.id === walletId)) walletId = walletInfo()?.id ?? list[0].id;
+    const cur = list.find((w) => w.id === walletId);
+    const btn2 = el(
+      "button",
+      { type: "button", class: "choice-btn zap-wallet-btn", "aria-haspopup": "dialog", "aria-label": t("zap.wallet.label") },
+      el("span", { class: "choice-text zap-wallet-text" }, ...walletLine(cur, true)),
+      el("span", { class: "choice-chev", "aria-hidden": "true" }, icon("chevron", 18))
+    );
+    btn2.addEventListener("click", () => {
+      if (!dlg || busy2) return;
+      const ul = el("ul", { class: "drawer-list nm-list choice-list", role: "listbox" });
+      for (const w of list) {
+        const on = w.id === walletId;
+        const o = el(
+          "button",
+          { type: "button", role: "option", "aria-selected": String(on), ...on ? { "aria-current": "true" } : {} },
+          el("span", { class: "zap-wallet-text" }, ...walletLine(w, true)),
+          on ? el("span", { class: "nm-check", "aria-hidden": "true" }, icon("check", 18)) : null
+        );
+        o.addEventListener("click", () => {
+          walletId = w.id;
+          invoiceBox.replaceChildren();
+          popPage(dlg);
+          paintWallet();
+          paintLimit();
+        });
+        ul.append(el("li", {}, o));
+      }
+      pushPage(dlg, { title: t("zap.wallet.title"), body: ul, opener: btn2 });
+    });
+    walletBlock.replaceChildren(el("span", { class: "zap-label" }, t("zap.wallet.label")), btn2, limitNote);
+    walletBlock.hidden = false;
+  };
   amountInput.addEventListener("input", () => {
     amount = Number(amountInput.value);
     markChips();
+    paintLimit();
   });
   markChips();
+  paintWallet();
+  paintLimit();
   const cancel = el("button", { type: "button", class: "btn btn-small" }, t("zap.cancel"));
   cancel.addEventListener("click", () => dlg?.close());
   const load = async () => {
@@ -6814,7 +6880,7 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
     invoiceBox.replaceChildren(...nodes);
   };
   const payNwc = (pr, sats) => new Promise((resolve) => {
-    const w = walletInfo();
+    const w = walletInfo(walletId);
     if (sats > w.maxSats) {
       setStatus(status, nwcErrMsg(new NwcError("AMOUNT_LIMIT", String(w.maxSats))), "error");
       showInvoice(pr);
@@ -6916,6 +6982,7 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
     ...event ? [zapQuote(event)].filter(Boolean) : [],
     el("div", { class: "zap-block" }, el("label", { for: amountInput.id, class: "zap-label" }, t("zap.amount")), el("div", { class: "zap-chips" }, ...chips), amountInput),
     commentBlock,
+    walletBlock,
     el("div", { class: "zap-actions" }, cancel, send),
     status,
     invoiceBox
@@ -11362,14 +11429,20 @@ function walletSection() {
     if (!out.length) line(t("nwc.st.none"));
     return out;
   };
-  const intro = (empty) => el(
+  const intro = (empty) => empty ? el(
     "div",
     { class: "wallet-intro" },
     el("p", { class: "wallet-intro-title" }, icon("zap", 18), el("span", {}, t("nwc.intro.title"))),
     el("p", { class: "wallet-intro-lead" }, t("nwc.intro.lead")),
     el("p", { class: "hint" }, t("nwc.intro.body")),
-    empty ? el("p", { class: "hint" }, t("nwc.intro.where")) : null
+    el("p", { class: "hint" }, t("nwc.intro.where"))
+  ) : el(
+    "details",
+    { class: "wallet-intro wallet-intro-compact" },
+    el("summary", {}, el("span", { class: "wallet-intro-title" }, icon("zap", 18), el("span", {}, t("nwc.intro.title"))), el("span", { class: "wallet-intro-lead" }, t("nwc.intro.lead"))),
+    el("p", { class: "hint" }, t("nwc.intro.body"))
   );
+  let paints = /* @__PURE__ */ new Map();
   const lockBlock = () => {
     const [msg, say] = statusLine();
     if (isUnlocked()) {
@@ -11398,11 +11471,19 @@ function walletSection() {
   };
   const row = (w, many) => {
     const sub = w.lud16 && w.lud16 !== w.name ? w.lud16 : shortNpub(w.walletPubkey);
+    const open2 = isUnlocked(w.id);
+    const bal = el("span", { class: "wallet-bal" });
+    paints.set(w.id, (pending = false) => {
+      const v = walletBalances.get(w.id);
+      bal.textContent = !open2 ? "" : v ? t("nwc.row.bal", { n: formatSats(v.sats) }) : pending ? "\u2026" : "";
+    });
+    paints.get(w.id)();
+    const stateText = t(open2 ? "nwc.unlocked.short" : "nwc.locked.short");
     const b = el(
       "button",
       { type: "button", class: "wallet-row", "aria-haspopup": "true" },
       el("span", { class: "wallet-row-text" }, el("span", { class: "wallet-row-name" }, w.name, w.isDefault && many ? el("span", { class: "wallet-badge" }, t("nwc.default")) : null), el("span", { class: "wallet-row-sub" }, sub)),
-      el("span", { class: "nm-chev", "aria-hidden": "true" }, icon("chevron", 18))
+      el("span", { class: "wallet-row-side" }, bal, el("span", { class: "wallet-state", role: "img", title: stateText, "aria-label": stateText }, icon(open2 ? "unlock" : "lock", 16)), el("span", { class: "nm-chev", "aria-hidden": "true" }, icon("chevron", 18)))
     );
     b.addEventListener("click", () => openDetail(w.id, b));
     return b;
@@ -11516,23 +11597,50 @@ function walletSection() {
       el("details", { class: "wallet-more" }, el("summary", {}, t("nwc.add.authorize")), aForm)
     ], opener);
   };
+  const refreshBalances = (list) => {
+    const now2 = Date.now();
+    for (const w of list) {
+      const cached = walletBalances.get(w.id);
+      if (!isUnlocked(w.id) || walletBalBusy.has(w.id) || cached && now2 - cached.at < BAL_TTL) continue;
+      walletBalBusy.add(w.id);
+      paints.get(w.id)?.(true);
+      walletBalance(w.id).then((sats) => {
+        walletBalances.set(w.id, { sats, at: Date.now() });
+      }, () => {
+        walletBalances.delete(w.id);
+      }).finally(() => {
+        walletBalBusy.delete(w.id);
+        if (node.isConnected) paints.get(w.id)?.();
+      });
+    }
+  };
   const draw = () => {
     const list = walletList();
-    const kids = [intro(!list.length)];
-    if (list.length) kids.push(lockBlock(), el("div", { class: "wallet-rows" }, ...list.map((w) => row(w, list.length > 1))));
+    if (!isUnlocked()) walletBalances.clear();
+    paints = /* @__PURE__ */ new Map();
+    const kids = [];
+    const rows = list.map((w) => row(w, list.length > 1));
+    if (rows.length) kids.push(el("div", { class: "wallet-rows" }, ...rows));
+    else kids.push(intro(true));
     if (list.length >= MAX_WALLETS) kids.push(el("p", { class: "hint" }, t("nwc.max", { n: MAX_WALLETS })));
     else {
       const add = el("button", { type: "button", class: "btn btn-primary wallet-add-btn" }, icon("plus", 16), t("nwc.add.btn"));
       add.addEventListener("click", () => openAdd(add));
       kids.push(add);
     }
+    if (list.length) kids.push(intro(false), lockBlock());
     node.replaceChildren(...kids);
+    refreshBalances(list);
   };
   draw();
   return node;
 }
+var walletBalances, walletBalBusy, BAL_TTL;
 var init_wallet2 = __esm({
   "js/ui/wallet.js"() {
+    walletBalances = /* @__PURE__ */ new Map();
+    walletBalBusy = /* @__PURE__ */ new Set();
+    BAL_TTL = 6e4;
     init_i18n();
     init_wallet();
     init_zap2();
