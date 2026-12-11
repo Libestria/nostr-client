@@ -4727,6 +4727,7 @@ var init_icons = __esm({
       mail: ["M3 5h18v14H3z", "M3 7l9 6 9-6"],
       plus: ["M12 5v14", "M5 12h14"],
       article: ["M5 3h14v18H5z", "M9 8h6", "M9 12h6", "M9 16h4"],
+      play: ["M7 4v16l13-8z"],
       image: ["M3 5h18v14H3z", "M3 16l5-5 4 4 3-3 6 6", "M15.5 9.5h.01"],
       user: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
       wallet: ["M3 7a2 2 0 0 1 2-2h14v4", "M3 7v11a2 2 0 0 0 2 2h16V9H5a2 2 0 0 1-2-2z", "M16 14.5h.01"],
@@ -9262,13 +9263,32 @@ function noteActions(ev, article, detail, via) {
   }
   return [stats3.node, row, msg];
 }
+function quoteThumb(first, extra) {
+  const live = !!state.get("settings")?.loadMedia && !saveData();
+  const box2 = el("span", { class: "quote-thumb", "aria-hidden": "true" });
+  const ph = (name) => box2.replaceChildren(icon(name, 24));
+  if (!live) ph("image");
+  else if (first.video) {
+    box2.classList.add("quote-thumb-video");
+    ph("play");
+  } else {
+    const img = el("img", { src: first.url, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
+    img.addEventListener("error", () => ph("image"), { once: true });
+    box2.append(img);
+  }
+  if (extra > 0) box2.append(el("span", { class: "quote-thumb-more" }, `+${extra}`));
+  return box2;
+}
 function quoteCard(ev) {
-  const body = ev.content.length > 280 ? `${ev.content.slice(0, 280)}\u2026` : ev.content;
+  const tokens = tokenizeContent(String(ev.content ?? "").slice(0, 1500));
+  const isMedia = (tk) => tk.type === "link" && (tk.image || tk.video);
+  const medias = tokens.filter(isMedia);
+  const text2 = el("span", { class: "quote-text" }, ...renderTokens(tokens.filter((tk) => !isMedia(tk)), { hideRefs: true }));
   return el(
     "a",
     { class: "quote-card", href: noteHref(ev.id) },
     authorBlockSmall(ev.pubkey, ev.created_at),
-    el("span", { class: "quote-text" }, ...renderContent(body, { hideRefs: true }))
+    medias.length ? el("span", { class: "quote-body" }, quoteThumb(medias[0], medias.length - 1), text2) : text2
   );
 }
 function quoteSlot(ref) {
@@ -14237,7 +14257,7 @@ function mountNotifGroup(group, tabs, shared) {
     let body;
     if (ev && !isMuted(ev)) body = noteCard(ev, { context: false });
     else if (ev || muteReason({ pubkey: n.actor, id: n.id, kind: 1, tags: [], content: n.content ?? "" }, state.get("mute"))) body = el("a", { class: "note-ref", href: noteHref(n.id) }, t("note.ref"));
-    else if (targets2.has(n.id)) body = el("a", { class: "quote-card", href: noteHref(n.id) }, authorBlockSmall(n.actor, n.created_at), el("span", { class: "quote-text" }, ...renderContent(n.content, { hideRefs: true })));
+    else if (targets2.has(n.id)) body = quoteCard({ id: n.id, pubkey: n.actor, created_at: n.created_at, content: n.content ?? "" });
     else body = el("p", { class: "hint" }, t("note.quote.loading"));
     return el(
       "li",
