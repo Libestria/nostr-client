@@ -1444,6 +1444,7 @@ function parseProfile(event) {
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) return null;
   const lud16 = cleanText(j.lud16, 120);
+  const lud06 = cleanText(j.lud06, 1600);
   return {
     name: cleanText(j.name, 60),
     displayName: cleanText(j.display_name ?? j.displayName, 60),
@@ -1451,7 +1452,8 @@ function parseProfile(event) {
     picture: safeUrl(j.picture),
     banner: safeUrl(j.banner),
     nip05: cleanText(j.nip05, 120),
-    lud16: LUD16.test(lud16) ? lud16 : ""
+    lud16: LUD16.test(lud16) ? lud16 : "",
+    ...LNURL_RE.test(lud06) ? { lud06 } : {}
   };
 }
 function buildProfileTemplate(previous, fields, created_at = Math.floor(Date.now() / 1e3)) {
@@ -1485,7 +1487,7 @@ function isDeletedAccount(profile) {
   const norm = (v) => typeof v === "string" ? v.trim().replace(/\s+/g, " ").toLowerCase() : "";
   return norm(profile?.displayName) === "deleted account" || norm(profile?.name) === "deleted account";
 }
-var range, INVISIBLE, CTRL_LINE, CTRL_MULTI, LUD16, PROFILE_FIELDS, URL_FIELDS, MAX2, NIP05;
+var range, INVISIBLE, CTRL_LINE, CTRL_MULTI, LUD16, LNURL_RE, PROFILE_FIELDS, URL_FIELDS, MAX2, NIP05;
 var init_profile = __esm({
   "js/nostr/profile.js"() {
     range = (...pairs) => pairs.map(([a, b]) => `\\u${a.toString(16).padStart(4, "0")}-\\u${b.toString(16).padStart(4, "0")}`).join("");
@@ -1493,6 +1495,7 @@ var init_profile = __esm({
     CTRL_LINE = new RegExp(`[${range([0, 31], ...INVISIBLE)}]`, "g");
     CTRL_MULTI = new RegExp(`[${range([0, 8], [11, 12], [14, 31], ...INVISIBLE)}]`, "g");
     LUD16 = /^[a-z0-9._+-]{1,64}@[a-z0-9.-]{1,200}\.[a-z]{2,}$/i;
+    LNURL_RE = /^lnurl1[0-9a-z]{8,1500}$/i;
     PROFILE_FIELDS = ["name", "display_name", "about", "picture", "banner", "website", "lud16", "nip05"];
     URL_FIELDS = /* @__PURE__ */ new Set(["picture", "banner", "website"]);
     MAX2 = { name: 60, display_name: 60, about: 1e3, picture: 500, banner: 500, website: 500, lud16: 120, nip05: 120 };
@@ -3791,9 +3794,19 @@ __export(nip57_exports, {
   parseLnurlPay: () => parseLnurlPay
 });
 function lnurlpUrl(lud16) {
-  const m = LUD162.exec(String(lud16 ?? "").trim());
-  if (!m) return null;
-  return `https://${m[2].toLowerCase()}/.well-known/lnurlp/${encodeURIComponent(m[1])}`;
+  const addr = String(lud16 ?? "").trim();
+  const m = LUD162.exec(addr);
+  if (m) return `https://${m[2].toLowerCase()}/.well-known/lnurlp/${encodeURIComponent(m[1])}`;
+  return /^lnurl1[0-9a-z]{8,1500}$/i.test(addr) ? lnurlLink(addr) : null;
+}
+function lnurlLink(lnurl) {
+  try {
+    const u = new URL(lnurlDecode(lnurl));
+    if (u.protocol !== "https:" || u.username || u.password || u.port || u.hash || !/^[a-z0-9.-]{1,200}\.[a-z]{2,}$/i.test(u.hostname)) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
 }
 function parseLnurlPay(json, lud16) {
   const url = lnurlpUrl(lud16);
@@ -6251,8 +6264,78 @@ async function payWebln(pr) {
     throw new Error("PAY_FAILED");
   }
 }
+var ZAP_WAIT_MS = 3e3;
+function payAddressOf(p) {
+  if (!p) return "";
+  if (p.lud16) return p.lud16;
+  return p.lud06 && lnurlpUrl(p.lud06) ? p.lud06 : "";
+}
+function zapStateOf(pubkey) {
+  const p = getCached(pubkey);
+  return !p ? "unknown" : payAddressOf(p) ? "yes" : "no";
+}
+function waitZapState(pubkey, ms = ZAP_WAIT_MS) {
+  return new Promise((resolve) => {
+    const fin = () => {
+      stop();
+      clearTimeout(to);
+      resolve(zapStateOf(pubkey));
+    };
+    const stop = onProfiles(() => {
+      if (zapStateOf(pubkey) !== "unknown") fin();
+    });
+    const to = setTimeout(fin, ms);
+  });
+}
+function zapWho(pubkey) {
+  const p = getCached(pubkey);
+  return p?.displayName || p?.name || shortNpub(pubkey);
+}
+async function zapGate(pubkey, node) {
+  if (node.dataset.zapWait) return false;
+  let st = zapStateOf(pubkey);
+  if (st === "unknown") {
+    node.dataset.zapWait = "1";
+    node.setAttribute("aria-busy", "true");
+    node.classList.add("act-wait");
+    requestProfile(pubkey);
+    st = await waitZapState(pubkey);
+    delete node.dataset.zapWait;
+    node.removeAttribute("aria-busy");
+    node.classList.remove("act-wait");
+  }
+  if (st === "no") {
+    toast(t("zap.none", { n: zapWho(pubkey) }), { kind: "warn" });
+    return false;
+  }
+  return true;
+}
+function bindZapState(node, pubkey) {
+  const orig = node.getAttribute("aria-label") ?? "";
+  let stop = null, to = 0;
+  const paint = () => {
+    const st = zapStateOf(pubkey);
+    const off = st === "no";
+    node.classList.toggle("act-off", off);
+    if (off) node.setAttribute("aria-disabled", "true");
+    else node.removeAttribute("aria-disabled");
+    const label2 = off ? `${orig}, ${t("zap.none", { n: zapWho(pubkey) })}` : orig;
+    node.setAttribute("aria-label", label2);
+    node.title = label2;
+    if (st !== "unknown") {
+      stop?.();
+      clearTimeout(to);
+    }
+  };
+  paint();
+  if (zapStateOf(pubkey) === "unknown") {
+    stop = onProfiles(paint);
+    to = setTimeout(() => stop?.(), 6e4);
+    requestProfile(pubkey);
+  }
+}
 async function nostrPubkeyOf(pubkey) {
-  let lud16 = getCached(pubkey)?.lud16;
+  let lud16 = payAddressOf(getCached(pubkey));
   if (!lud16) {
     requestProfile(pubkey);
     lud16 = await new Promise((resolve) => {
@@ -6262,7 +6345,7 @@ async function nostrPubkeyOf(pubkey) {
         resolve(v);
       };
       const stop = onProfiles(() => {
-        const v = getCached(pubkey)?.lud16;
+        const v = payAddressOf(getCached(pubkey));
         if (v) done3(v);
       });
       const to = setTimeout(() => done3(null), 6e3);
@@ -6674,7 +6757,7 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
   const cancel = el("button", { type: "button", class: "btn btn-small" }, t("zap.cancel"));
   cancel.addEventListener("click", () => dlg?.close());
   const load = async () => {
-    lud16 = getCached(recipient)?.lud16;
+    lud16 = payAddressOf(getCached(recipient));
     if (!lud16) {
       setStatus(status, t("zap.error.NO_LNURL"), "error");
       send.disabled = true;
@@ -6703,13 +6786,14 @@ function openZap({ recipient, event, opener = null, onClose = null }) {
     const p = getCached(recipient);
     nameNode.textContent = p?.displayName || p?.name || shortNpub(recipient);
     fillAvatar(avNode);
-    lnText.textContent = p?.lud16 ?? "";
-    lnNode.hidden = !p?.lud16;
+    const addr = payAddressOf(p);
+    lnText.textContent = addr.length > 40 ? `${addr.slice(0, 14)}\u2026${addr.slice(-8)}` : addr;
+    lnNode.hidden = !addr;
   };
   paintWho();
   const stop = onProfiles(() => {
     paintWho();
-    if (!info && getCached(recipient)?.lud16 && !busy2) load();
+    if (!info && payAddressOf(getCached(recipient)) && !busy2) load();
   });
   send.disabled = true;
   setTimeout(load, 300);
@@ -9021,9 +9105,10 @@ function noteActions(ev, article, detail, via) {
       }
     );
   }) });
-  const zap = actionItem({ name: "zap", label: t("note.zap"), interactive: live2 && ev.pubkey !== signer?.pubkey, why: live2 ? t("note.act.self") : needSigner, onClick: (node) => {
-    openZap({ recipient: ev.pubkey, event: ev, opener: node });
+  const zap = actionItem({ name: "zap", label: t("note.zap"), interactive: live2 && ev.pubkey !== signer?.pubkey, why: live2 ? t("note.act.self") : needSigner, onClick: async (node) => {
+    if (await zapGate(ev.pubkey, node)) openZap({ recipient: ev.pubkey, event: ev, opener: node });
   } });
+  if (zap.node.tagName === "BUTTON") bindZapState(zap.node, ev.pubkey);
   const row = el("div", { class: "note-actions" }, reply.node, repost.node, quote.node, like.node, zap.node);
   const me3 = signer?.pubkey;
   const tag = (item, on, key) => {
@@ -10782,9 +10867,10 @@ function renderProfile(main2, params) {
           return el0;
         };
         const zap = roundBtn(el("button", { type: "button", class: "p-rbtn" }), "zap", t("profile.zap"));
-        zap.addEventListener("click", () => {
-          openZap({ recipient: pubkey, opener: zap });
+        zap.addEventListener("click", async () => {
+          if (await zapGate(pubkey, zap)) openZap({ recipient: pubkey, opener: zap });
         });
+        bindZapState(zap, pubkey);
         const dm = roundBtn(el("a", { class: "p-rbtn", href: `#/messages/${npubEncode(pubkey)}` }), "mail", t("profile.message"));
         const hide2 = el("button", { type: "button", class: "p-abtn" });
         const paintHide = () => {
@@ -11238,12 +11324,19 @@ var init_thread2 = __esm({
 // js/ui/wallet.js
 function walletSection() {
   const node = el("section", { class: "wallet" });
-  const msg = el("p", { class: "status", role: "status" });
-  const say = (text2, kind2 = "") => {
-    msg.className = kind2 ? `status status-${kind2}` : "status";
-    msg.textContent = text2;
+  const dlgOf = () => node.closest("dialog");
+  const page = (...kids) => el("div", { class: "settings-body" }, ...kids);
+  const open = (title, body, opener) => pushPage(dlgOf(), { title, body: page(...body), opener });
+  const back = () => popPage(dlgOf());
+  const statusLine = () => {
+    const msg = el("p", { class: "status", role: "status" });
+    return [msg, (text2, kind2 = "") => {
+      msg.className = kind2 ? `status status-${kind2}` : "status";
+      msg.textContent = text2;
+    }];
   };
   const day = (ts) => new Date(ts * 1e3).toLocaleDateString(currentLang || void 0, { dateStyle: "medium" });
+  const field = (id, label2, input) => el("div", { class: "field" }, el("label", { for: id }, label2), input);
   const statusNodes = (st) => {
     const out = [];
     const line = (text2, warn = false) => out.push(el("p", { class: warn ? "wallet-line status-warn" : "wallet-line" }, text2));
@@ -11269,19 +11362,55 @@ function walletSection() {
     if (!out.length) line(t("nwc.st.none"));
     return out;
   };
-  const card = (w, many) => {
-    const nameId = `nwc-name-${w.id}`, limitId = `nwc-limit-${w.id}`;
-    const name = el("input", { type: "text", id: nameId, maxlength: 40, value: w.name, autocomplete: "off" });
-    name.addEventListener("change", () => {
-      renameWallet(w.id, name.value);
-      say(t("settings.saved"), "ok");
-      draw();
+  const intro = (empty) => el(
+    "div",
+    { class: "wallet-intro" },
+    el("p", { class: "wallet-intro-title" }, icon("zap", 18), el("span", {}, t("nwc.intro.title"))),
+    el("p", { class: "wallet-intro-lead" }, t("nwc.intro.lead")),
+    el("p", { class: "hint" }, t("nwc.intro.body")),
+    empty ? el("p", { class: "hint" }, t("nwc.intro.where")) : null
+  );
+  const lockBlock = () => {
+    const [msg, say] = statusLine();
+    if (isUnlocked()) {
+      const lk = el("button", { type: "button", class: "btn btn-small" }, t("nwc.lock"));
+      lk.addEventListener("click", () => {
+        lock();
+        draw();
+      });
+      return el("div", { class: "wallet-lock" }, el("p", { class: "ident" }, t("nwc.unlocked")), lk);
+    }
+    const pw = el("input", { type: "password", id: "nwc-unlock", autocomplete: "current-password" });
+    const go = el("button", { type: "submit", class: "btn btn-primary btn-small" }, t("nwc.unlock"));
+    const form = el("form", { class: "wallet-lock" }, el("p", { class: "ident" }, t("nwc.locked.state")), field("nwc-unlock", t("nwc.password"), pw), go, msg);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      go.disabled = true;
+      try {
+        await unlock(pw.value);
+        draw();
+      } catch (err) {
+        say(nwcErrMsg(err), "error");
+        go.disabled = false;
+      }
     });
-    const limit = el("input", { type: "number", id: limitId, min: 1, max: 1e6, value: String(w.maxSats), inputmode: "numeric" });
-    limit.addEventListener("change", () => {
-      setMaxSats(w.id, Number(limit.value));
-      say(t("settings.saved"), "ok");
-    });
+    return form;
+  };
+  const row = (w, many) => {
+    const sub = w.lud16 && w.lud16 !== w.name ? w.lud16 : shortNpub(w.walletPubkey);
+    const b = el(
+      "button",
+      { type: "button", class: "wallet-row", "aria-haspopup": "true" },
+      el("span", { class: "wallet-row-text" }, el("span", { class: "wallet-row-name" }, w.name, w.isDefault && many ? el("span", { class: "wallet-badge" }, t("nwc.default")) : null), el("span", { class: "wallet-row-sub" }, sub)),
+      el("span", { class: "nm-chev", "aria-hidden": "true" }, icon("chevron", 18))
+    );
+    b.addEventListener("click", () => openDetail(w.id, b));
+    return b;
+  };
+  const openDetail = (id, opener) => {
+    const w = walletInfo(id);
+    if (!w) return;
+    const [msg, say] = statusLine();
     const box2 = el("div", { class: "wallet-status", "aria-live": "polite" });
     const refresh = el("button", { type: "button", class: "btn btn-small" }, t("nwc.refresh"));
     refresh.addEventListener("click", async () => {
@@ -11298,66 +11427,57 @@ function walletSection() {
       }
       refresh.disabled = false;
     });
-    const off = el("button", { type: "button", class: "btn btn-small" }, t("nwc.remove"));
-    off.addEventListener("click", () => {
-      removeWallet(w.id);
-      say(t("nwc.removed"), "ok");
+    const nameId = `nwc-name-${w.id}`, limitId = `nwc-limit-${w.id}`;
+    const name = el("input", { type: "text", id: nameId, maxlength: 40, value: w.name, autocomplete: "off" });
+    name.addEventListener("change", () => {
+      renameWallet(w.id, name.value);
+      say(t("settings.saved"), "ok");
       draw();
     });
-    const actions = [refresh];
+    const limit = el("input", { type: "number", id: limitId, min: 1, max: 1e6, value: String(w.maxSats), inputmode: "numeric" });
+    limit.addEventListener("change", () => {
+      setMaxSats(w.id, Number(limit.value));
+      say(t("settings.saved"), "ok");
+    });
+    const actions = [];
     if (!w.isDefault) {
       const def = el("button", { type: "button", class: "btn btn-small" }, t("nwc.makedefault"));
       def.addEventListener("click", () => {
         setDefaultWallet(w.id);
-        say(t("nwc.defaultset", { n: w.name }), "ok");
         draw();
+        back();
+        toast(t("nwc.defaultset", { n: w.name }), { kind: "ok" });
       });
-      actions.unshift(def);
+      actions.push(def);
     }
-    actions.push(off);
-    return el(
-      "div",
-      { class: "wallet-card" },
-      el("p", { class: "wallet-head" }, el("strong", {}, w.name), w.isDefault && many ? el("span", { class: "wallet-badge" }, t("nwc.default")) : null),
-      el("p", { class: "hint wallet-meta" }, `${shortNpub(w.walletPubkey)} \xB7 ${w.relays[0].replace(/^wss:\/\//, "")}${w.lud16 ? ` \xB7 ${w.lud16}` : ""}`),
-      el("div", { class: "field" }, el("label", { for: nameId }, t("nwc.name")), name),
-      el("div", { class: "field" }, el("label", { for: limitId }, t("nwc.limit")), limit),
-      box2,
-      el("div", { class: "wallet-actions" }, ...actions)
-    );
-  };
-  const lockBlock = () => {
-    if (isUnlocked()) {
-      const lk = el("button", { type: "button", class: "btn btn-small" }, t("nwc.lock"));
-      lk.addEventListener("click", () => {
-        lock();
-        draw();
-      });
-      return el("div", { class: "wallet-lock" }, el("p", { class: "ident" }, t("nwc.unlocked")), lk);
-    }
-    const pw = el("input", { type: "password", id: "nwc-unlock", autocomplete: "current-password" });
-    const go = el("button", { type: "submit", class: "btn btn-primary btn-small" }, t("nwc.unlock"));
-    const form = el("form", { class: "wallet-lock" }, el("p", { class: "ident" }, t("nwc.locked.state")), el("div", { class: "field" }, el("label", { for: "nwc-unlock" }, t("nwc.password")), pw), go);
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      go.disabled = true;
-      try {
-        await unlock(pw.value);
-        say(t("nwc.unlocked"), "ok");
-        draw();
-      } catch (err) {
-        say(nwcErrMsg(err), "error");
-        go.disabled = false;
-      }
+    const off = el("button", { type: "button", class: "btn btn-small btn-danger" }, t("nwc.remove"));
+    off.addEventListener("click", () => {
+      removeWallet(w.id);
+      draw();
+      back();
+      toast(t("nwc.removed"), { kind: "ok" });
     });
-    return form;
+    actions.push(off);
+    open(w.name, [
+      el("h3", { class: "wallet-sec" }, t("nwc.sec.info")),
+      el("p", { class: "hint wallet-meta" }, `${shortNpub(w.walletPubkey)} \xB7 ${w.relays[0].replace(/^wss:\/\//, "")}${w.lud16 ? ` \xB7 ${w.lud16}` : ""}`),
+      box2,
+      el("div", { class: "wallet-actions" }, refresh),
+      el("h3", { class: "wallet-sec" }, t("nwc.sec.settings")),
+      field(nameId, t("nwc.name"), name),
+      field(limitId, t("nwc.limit"), limit),
+      el("h3", { class: "wallet-sec" }, t("nwc.sec.actions")),
+      el("div", { class: "wallet-actions" }, ...actions),
+      msg
+    ], opener);
   };
-  const addForms = (list) => {
-    const existing = list.length > 0;
+  const openAdd = (opener) => {
+    const existing = walletList().length > 0;
     const pwLabel = existing ? t("nwc.samepassword") : t("nwc.newpassword");
     const pwAuto = existing ? "current-password" : "new-password";
-    const field = (id, label, input) => el("div", { class: "field" }, el("label", { for: id }, label), input);
-    const run = (go, fn) => async (e) => {
+    const [pMsg, pSay] = statusLine();
+    const [aMsg, aSay] = statusLine();
+    const run = (go, say, fn) => async (e) => {
       e.preventDefault();
       go.disabled = true;
       say("");
@@ -11368,42 +11488,45 @@ function walletSection() {
         go.disabled = false;
       }
     };
+    const pName = el("input", { type: "text", id: "nwc-p-name", maxlength: 40, autocomplete: "off" });
+    const pUri = el("input", { type: "password", id: "nwc-uri", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "nostr+walletconnect://…" });
+    const pPw = el("input", { type: "password", id: "nwc-pw", autocomplete: pwAuto });
+    const pLimit = el("input", { type: "number", id: "nwc-limit", min: 1, max: 1e6, value: String(DEFAULT_MAX_SATS), inputmode: "numeric" });
+    const pGo = el("button", { type: "submit", class: "btn btn-primary" }, t("nwc.save"));
+    const pForm = el("form", { class: "form" }, el("p", { class: "hint" }, t("nwc.intro.where")), field("nwc-p-name", t("nwc.name"), pName), field("nwc-uri", t("nwc.uri"), pUri), field("nwc-pw", pwLabel, pPw), field("nwc-limit", t("nwc.limit"), pLimit), pGo, pMsg);
+    pForm.addEventListener("submit", run(pGo, pSay, async () => {
+      await saveWallet(pUri.value, pPw.value, { name: pName.value, maxSats: Number(pLimit.value) });
+      draw();
+      back();
+      toast(t("nwc.saved"), { kind: "ok" });
+    }));
     const aName = el("input", { type: "text", id: "nwc-a-name", maxlength: 40, autocomplete: "off" });
     const aBase = el("input", { type: "url", id: "nwc-a-base", value: "https://nwc.getalby.com/apps/new", autocapitalize: "off", spellcheck: "false" });
     const aPw = el("input", { type: "password", id: "nwc-a-pw", autocomplete: pwAuto });
     const aLimit = el("input", { type: "number", id: "nwc-a-limit", min: 1, max: 1e6, value: String(DEFAULT_MAX_SATS), inputmode: "numeric" });
-    const aGo = el("button", { type: "submit", class: "btn btn-primary" }, t("nwc.authorize"));
-    const aForm = el("form", { class: "form" }, el("p", { class: "hint" }, t("nwc.authorize.hint")), field("nwc-a-name", t("nwc.name"), aName), field("nwc-a-base", t("nwc.authurl"), aBase), field("nwc-a-pw", pwLabel, aPw), field("nwc-a-limit", t("nwc.limit"), aLimit), aGo);
-    aForm.addEventListener("submit", run(aGo, async () => {
+    const aGo = el("button", { type: "submit", class: "btn btn-small" }, t("nwc.authorize"));
+    const aForm = el("form", { class: "form" }, el("p", { class: "hint" }, t("nwc.authorize.hint")), field("nwc-a-name", t("nwc.name"), aName), field("nwc-a-base", t("nwc.authurl"), aBase), field("nwc-a-pw", pwLabel, aPw), field("nwc-a-limit", t("nwc.limit"), aLimit), aGo, aMsg);
+    aForm.addEventListener("submit", run(aGo, aSay, async () => {
       const url = await beginAuthorization({ base: aBase.value, name: aName.value, password: aPw.value, maxSats: Number(aLimit.value) });
       location.assign(url);
     }));
-    const pName = el("input", { type: "text", id: "nwc-p-name", maxlength: 40, autocomplete: "off" });
-    const pUri = el("input", { type: "password", id: "nwc-uri", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
-    const pPw = el("input", { type: "password", id: "nwc-pw", autocomplete: pwAuto });
-    const pLimit = el("input", { type: "number", id: "nwc-limit", min: 1, max: 1e6, value: String(DEFAULT_MAX_SATS), inputmode: "numeric" });
-    const pGo = el("button", { type: "submit", class: "btn btn-primary" }, t("nwc.save"));
-    const pForm = el("form", { class: "form" }, field("nwc-p-name", t("nwc.name"), pName), field("nwc-uri", t("nwc.uri"), pUri), field("nwc-pw", pwLabel, pPw), field("nwc-limit", t("nwc.limit"), pLimit), pGo);
-    pForm.addEventListener("submit", run(pGo, async () => {
-      await saveWallet(pUri.value, pPw.value, { name: pName.value, maxSats: Number(pLimit.value) });
-      say(t("nwc.saved"), "ok");
-      draw();
-    }));
-    return el(
-      "div",
-      { class: "wallet-add" },
-      el("details", { open: !existing }, el("summary", {}, t("nwc.add.authorize")), aForm),
-      el("details", {}, el("summary", {}, t("nwc.add.paste")), pForm)
-    );
+    open(t("nwc.add.title"), [
+      el("h3", { class: "wallet-sec" }, t("nwc.add.paste")),
+      pForm,
+      el("details", { class: "wallet-more" }, el("summary", {}, t("nwc.add.authorize")), aForm)
+    ], opener);
   };
   const draw = () => {
     const list = walletList();
-    const kids = [el("p", { class: "hint" }, t("nwc.hint"))];
-    if (list.length) {
-      kids.push(lockBlock(), ...list.map((w) => card(w, list.length > 1)));
+    const kids = [intro(!list.length)];
+    if (list.length) kids.push(lockBlock(), el("div", { class: "wallet-rows" }, ...list.map((w) => row(w, list.length > 1))));
+    if (list.length >= MAX_WALLETS) kids.push(el("p", { class: "hint" }, t("nwc.max", { n: MAX_WALLETS })));
+    else {
+      const add = el("button", { type: "button", class: "btn btn-primary wallet-add-btn" }, icon("plus", 16), t("nwc.add.btn"));
+      add.addEventListener("click", () => openAdd(add));
+      kids.push(add);
     }
-    kids.push(list.length >= MAX_WALLETS ? el("p", { class: "hint" }, t("nwc.max", { n: MAX_WALLETS })) : addForms(list));
-    node.replaceChildren(...kids, msg);
+    node.replaceChildren(...kids);
   };
   draw();
   return node;
@@ -11414,6 +11537,7 @@ var init_wallet2 = __esm({
     init_wallet();
     init_zap2();
     init_common();
+    init_sheetnav();
   }
 });
 
@@ -13606,7 +13730,7 @@ var init_bookmarks3 = __esm({
 
 // js/notifications.js
 function waitLud16() {
-  const now2 = getCached(me2)?.lud16;
+  const now2 = payAddressOf(getCached(me2));
   if (now2) return Promise.resolve(now2);
   if (lud16Wait) return lud16Wait;
   const owner3 = me2;
@@ -13618,7 +13742,7 @@ function waitLud16() {
       if (!v) lud16Wait = null;
       resolve(v);
     };
-    const get = () => owner3 === me2 ? getCached(owner3)?.lud16 ?? null : null;
+    const get = () => owner3 === me2 ? payAddressOf(getCached(owner3)) || null : null;
     timer4 = setTimeout(() => done3(get()), LUD16_WAIT_MS);
     off = onProfiles(() => {
       const v = get();
