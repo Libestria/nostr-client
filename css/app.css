@@ -321,15 +321,27 @@ input[type="text"] {
 .wallet { display: grid; gap: .5rem; margin-top: 1.5rem; }
 .wallet label, .zap-unlock label { display: grid; gap: .25rem; }
 .zap-unlock { display: grid; gap: .5rem; }
-.wallet-card { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--border, currentColor); border-radius: 12px; }
-.wallet-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; }
+.wallet-intro { display: grid; gap: .35rem; padding: .75rem 1rem; border: 1px solid var(--border, currentColor); border-radius: 12px; margin-bottom: .75rem; }
+.wallet-intro p { margin: 0; }
+.wallet-intro-title { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+.wallet-intro-lead { font-weight: 500; }
+.wallet-rows { display: grid; margin-bottom: .75rem; border-top: 1px solid var(--border, currentColor); }
+.wallet-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; min-height: 56px; padding: .5rem .25rem; border: 0; border-bottom: 1px solid var(--border, currentColor); border-radius: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.wallet-row:hover, html[data-kbd] .wallet-row:focus-visible { background: var(--sheet-hover, var(--nav-hover-bg)); outline: none; }
+.wallet-row .nm-chev { color: var(--muted); display: inline-flex; }
+.wallet-row-text { display: grid; min-width: 0; }
+.wallet-row-name { display: flex; align-items: center; gap: .5rem; font-weight: 500; }
+.wallet-row-sub { font-size: .85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wallet-badge { font-size: .75rem; padding: .05rem .5rem; border-radius: 999px; background: var(--ink); color: var(--on-ink); }
-.wallet-meta { margin: 0; overflow-wrap: anywhere; }
-.wallet-line { margin: 0; font-size: .9rem; }
-.wallet-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.wallet-lock { display: grid; gap: .5rem; }
-.wallet-add { display: grid; gap: .5rem; }
-.wallet-add summary { cursor: pointer; font-weight: 600; padding: .35rem 0; }
+.wallet-meta { margin: 0 0 .5rem; overflow-wrap: anywhere; }
+.wallet-sec { font-size: 1rem; margin: 1rem 0 .5rem; }
+.wallet-line { margin: 0 0 .25rem; font-size: .9rem; }
+.wallet-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.wallet-lock { display: grid; gap: .5rem; margin-bottom: .75rem; }
+.wallet-add-btn { display: inline-flex; align-items: center; gap: 6px; }
+.wallet-more { margin-top: 1rem; }
+.wallet-more summary { cursor: pointer; font-weight: 600; padding: .35rem 0; }
+.btn-danger { color: var(--danger); }
 .zap-confirm { display: grid; gap: .75rem; padding: .75rem; border: 1px solid var(--border, currentColor); border-radius: 12px; }
 .zap-confirm-text { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 
@@ -369,6 +381,8 @@ input[type="number"] { max-width: 10rem; }
 button.act:hover, html[data-kbd] button.act:focus-visible { background: var(--line); }
 button.act:disabled { cursor: default; opacity: 1; }
 .act-static { cursor: default; }
+.act.act-off, .p-rbtn.act-off { opacity: .4; }
+.act.act-wait, .p-rbtn.act-wait { opacity: .6; }
 .act .icon { flex: none; }
 .act-count:empty, .act-label:empty { display: none; }
 .act-on { color: var(--act-done); }
