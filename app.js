@@ -7914,10 +7914,13 @@ function quoteNote(ev, via, opener) {
 
 nostr:${nevent}` }, opener });
 }
-function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted } = {}) {
+function openAuthorMenu(pubkey, { opener = null } = {}) {
+  openNoteMenu({ id: "", pubkey, kind: 0, tags: [], content: "", created_at: 0 }, { opener, authorOnly: true });
+}
+function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted, authorOnly = false } = {}) {
   const signer = getSigner();
   const mine = !!signer && signer.pubkey === ev.pubkey;
-  const dlg = el("dialog", { class: "note-menu", "aria-label": t("menu.note"), tabindex: "-1", autofocus: "" });
+  const dlg = el("dialog", { class: "note-menu", "aria-label": t(authorOnly ? "note.sec.author" : "menu.note"), tabindex: "-1", autofocus: "" });
   const close = closeButton(t("shell.menu.close"));
   close.addEventListener("click", () => dlg.close());
   const author = ev.pubkey;
@@ -7971,9 +7974,9 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted } = {
     return { list, add, addValue, valueRow, sep };
   };
   const openPage = (title, body, op) => pushPage(dlg, { title, body, opener: op });
-  const authorPage = (node) => {
+  const buildAuthor = () => {
     const { list, add, addValue } = makeList();
-    add("user", withPill("note.viewProfile", author), null, { href: `#/profile/${npubEncode(author)}`, group: 1 });
+    if (!authorOnly) add("user", withPill("note.viewProfile", author), null, { href: `#/profile/${npubEncode(author)}`, group: 1 });
     if (signer) {
       let paint = function() {
         follow.disabled = busy2 || !contacts;
@@ -8039,8 +8042,9 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted } = {
     if (nip05) addValue(t("note.author.nip05"), nip05, 2);
     addValue(t("note.author.npub"), npubEncode(author), 2);
     addValue(t("note.author.hex"), author, 2);
-    openPage(t("note.sec.author"), [list, newMsg()], node);
+    return list;
   };
+  const authorPage = (node) => openPage(t("note.sec.author"), [buildAuthor(), newMsg()], node);
   let contacts = null, followReady = false, busy2 = false, paintFollow = null;
   const isFollowing = () => !!contacts && parseContacts(contacts).includes(author);
   if (signer && !mine) {
@@ -8182,10 +8186,12 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted } = {
     openPage(t("note.report.title"), [el("p", { class: "hint nm-hint nm-hint-top" }, t("note.report.hint")), form, newMsg()], node);
   };
   const root = makeList();
-  if (!mine) root.add("user", t("note.sec.author"), authorPage, { sub: true });
-  root.add("page", t("note.sec.note"), notePage, { sub: true });
-  if (signer && !mine) root.add("flag", t("note.report"), (b) => reportPage(b), { sub: true });
-  if (mine) {
+  if (!authorOnly) {
+    if (!mine) root.add("user", t("note.sec.author"), authorPage, { sub: true });
+    root.add("page", t("note.sec.note"), notePage, { sub: true });
+    if (signer && !mine) root.add("flag", t("note.report"), (b) => reportPage(b), { sub: true });
+  }
+  if (mine && !authorOnly) {
     let armed = false, deleting = false;
     root.add("trash", t("note.deleteMine"), async (b) => {
       const label2 = b.querySelector("span");
@@ -8221,7 +8227,7 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted } = {
       }
     }, { warn: true, group: 1 });
   }
-  dlg.append(el("div", { class: "sd-head" }, el("h2", {}, t("menu.note")), close), root.list, newMsg());
+  dlg.append(el("div", { class: "sd-head" }, el("h2", {}, t(authorOnly ? "note.sec.author" : "menu.note")), close), authorOnly ? buildAuthor() : root.list, newMsg());
   dlg.addEventListener("close", () => {
     stops.forEach((s) => s());
     dlg.remove();
@@ -11030,7 +11036,10 @@ function renderProfile(main2, params) {
           }
           hide2.disabled = false;
         });
-        actions.append(hide2, zap, dm);
+        const info = roundBtn(el("button", { type: "button", class: "p-rbtn" }), "info", t("profile.info"));
+        info.setAttribute("aria-haspopup", "dialog");
+        info.addEventListener("click", () => openAuthorMenu(pubkey, { opener: info }));
+        actions.append(hide2, zap, dm, info);
       }
       if (!getSigner()) actions.append(el("a", { class: "btn", href: "#/login" }, t("profile.follow.needSigner")));
       follow.addEventListener("click", () => toggleFollow(pubkey));
@@ -11280,6 +11289,7 @@ var init_profile2 = __esm({
     init_mute2();
     init_replaceable();
     init_follow();
+    init_notemenu();
     PAGE2 = 30;
     PEOPLE_PAGE = 20;
     PEOPLE_AHEAD = 2;
