@@ -1254,9 +1254,9 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .notes { display: flow-root; }
 
 /* Fil à plat : titres de zones (« En réponse à », « Réponses (N) ») */
-.thread-section { margin: 0; padding: 10px 16px 4px; font-size: .85rem; font-weight: 600; color: var(--muted); border-top: var(--hairline); }
+.thread-section { display: flex; align-items: center; gap: .5rem; margin: 0; padding: 16px 5px 8px 23px; font-size: .92rem; font-weight: 400; color: var(--ink); border-top: var(--hairline); }   /* même style que les lignes d'en-tête des notifications */
 .thread-flatlist > .thread-section:first-child { border-top: 0; }
-.thread-flatlist .note-focus { border-top: var(--hairline); border-bottom: var(--hairline); }
+.thread-flatlist .note-focus { border-top: 1px solid transparent; border-bottom: var(--hairline); }   /* trait du haut invisible mais conservé : il garde l'espacement sous « Retour » */
 .thread-flatlist .note-focus.link-prev { border-top: 0; }
 
 /* Notifications : avatars, titre, extrait de la note concernée */
@@ -1344,10 +1344,11 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .stats-dialog .sd-hint { color: var(--muted); font-size: .85rem; border-top: var(--sheet-hairline); }
 
 .notif-sats { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; color: var(--yellow); white-space: nowrap; }
+.notif-sats-amt { display: inline-flex; align-items: baseline; gap: 4px; }
 .notif-sats-n { font-size: 1.3rem; font-weight: 600; }
 .notif-sats-u { font-size: .8rem; color: var(--muted); }
-.notif-zmsg { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 0 42px; color: var(--ink); }
-.notif-zmsg svg { flex: none; margin-top: .2em; }
+.notif-zmsg { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 0 42px; color: var(--ink); line-height: 1.5; }
+.notif-zmsg svg { flex: none; margin-top: calc((1.5em - 16px) / 2); }   /* centrée sur la première ligne du message */
 .notif-zmsg span { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 
 .zap-wallet .zap-wallet-btn { width: 100%; min-height: var(--tap-lg); }
