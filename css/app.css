@@ -199,7 +199,7 @@ input[type="text"] {
 .p-head { display: grid; }
 .p-banner { width: calc(100% + 10px); max-width: none; max-height: 160px; margin: -20px -5px 0; object-fit: cover; border-radius: 0; background: var(--surface); }   /* bord à bord : annule les 5 px de la tête de profil et les 20 px de marge de page, collée sous la barre */
 .p-id { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.p-who { min-width: 0; max-width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.p-who { min-width: 0; max-width: 100%; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
 .p-name { margin: 0; font-size: 1.35rem; overflow-wrap: anywhere; }
 .p-about { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 65ch; }
 .nip05 { margin: 0; }
@@ -419,7 +419,7 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .p-ar { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
 .p-id-over .p-ar { align-items: flex-end; }
 .p-last { margin: 0; min-width: 0; color: var(--muted); font-size: .85rem; line-height: 1.3; overflow-wrap: anywhere; }
-.p-id-over .p-last { padding-bottom: 6px; }
+.p-id-over .p-last { padding-bottom: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* centré sur les 32 px d'avatar visibles sous la bannière, sur une seule ligne */
 .follows-you { margin: 0; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); font-size: .72rem; line-height: 1.3; white-space: nowrap; }
 
 /* Messages : liste à la Nostur (avatar, nom, aperçu, heure, pastille) et bulles */
