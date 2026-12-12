@@ -4715,6 +4715,7 @@ var init_icons = __esm({
   "js/ui/icons.js"() {
     NS = "http://www.w3.org/2000/svg";
     PATHS = {
+      clock: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2"],
       reply: ["M21 11.5a8.4 8.4 0 0 1-9 8.3 9 9 0 0 1-3.4-.7L3 21l1.9-5A8.2 8.2 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z"],
       repost: ["M17 2l4 4-4 4", "M3 11V9a3 3 0 0 1 3-3h15", "M7 22l-4-4 4-4", "M21 13v2a3 3 0 0 1-3 3H3"],
       like: ["M20.8 5.6a5.2 5.2 0 0 0-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 21.8l8.8-8.8a5.2 5.2 0 0 0 0-7.4z"],
@@ -10875,7 +10876,48 @@ function renderProfile(main2, params) {
     const followsListeners = /* @__PURE__ */ new Set();
     const idRow = (titleKey, value, actions2, ico) => el("div", { class: "p-row" }, el("dt", {}, pill(ico, t(titleKey))), el("dd", {}, value, ...actions2));
     const keyRow = (titleKey, full, label2, ico) => {
-      return idRow(titleKey, el("span", { class: "p-val p-white", title: full }, full), [copyButton(full, label2)], ico);
+      return idRow(titleKey, el("span", { class: "p-val", title: full }, full), [copyButton(full, label2)], ico);
+    };
+    const act = { ts: null, done: false, sub: null, timer: null, node: el("span", { class: "p-val" }, "\u2026") };
+    const paintAct = () => {
+      if (act.ts) {
+        act.node.textContent = timeAgo(act.ts);
+        act.node.title = new Date(act.ts * 1e3).toLocaleString(document.documentElement.lang || "fr");
+      } else if (act.done) {
+        act.node.textContent = t("profile.act.none");
+        act.node.removeAttribute("title");
+      }
+    };
+    const startActivity = async () => {
+      const mine = pool.status().filter((r) => r.read && r.scope === "account").map((r) => r.url);
+      let urls = [];
+      try {
+        urls = [...(await planFor([pubkey], { mine })).byRelay.keys()];
+      } catch {
+      }
+      if (!alive) return;
+      const finish = () => {
+        act.done = true;
+        clearTimeout(act.timer);
+        act.sub?.close();
+        paintAct();
+      };
+      const filter = [{ authors: [pubkey], limit: 1 }];
+      const byRelay = new Map([...new Set([...urls, ...mine])].map((u) => [u, filter]));
+      act.timer = setTimeout(finish, 8e3);
+      act.sub = pool.subscribe(filter, {
+        closeOnEose: true,
+        maxEvents: 20,
+        ...byRelay.size ? { relayFilters: byRelay } : {},
+        onevent: (ev) => {
+          if (ev.pubkey !== pubkey || ev.created_at > Math.floor(Date.now() / 1e3) + 600) return;
+          if (!act.ts || ev.created_at > act.ts) {
+            act.ts = ev.created_at;
+            paintAct();
+          }
+        },
+        oneose: finish
+      });
     };
     const paintHead = () => {
       const p = getCached(pubkey);
@@ -10894,7 +10936,10 @@ function renderProfile(main2, params) {
         const qr = el("button", { type: "button", class: "p-icon", title: t("profile.ln.title"), "aria-label": t("profile.ln.title"), "aria-haspopup": "dialog" }, icon("qr", 16));
         qr.addEventListener("click", () => openLightning(qr, p.lud16));
         rows.push(idRow("profile.id.ln", el("span", { class: "p-val p-white", title: p.lud16 }, p.lud16), [qr, copyButton(p.lud16, t("profile.copy.ln"))], "zap"));
+      } else if (p) {
+        rows.push(idRow("profile.id.ln", el("span", { class: "p-val p-none" }, t("profile.ln.none")), [], "zap"));
       }
+      rows.push(idRow("profile.id.act", act.node, [], "clock"));
       head.replaceChildren(
         ...over ? [el("img", { class: "p-banner", src: p.banner, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" })] : [],
         el("div", { class: `p-id${over ? " p-id-over" : ""}` }, el("div", { class: "p-av" }, av, followsMe ? el("p", { class: "follows-you" }, t("profile.followsYou")) : null), el("div", { class: "p-who" }, el("h2", { class: "p-name" }, name, isDeletedAccount(p) ? deletedFlag() : null))),
@@ -11022,6 +11067,11 @@ function renderProfile(main2, params) {
       paintStats();
     });
     stops.push(() => theirSub.close(), () => relaySub.close());
+    stops.push(() => {
+      clearTimeout(act.timer);
+      act.sub?.close();
+    });
+    startActivity();
     const waitRelays = () => new Promise((resolve) => {
       const ready = () => pool.status().some((r) => r.state === "open" && r.read && r.scope === "account");
       if (ready()) return resolve();
