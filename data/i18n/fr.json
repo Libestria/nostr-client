@@ -512,7 +512,7 @@
   "settings.sec.mute": "Liste de blocage",
   "settings.sec.wallet": "Portefeuille",
   "settings.sec.backup": "Sauvegarde",
-  "profile.followsYou": "Te suit",
+  "profile.followsYou": "Abonné",
   "note.via": "via {client}",
   "settings.previews": "Aperçus de liens",
   "settings.previews.hint": "Affiche l'image et le titre des pages liées. Chaque adresse affichée est envoyée au service d'aperçu ci-dessous, qui voit ton adresse IP. Désactive si tu préfères ne rien envoyer.",

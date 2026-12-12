@@ -512,7 +512,7 @@
   "settings.sec.mute": "Block list",
   "settings.sec.wallet": "Wallet",
   "settings.sec.backup": "Backup",
-  "profile.followsYou": "Follows you",
+  "profile.followsYou": "Follower",
   "note.via": "via {client}",
   "settings.previews": "Link previews",
   "settings.previews.hint": "Shows the image and title of linked pages. Each displayed address is sent to the preview service below, which sees your IP address. Turn off if you prefer to send nothing.",
