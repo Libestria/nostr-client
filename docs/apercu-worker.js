@@ -80,6 +80,7 @@ export default {
   async fetch(request) {
     const origin = request.headers.get('Origin') || '';
     if (request.method === 'OPTIONS') return json({}, 204, origin);
+    if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: 'origin' }, 403, origin);   // ni appel direct, ni autre site
     if (request.method !== 'GET') return json({ error: 'method' }, 405, origin);
 
     const target = checkTarget(new URL(request.url).searchParams.get('url') || '');
