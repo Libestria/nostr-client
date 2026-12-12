@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Nostr",
-  "short_name": "Nostr",
+  "name": "Libestria Web - Client Nostr",
+  "short_name": "Libestria Web",
   "description": "Client Nostr web léger : flux, profils, messages privés et zaps.",
   "lang": "fr",
   "start_url": "./",

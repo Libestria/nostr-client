@@ -1,3 +1,4 @@
+var APP_TITLE = "Libestria Web - Client Nostr";
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res, err) => function __init() {
@@ -4841,7 +4842,7 @@ function pageTitle(key) {
     bar.classList.remove("interactive");
     bar.setAttribute("aria-hidden", "true");
   }
-  document.title = `${text2} \xB7 nostr`;
+  document.title = APP_TITLE;
   return el("h1", { class: "page-title" }, text2);
 }
 function shortNpub(hex) {
@@ -8115,8 +8116,8 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted, auth
       nipRow?.remove();
       lnRow?.remove();
       const nip05 = nip05Of(author);
-      nipRow = nip05 ? valueRow(t("note.author.nip05"), nip05) : null;
-      if (nipRow) aNip.after(nipRow);
+      nipRow = nip05 ? valueRow(t("note.author.nip05"), nip05) : el("li", { class: "nm-valuerow" }, el("span", { class: "nm-vlabel" }, t("note.author.nip05")), el("p", { class: "nm-none" }, t("nip05.none")));
+      aNip.after(nipRow);
       const ln = getCached(author)?.lud16;
       lnRow = ln ? lightningRow(ln) : el("li", { class: "nm-valuerow" }, el("span", { class: "nm-vlabel" }, t("note.author.ln")), el("p", { class: "nm-none" }, t("profile.ln.none")));
       aLn.after(lnRow);
@@ -9948,7 +9949,7 @@ function renderFeed(main2, params = []) {
     const bar = document.querySelector(".topbar-title");
     if (bar) bar.textContent = label2;
     heading.textContent = label2;
-    document.title = `${label2} \xB7 nostr`;
+    document.title = APP_TITLE;
   } else {
     main2.replaceChildren(
       pageTitle("nav.feed"),
@@ -14838,7 +14839,7 @@ async function render(focus = false) {
     if (a.dataset.route === name) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  document.title = `${t(view ? `nav.${name}` : "state.notFound")} \u2013 Nostr`;
+  document.title = APP_TITLE;
   document.body.dataset.route = name;
   const gated = view && !OPEN_ROUTES.has(name) && state.get("lists").status !== "ready";
   if (!gated) main.replaceChildren(stateBlock("loading", "state.loading"));
