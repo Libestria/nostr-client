@@ -4765,8 +4765,6 @@ var init_icons = __esm({
       download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
       qr: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M3 14h7v7H3z", "M14 14h3v3h-3z", "M21 14v3", "M14 21h3", "M20 21h1"],
       at: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"],
-      key: ["M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z", "M16.5 7.5h.01"],
-      hash: ["M5 9h14", "M5 15h14", "M11 4L7 20", "M17 4l-4 16"],
       ghost: ["M5 11a7 7 0 0 1 14 0v8.5l-2.4-1.9-2.3 1.9-2.3-1.9-2.3 1.9-2.3-1.9L5 19.5z", "M9.5 10.5h.01", "M14.5 10.5h.01"],
       pencil: ["M13 20h8", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"],
       trash: ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"]
@@ -8035,7 +8033,7 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted, auth
       }
     });
     if (!authorOnly) add("user", withPill("note.viewProfile", author), null, { href: `#/profile/${npubEncode(author)}`, group: 1 });
-    if (signer) {
+    if (signer && !mine) {
       let paint = function() {
         follow.disabled = busy2 || !contacts;
         follow.querySelector("svg").replaceWith(icon(isFollowing() ? "userminus" : "userplus", 20));
@@ -8072,7 +8070,7 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted, auth
       paintFollow = paint;
       paint();
     }
-    if (signer) {
+    if (signer && !mine) {
       const muted = () => muteList().pubkeys.includes(author);
       add(muted() ? "eye" : "userban", withPill(muted() ? "mute.unmuteNamed" : "mute.accountNamed", author), async (b) => {
         b.disabled = true;
@@ -10586,7 +10584,7 @@ function followController(me3, say = () => {
     return () => watchers3.delete(fn);
   };
   const rowAction = (pk, label2) => {
-    if (!me3 || pk === me3 || !getSigner()) return null;
+    if (!me3 || !getSigner()) return null;
     const b = el("button", { type: "button", class: "btn-row" });
     const paint = () => {
       const v = view(pk);
@@ -10600,7 +10598,7 @@ function followController(me3, say = () => {
     return { node: b, dispose: watch(paint) };
   };
   const pillButton = (pk) => {
-    if (!me3 || pk === me3 || !getSigner()) return null;
+    if (!me3 || !getSigner()) return null;
     const b = el("button", { type: "button", class: "p-abtn" });
     const paint = () => {
       const v = view(pk);
@@ -10868,7 +10866,6 @@ function renderProfile(main2, params) {
     if (alive && HEX6420.test(pubkey)) build(pubkey);
   })();
   function build(pubkey) {
-    const npub = npubEncode(pubkey);
     const me3 = session?.pubkey;
     const head = el("section", { class: "p-head" });
     const actions = el("div", { class: "p-actions" });
@@ -10967,9 +10964,6 @@ function renderProfile(main2, params) {
     sRelays.addEventListener("click", () => openRelays({ opener: sRelays, pubkey, listOf: relayList2 }));
     const followsListeners = /* @__PURE__ */ new Set();
     const idRow = (titleKey, value, actions2, ico) => el("div", { class: "p-row" }, el("dt", {}, pill(ico, t(titleKey))), el("dd", {}, value, ...actions2));
-    const keyRow = (titleKey, full, label2, ico) => {
-      return idRow(titleKey, el("span", { class: "p-val", title: full }, full), [copyButton(full, label2)], ico);
-    };
     const act = { ts: null, done: false, node: el("span", { class: "p-actv" }, "\u2026") };
     const paintAct = () => {
       if (act.ts) {
@@ -10992,7 +10986,6 @@ function renderProfile(main2, params) {
         const n05 = typeof p.nip05 === "string" ? p.nip05.trim() : "";
         rows.push(idRow("profile.id.nip05", nip05Line(pubkey), n05 ? [copyButton(n05.startsWith("_@") ? n05.slice(2) : n05, t("profile.copy.nip05"))] : [], "at"));
       }
-      rows.push(keyRow("profile.id.npub", npub, t("profile.copy.npub"), "key"), keyRow("profile.id.hex", pubkey, t("profile.copy.hex"), "hash"));
       if (p?.lud16) {
         const qr = el("button", { type: "button", class: "p-icon", title: t("profile.ln.title"), "aria-label": t("profile.ln.title"), "aria-haspopup": "dialog" }, icon("qr", 16));
         qr.addEventListener("click", () => openLightning(qr, p.lud16));
@@ -11052,6 +11045,13 @@ function renderProfile(main2, params) {
       const v = ctrl.view(pubkey);
       follow.disabled = v.disabled;
       setAbtn(follow, v.on ? "userminus" : "userplus", v.short, { fill: !v.on, title: v.full });
+      if (me3 === pubkey) {
+        const f = ctrl.isFollowing(pubkey);
+        if (f !== followsMe) {
+          followsMe = f;
+          paintHead();
+        }
+      }
     };
     ctrl.watch(paintFollow);
     const toggleFollow = (target2) => ctrl.toggle(target2);
@@ -11059,7 +11059,8 @@ function renderProfile(main2, params) {
       const p = getCached(pk);
       return p?.displayName || p?.name || shortNpub(pk);
     });
-    if (me3 && me3 !== pubkey) {
+    if (me3) {
+      const own = me3 === pubkey;
       actions.append(follow);
       if (getSigner()) {
         const roundBtn = (el0, name, label2) => {
@@ -11068,30 +11069,43 @@ function renderProfile(main2, params) {
           el0.setAttribute("aria-label", label2);
           return el0;
         };
-        const zap = roundBtn(el("button", { type: "button", class: "p-rbtn" }), "zap", t("profile.zap"));
-        zap.addEventListener("click", async () => {
-          if (await zapGate(pubkey, zap)) openZap({ recipient: pubkey, opener: zap });
-        });
-        bindZapState(zap, pubkey);
-        const dm = roundBtn(el("a", { class: "p-rbtn", href: `#/messages/${npubEncode(pubkey)}` }), "mail", t("profile.message"));
-        const hide2 = el("button", { type: "button", class: "p-abtn" });
-        const paintHide = () => {
-          const m = muteList().pubkeys.includes(pubkey);
-          setAbtn(hide2, m ? "eye" : "userban", t(m ? "profile.unhide" : "profile.hide"), { fill: m, title: t(m ? "mute.unmute" : "mute.account") });
+        const lock = (b2) => {
+          b2.disabled = true;
+          b2.title = t("profile.self.unavailable");
+          b2.setAttribute("aria-label", `${b2.getAttribute("aria-label") || ""} : ${t("profile.self.unavailable")}`.replace(/^ : /, ""));
+          return b2;
         };
-        paintHide();
-        stops.push(state.on("mute", paintHide));
-        hide2.addEventListener("click", async () => {
-          hide2.disabled = true;
-          try {
-            const res = await editMute([{ type: muteList().pubkeys.includes(pubkey) ? "remove" : "add", kind: "pubkey", value: pubkey }]);
-            say(res.ok ? t("lists.published", { ok: res.ok, total: res.total }) : t("lists.publish.failed", { ok: res.ok, total: res.total }), { ok: "ok", warn: "warn", error: true }[publishKind(res)]);
-            if (res.ok) setTimeout(() => window.dispatchEvent(new HashChangeEvent("hashchange")), 400);
-          } catch {
-            say(t("compose.err.generic"), true);
-          }
-          hide2.disabled = false;
-        });
+        const zap = roundBtn(el("button", { type: "button", class: "p-rbtn" }), "zap", t("profile.zap"));
+        const dm = roundBtn(own ? el("button", { type: "button", class: "p-rbtn" }) : el("a", { class: "p-rbtn", href: `#/messages/${npubEncode(pubkey)}` }), "mail", t("profile.message"));
+        const hide2 = el("button", { type: "button", class: "p-abtn" });
+        if (own) {
+          setAbtn(hide2, "userban", t("profile.hide"), { title: t("profile.self.unavailable") });
+          lock(hide2);
+          lock(zap);
+          lock(dm);
+        } else {
+          zap.addEventListener("click", async () => {
+            if (await zapGate(pubkey, zap)) openZap({ recipient: pubkey, opener: zap });
+          });
+          bindZapState(zap, pubkey);
+          const paintHide = () => {
+            const m = muteList().pubkeys.includes(pubkey);
+            setAbtn(hide2, m ? "eye" : "userban", t(m ? "profile.unhide" : "profile.hide"), { fill: m, title: t(m ? "mute.unmute" : "mute.account") });
+          };
+          paintHide();
+          stops.push(state.on("mute", paintHide));
+          hide2.addEventListener("click", async () => {
+            hide2.disabled = true;
+            try {
+              const res = await editMute([{ type: muteList().pubkeys.includes(pubkey) ? "remove" : "add", kind: "pubkey", value: pubkey }]);
+              say(res.ok ? t("lists.published", { ok: res.ok, total: res.total }) : t("lists.publish.failed", { ok: res.ok, total: res.total }), { ok: "ok", warn: "warn", error: true }[publishKind(res)]);
+              if (res.ok) setTimeout(() => window.dispatchEvent(new HashChangeEvent("hashchange")), 400);
+            } catch {
+              say(t("compose.err.generic"), true);
+            }
+            hide2.disabled = false;
+          });
+        }
         const info = roundBtn(el("button", { type: "button", class: "p-rbtn" }), "info", t("profile.info"));
         info.setAttribute("aria-haspopup", "dialog");
         info.addEventListener("click", () => openAuthorMenu(pubkey, { opener: info }));
