@@ -963,9 +963,9 @@ body.signed-out .nav { display: none; }
 .author .deleted-flag { margin-left: -2px; }
 
 /* Pastilles d'action du profil : largeur fixe identique (104 px, réduite sur écran étroit) ; Zapper et Message : boutons ronds */
-.p-actions { display: flex; gap: 8px; align-items: center; }
+.p-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .p-actions:empty { display: none; }
-.p-abtn { flex: 0 1 104px; min-width: 0; height: 32px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: var(--sheet-frame); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .8rem; white-space: nowrap; cursor: pointer; }
+.p-abtn { flex: none; height: 32px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: var(--sheet-frame); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .8rem; white-space: nowrap; cursor: pointer; }
 .p-abtn svg { flex: none; }
 .p-abtn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .p-abtn.p-abtn-fill { background: var(--ink); border-color: transparent; color: var(--on-ink); }
@@ -1384,3 +1384,12 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 /* Toucher une note ouvre son fil : curseur et léger fond pendant l'appui (pas quand on appuie sur un lien, un bouton ou un média) */
 .note-tap { cursor: pointer; }
 .note-tap:active:not(:has(:is(a, button, summary, img, video, .note-actions, .quote-card, .link-card):active)) { background: rgb(255 255 255 / .04); }
+
+/* Fenêtre « Auteur » : titre = nom du compte, dernière activité en tête, adresse Lightning avec QR */
+.note-menu .sd-head h2.nm-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm-list > li.nm-act { padding: .75rem 1.1rem; font-size: .95rem; color: var(--ink); }
+.nm-vline { display: flex; align-items: center; gap: .4rem; }
+.nm-list .nm-valuerow .nm-vline > button.nm-value { flex: 1 1 auto; min-width: 0; }
+.nm-list .nm-valuerow button.nm-qr { flex: none; width: 30px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.nm-list .nm-valuerow button.nm-qr:last-child { width: 18px; justify-content: flex-end; }
+.nm-none { margin: 0; min-height: 36px; display: flex; align-items: center; font-size: .95rem; color: var(--muted); max-width: none; letter-spacing: normal; line-height: 1.5; }
