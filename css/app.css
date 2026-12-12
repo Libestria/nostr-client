@@ -969,7 +969,7 @@ body.signed-out .nav { display: none; }
 .p-abtn svg { flex: none; }
 .p-abtn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .p-abtn.p-abtn-fill { background: var(--ink); border-color: transparent; color: var(--on-ink); }
-.p-abtn:disabled { opacity: .5; cursor: default; }
+.p-abtn:disabled, .p-rbtn:disabled { opacity: .5; cursor: default; }
 .p-rbtn { flex: none; width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: var(--sheet-frame); border-radius: 50%; cursor: pointer; text-decoration: none; }
 
 /* Page de profil : mêmes bords que le fil de notes (colonne pleine largeur, 5 px de marge intérieure) */
