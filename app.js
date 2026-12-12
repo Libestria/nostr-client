@@ -9519,7 +9519,6 @@ function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = nu
   const row = !!nested?.row;
   const indent = row;
   const moreBtn = preview2 ? null : el("button", { type: "button", class: "note-more", "aria-haspopup": "dialog", "aria-label": t("menu.note.more"), title: t("menu.note.more") }, icon("more", 20));
-  const openBtn = preview2 ? null : el("a", { class: "note-open", href: noteHref(ev.id), "aria-label": t("note.open"), title: t("note.open") }, icon("thread", 18));
   const text2 = ev.content;
   const client = clientName(ev);
   const meta = el(
@@ -9533,7 +9532,7 @@ function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = nu
     "article",
     { class: ["note", detail ? "note-detail" : "", row ? "note-row" : ""].filter(Boolean).join(" ") },
     context && !preview2 ? contextLine(ev, repostedBy, detail || row, repostedAt) : null,
-    el("div", { class: "note-head" }, author ? authorBlock(ev.pubkey, meta) : el("span"), detail ? null : openBtn, moreBtn),
+    el("div", { class: "note-head" }, author ? authorBlock(ev.pubkey, meta) : el("span"), moreBtn),
     author ? null : meta,
     ...indent ? [el("div", { class: "note-content" }, ...body)] : body
   );
@@ -9546,10 +9545,19 @@ function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = nu
       article.replaceChildren(el("p", { class: "hint" }, t("note.deleted")));
     }
   }));
+  if (!preview2 && !detail) {
+    article.classList.add("note-tap");
+    article.addEventListener("click", (e) => {
+      if (e.defaultPrevented || e.button) return;
+      if (e.target.closest?.(TAP_IGNORE)) return;
+      if (String(globalThis.getSelection?.() ?? "")) return;
+      location.hash = noteHref(ev.id);
+    });
+  }
   if (withActions && !row) article.append(...(preview2 ? previewActions() : noteActions(ev, article, detail, via)).filter(Boolean));
   return article;
 }
-var updateAuthors, done2, TAGS_SHOWN;
+var updateAuthors, done2, TAGS_SHOWN, TAP_IGNORE;
 var init_note = __esm({
   "js/ui/note.js"() {
     init_i18n();
@@ -9595,6 +9603,7 @@ var init_note = __esm({
     };
     done2 = { reacted: /* @__PURE__ */ new Set(), reposted: /* @__PURE__ */ new Set(), emojis: /* @__PURE__ */ new Map() };
     TAGS_SHOWN = 20;
+    TAP_IGNORE = "a, button, input, textarea, select, label, summary, details, img, video, audio, iframe, [role=button], .note-actions, .quote-card, .link-card";
   }
 });
 
@@ -14200,7 +14209,7 @@ function mountNotifGroup(group, tabs, shared) {
     const rowOf = (it) => {
       const link = el("a", { class: "notif-acct", href: `#/profile/${npubEncode(it.actor)}` }, authorBlockSmall(it.actor, it.created_at), isZp ? el("span", { class: "notif-sats" }, icon(TAB_ICON.zaps, 18), el("span", { class: "notif-sats-n" }, satsText(it.sats ?? 0).replace(/\s*sats$/, "")), el("span", { class: "notif-sats-u" }, "sats")) : isRp ? null : el("span", { class: "notif-emoji" }, it.emoji ?? ""));
       if (!isZp || !it.content) return link;
-      return el("div", { class: "notif-zap-row" }, link, el("p", { class: "notif-zmsg" }, it.content));
+      return el("div", { class: "notif-zap-row" }, link, el("p", { class: "notif-zmsg" }, icon("reply", 16), el("span", {}, it.content)));
     };
     const lines = [...g.items].sort((a, b) => b.created_at - a.created_at);
     const open = expanded.has(key);
