@@ -4715,7 +4715,6 @@ var init_icons = __esm({
   "js/ui/icons.js"() {
     NS = "http://www.w3.org/2000/svg";
     PATHS = {
-      clock: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2"],
       reply: ["M21 11.5a8.4 8.4 0 0 1-9 8.3 9 9 0 0 1-3.4-.7L3 21l1.9-5A8.2 8.2 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z"],
       repost: ["M17 2l4 4-4 4", "M3 11V9a3 3 0 0 1 3-3h15", "M7 22l-4-4 4-4", "M21 13v2a3 3 0 0 1-3 3H3"],
       like: ["M20.8 5.6a5.2 5.2 0 0 0-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 21.8l8.8-8.8a5.2 5.2 0 0 0 0-7.4z"],
@@ -10878,7 +10877,7 @@ function renderProfile(main2, params) {
     const keyRow = (titleKey, full, label2, ico) => {
       return idRow(titleKey, el("span", { class: "p-val", title: full }, full), [copyButton(full, label2)], ico);
     };
-    const act = { ts: null, done: false, sub: null, timer: null, node: el("span", { class: "p-val" }, "\u2026") };
+    const act = { ts: null, done: false, sub: null, timer: null, node: el("span", { class: "p-actv" }, "\u2026") };
     const paintAct = () => {
       if (act.ts) {
         act.node.textContent = timeAgo(act.ts);
@@ -10939,10 +10938,9 @@ function renderProfile(main2, params) {
       } else if (p) {
         rows.push(idRow("profile.id.ln", el("span", { class: "p-val p-none" }, t("profile.ln.none")), [], "zap"));
       }
-      rows.push(idRow("profile.id.act", act.node, [], "clock"));
       head.replaceChildren(
         ...over ? [el("img", { class: "p-banner", src: p.banner, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" })] : [],
-        el("div", { class: `p-id${over ? " p-id-over" : ""}` }, el("div", { class: "p-av" }, av, followsMe ? el("p", { class: "follows-you" }, t("profile.followsYou")) : null), el("div", { class: "p-who" }, el("h2", { class: "p-name" }, name, isDeletedAccount(p) ? deletedFlag() : null))),
+        el("div", { class: `p-id${over ? " p-id-over" : ""}` }, el("div", { class: "p-ar" }, el("div", { class: "p-av" }, av), el("p", { class: "p-last" }, t("profile.id.act"), " ", act.node)), el("div", { class: "p-who" }, el("h2", { class: "p-name" }, name, isDeletedAccount(p) ? deletedFlag() : null), followsMe ? el("p", { class: "follows-you" }, t("profile.followsYou")) : null)),
         actions,
         el("dl", { class: "p-ids" }, ...rows),
         stats3,
