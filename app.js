@@ -11326,16 +11326,16 @@ function renderThread(main2, params) {
       }
       return node;
     };
-    const heading = (key, n) => el("h2", { class: "thread-section" }, n === void 0 ? t(key) : `${t(key)} (${n})`);
+    const heading = (text) => el("h2", { class: "thread-section" }, icon("reply", 20), el("span", {}, text));
     const nodes = [];
-    if (chain.length > 1) nodes.push(heading("thread.before"));
+    if (chain.length > 1) nodes.push(heading(t("thread.before")));
     chain.forEach((ev, i) => {
       const node = build(ev, ev.id === focusId);
       node.classList.toggle("link-prev", i > 0);
       node.classList.toggle("link-next", ev.id !== focusId && i < chain.length - 1);
       nodes.push(node);
     });
-    if (replies.length) nodes.push(heading("thread.replies", replies.length));
+    if (replies.length) nodes.push(heading(replies.length === 1 ? t("thread.replies.one") : t("thread.replies.many", { n: replies.length })));
     for (const it of replies) {
       const node = build(it.event, false);
       node.classList.toggle("link-prev", it.linkedPrev);
@@ -14207,7 +14207,7 @@ function mountNotifGroup(group, tabs, shared) {
     const isZp = g.type === "zap";
     const satsText = (n) => `${compact(n, document.documentElement.lang || "fr") || n} sats`;
     const rowOf = (it) => {
-      const link = el("a", { class: "notif-acct", href: `#/profile/${npubEncode(it.actor)}` }, authorBlockSmall(it.actor, it.created_at), isZp ? el("span", { class: "notif-sats" }, icon(TAB_ICON.zaps, 18), el("span", { class: "notif-sats-n" }, satsText(it.sats ?? 0).replace(/\s*sats$/, "")), el("span", { class: "notif-sats-u" }, "sats")) : isRp ? null : el("span", { class: "notif-emoji" }, it.emoji ?? ""));
+      const link = el("a", { class: "notif-acct", href: `#/profile/${npubEncode(it.actor)}` }, authorBlockSmall(it.actor, it.created_at), isZp ? el("span", { class: "notif-sats" }, icon(TAB_ICON.zaps, 18), el("span", { class: "notif-sats-amt" }, el("span", { class: "notif-sats-n" }, satsText(it.sats ?? 0).replace(/\s*sats$/, "")), el("span", { class: "notif-sats-u" }, "sats"))) : isRp ? null : el("span", { class: "notif-emoji" }, it.emoji ?? ""));
       if (!isZp || !it.content) return link;
       return el("div", { class: "notif-zap-row" }, link, el("p", { class: "notif-zmsg" }, icon("reply", 16), el("span", {}, it.content)));
     };
