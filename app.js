@@ -7914,17 +7914,61 @@ function quoteNote(ev, via, opener) {
 
 nostr:${nevent}` }, opener });
 }
+function watchLastActivity(pubkey, { onTs, onDone } = {}) {
+  let closed = false, finished = false, sub = null, timer = null, best = null;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    sub?.close();
+    onDone?.(best);
+  };
+  (async () => {
+    const mine = pool.status().filter((r) => r.read && r.scope === "account").map((r) => r.url);
+    let urls = [];
+    try {
+      urls = [...(await planFor([pubkey], { mine })).byRelay.keys()];
+    } catch {
+    }
+    if (closed) return;
+    const filter = [{ authors: [pubkey], limit: 1 }];
+    const byRelay = new Map([...new Set([...urls, ...mine])].map((u) => [u, filter]));
+    timer = setTimeout(finish, 8e3);
+    sub = pool.subscribe(filter, {
+      closeOnEose: true,
+      maxEvents: 20,
+      ...byRelay.size ? { relayFilters: byRelay } : {},
+      onevent: (ev) => {
+        if (ev.pubkey !== pubkey || ev.created_at > Math.floor(Date.now() / 1e3) + 600) return;
+        if (!best || ev.created_at > best) {
+          best = ev.created_at;
+          onTs?.(best);
+        }
+      },
+      oneose: finish
+    });
+  })();
+  return () => {
+    closed = true;
+    clearTimeout(timer);
+    sub?.close();
+  };
+}
 function openAuthorMenu(pubkey, { opener = null } = {}) {
   openNoteMenu({ id: "", pubkey, kind: 0, tags: [], content: "", created_at: 0 }, { opener, authorOnly: true });
 }
 function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted, authorOnly = false } = {}) {
   const signer = getSigner();
   const mine = !!signer && signer.pubkey === ev.pubkey;
-  const dlg = el("dialog", { class: "note-menu", "aria-label": t(authorOnly ? "note.sec.author" : "menu.note"), tabindex: "-1", autofocus: "" });
+  const dlg = el("dialog", { class: "note-menu", "aria-label": authorOnly ? profileName(getCached(ev.pubkey), ev.pubkey) : t("menu.note"), tabindex: "-1", autofocus: "" });
   const close = closeButton(t("shell.menu.close"));
   close.addEventListener("click", () => dlg.close());
   const author = ev.pubkey;
   const stops = [];
+  let stopAct = null, stopProf = null;
+  stops.push(() => stopAct?.(), () => stopProf?.());
+  const titleText = () => authorOnly ? profileName(getCached(author), author) : t("menu.note");
+  const titleEl = el("h2", { class: authorOnly ? "nm-title" : "" }, titleText());
   requestProfile(author);
   const msgs = [];
   const newMsg = () => {
@@ -7975,7 +8019,21 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted, auth
   };
   const openPage = (title, body, op) => pushPage(dlg, { title, body, opener: op });
   const buildAuthor = () => {
-    const { list, add, addValue } = makeList();
+    const { list, add, addValue, valueRow, sep } = makeList();
+    const actVal = el("span", {}, "\u2026");
+    let actTs = null;
+    list.append(el("li", { class: "nm-act" }, t("profile.id.act"), " ", actVal), el("li", { class: "nm-gap", role: "presentation" }));
+    stopAct?.();
+    stopAct = watchLastActivity(author, {
+      onTs: (ts) => {
+        actTs = ts;
+        actVal.textContent = timeAgo(ts);
+        actVal.title = new Date(ts * 1e3).toLocaleString(document.documentElement.lang || "fr");
+      },
+      onDone: () => {
+        if (!actTs) actVal.textContent = t("profile.act.none");
+      }
+    });
     if (!authorOnly) add("user", withPill("note.viewProfile", author), null, { href: `#/profile/${npubEncode(author)}`, group: 1 });
     if (signer) {
       let paint = function() {
@@ -8038,13 +8096,42 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted, auth
         }
       }, { group: 1 });
     }
-    const nip05 = nip05Of(author);
-    if (nip05) addValue(t("note.author.nip05"), nip05, 2);
+    sep(2);
+    const aNip = document.createComment(""), aLn = document.createComment("");
+    list.append(aNip, aLn);
+    let nipRow = null, lnRow = null;
+    const lightningRow = (ln) => {
+      const row = valueRow(t("note.author.ln"), ln);
+      const copyBtn = row.querySelector("button.nm-value");
+      const qr = el("button", { type: "button", class: "nm-qr", title: t("profile.ln.title"), "aria-label": t("profile.ln.title"), "aria-haspopup": "dialog" }, icon("qr", 18));
+      qr.addEventListener("click", () => openLightning(qr, ln));
+      const copyIcon = copyBtn.querySelector("svg");
+      const copyOnly = el("button", { type: "button", class: "nm-qr", title: t("note.copyOne"), "aria-label": `${t("note.copyOne")} : ${t("note.author.ln")}` }, copyIcon);
+      copyOnly.addEventListener("click", () => copied(ln));
+      const line = el("div", { class: "nm-vline" });
+      copyBtn.replaceWith(line);
+      line.append(copyBtn, qr, copyOnly);
+      return row;
+    };
+    const refresh = () => {
+      nipRow?.remove();
+      lnRow?.remove();
+      const nip05 = nip05Of(author);
+      nipRow = nip05 ? valueRow(t("note.author.nip05"), nip05) : null;
+      if (nipRow) aNip.after(nipRow);
+      const ln = getCached(author)?.lud16;
+      lnRow = ln ? lightningRow(ln) : el("li", { class: "nm-valuerow" }, el("span", { class: "nm-vlabel" }, t("note.author.ln")), el("p", { class: "nm-none" }, t("profile.ln.none")));
+      aLn.after(lnRow);
+      if (authorOnly) titleEl.textContent = titleText();
+    };
+    refresh();
+    stopProf?.();
+    stopProf = onProfiles(refresh);
     addValue(t("note.author.npub"), npubEncode(author), 2);
     addValue(t("note.author.hex"), author, 2);
     return list;
   };
-  const authorPage = (node) => openPage(t("note.sec.author"), [buildAuthor(), newMsg()], node);
+  const authorPage = (node) => openPage(profileName(getCached(author), author), [buildAuthor(), newMsg()], node);
   let contacts = null, followReady = false, busy2 = false, paintFollow = null;
   const isFollowing = () => !!contacts && parseContacts(contacts).includes(author);
   if (signer && !mine) {
@@ -8227,7 +8314,7 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted, auth
       }
     }, { warn: true, group: 1 });
   }
-  dlg.append(el("div", { class: "sd-head" }, el("h2", {}, t(authorOnly ? "note.sec.author" : "menu.note")), close), authorOnly ? buildAuthor() : root.list, newMsg());
+  dlg.append(el("div", { class: "sd-head" }, titleEl, close), authorOnly ? buildAuthor() : root.list, newMsg());
   dlg.addEventListener("close", () => {
     stops.forEach((s) => s());
     dlg.remove();
@@ -10883,7 +10970,7 @@ function renderProfile(main2, params) {
     const keyRow = (titleKey, full, label2, ico) => {
       return idRow(titleKey, el("span", { class: "p-val", title: full }, full), [copyButton(full, label2)], ico);
     };
-    const act = { ts: null, done: false, sub: null, timer: null, node: el("span", { class: "p-actv" }, "\u2026") };
+    const act = { ts: null, done: false, node: el("span", { class: "p-actv" }, "\u2026") };
     const paintAct = () => {
       if (act.ts) {
         act.node.textContent = timeAgo(act.ts);
@@ -10892,37 +10979,6 @@ function renderProfile(main2, params) {
         act.node.textContent = t("profile.act.none");
         act.node.removeAttribute("title");
       }
-    };
-    const startActivity = async () => {
-      const mine = pool.status().filter((r) => r.read && r.scope === "account").map((r) => r.url);
-      let urls = [];
-      try {
-        urls = [...(await planFor([pubkey], { mine })).byRelay.keys()];
-      } catch {
-      }
-      if (!alive) return;
-      const finish = () => {
-        act.done = true;
-        clearTimeout(act.timer);
-        act.sub?.close();
-        paintAct();
-      };
-      const filter = [{ authors: [pubkey], limit: 1 }];
-      const byRelay = new Map([...new Set([...urls, ...mine])].map((u) => [u, filter]));
-      act.timer = setTimeout(finish, 8e3);
-      act.sub = pool.subscribe(filter, {
-        closeOnEose: true,
-        maxEvents: 20,
-        ...byRelay.size ? { relayFilters: byRelay } : {},
-        onevent: (ev) => {
-          if (ev.pubkey !== pubkey || ev.created_at > Math.floor(Date.now() / 1e3) + 600) return;
-          if (!act.ts || ev.created_at > act.ts) {
-            act.ts = ev.created_at;
-            paintAct();
-          }
-        },
-        oneose: finish
-      });
     };
     const paintHead = () => {
       const p = getCached(pubkey);
@@ -11074,11 +11130,16 @@ function renderProfile(main2, params) {
       paintStats();
     });
     stops.push(() => theirSub.close(), () => relaySub.close());
-    stops.push(() => {
-      clearTimeout(act.timer);
-      act.sub?.close();
-    });
-    startActivity();
+    stops.push(watchLastActivity(pubkey, {
+      onTs: (ts) => {
+        act.ts = ts;
+        paintAct();
+      },
+      onDone: () => {
+        act.done = true;
+        paintAct();
+      }
+    }));
     const waitRelays = () => new Promise((resolve) => {
       const ready = () => pool.status().some((r) => r.state === "open" && r.read && r.scope === "account");
       if (ready()) return resolve();
