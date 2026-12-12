@@ -1387,9 +1387,15 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 
 /* Fenêtre « Auteur » : titre = nom du compte, dernière activité en tête, adresse Lightning avec QR */
 .note-menu .sd-head h2.nm-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nm-list > li.nm-act { padding: .75rem 1.1rem; font-size: .95rem; color: var(--ink); }
+.nm-list > li.nm-act { display: flex; align-items: center; gap: .9rem; min-height: 50px; padding: 0 var(--sheet-side); font-size: 1.05rem; color: var(--ink); }
+.nm-list > li.nm-act .icon { flex: none; color: var(--ink); }
+.p-last .icon { vertical-align: -2px; margin-right: .35rem; }
 .nm-vline { display: flex; align-items: center; gap: .4rem; }
 .nm-list .nm-valuerow .nm-vline > button.nm-value { flex: 1 1 auto; min-width: 0; }
-.nm-list .nm-valuerow button.nm-qr { flex: none; width: 30px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.nm-list .nm-valuerow button.nm-qr { flex: none; width: 30px; height: 36px; min-height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink); cursor: pointer; }
 .nm-list .nm-valuerow button.nm-qr:last-child { width: 18px; justify-content: flex-end; }
 .nm-none { margin: 0; min-height: 36px; display: flex; align-items: center; font-size: .95rem; color: var(--muted); max-width: none; letter-spacing: normal; line-height: 1.5; }
+
+/* icône horloge devant les textes d'ancienneté */
+:is(.note-time, .quote-time, .ctx-age, .sd-age, .dm-top time, .dm-msg time, .p-last) .icon { width: 1em; height: 1em; flex: none; vertical-align: -.125em; margin-right: .3em; color: inherit; }
+:is(.note-time, .ctx-age, .sd-age, .dm-top time) .icon { vertical-align: -.125em; }
