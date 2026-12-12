@@ -2073,31 +2073,33 @@ function parseIdentifier(input) {
   const [name, domain] = parts;
   return NAME.test(name) && DOMAIN.test(domain) ? { name, domain } : null;
 }
-async function resolveNip05(input, { timeout = 6e3, fetchFn = fetch } = {}) {
+async function resolveNip05(input, { timeout = 1e4, fetchFn = fetch, service = NIP05_SERVICE } = {}) {
   const id = parseIdentifier(input);
   if (!id) throw new Error("invalid");
   const ctl = new AbortController();
   const timer4 = setTimeout(() => ctl.abort(), timeout);
   try {
-    const url = `https://${id.domain}/.well-known/nostr.json?name=${encodeURIComponent(id.name)}`;
+    const url = `${service}?domain=${encodeURIComponent(id.domain)}&name=${encodeURIComponent(id.name)}`;
     const res = await fetchFn(url, { redirect: "error", credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal });
+    if (res.status === 404) throw new Error("not-found");
     if (!res.ok) throw new Error("http");
     const json = await readJsonLimited(res);
-    const pubkey = Object.hasOwn(json?.names ?? {}, id.name) ? json.names[id.name] : null;
+    const pubkey = json?.pubkey;
     if (typeof pubkey !== "string" || !/^[0-9a-f]{64}$/.test(pubkey)) throw new Error("not-found");
-    const list = Object.hasOwn(json.relays ?? {}, pubkey) ? json.relays[pubkey] : [];
+    const list = json.relays;
     const relays = Array.isArray(list) ? list.filter((r) => typeof r === "string" && /^wss:\/\/\S+$/.test(r)).slice(0, 8) : [];
     return { pubkey, relays, ...id };
   } finally {
     clearTimeout(timer4);
   }
 }
-var DOMAIN, NAME;
+var DOMAIN, NAME, NIP05_SERVICE;
 var init_nip05 = __esm({
   "js/nostr/nip05.js"() {
     init_http();
     DOMAIN = /^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/;
     NAME = /^[a-z0-9._-]+$/;
+    NIP05_SERVICE = "https://nip05-libestria.libestria.workers.dev/";
   }
 });
 
@@ -8976,7 +8978,7 @@ function nip05Line(pk, { verify = true } = {}) {
     }
     const shown = id.startsWith("_@") ? id.slice(2) : id;
     const st = verify ? cachedNip05(pk, id) : null;
-    const kind2 = st === "ok" ? "ok" : st ? "bad" : "checking";
+    const kind2 = st === "ok" ? "ok" : st === "unreachable" ? "unreachable" : st ? "bad" : "checking";
     line.className = verify ? `nip05-line n05-${kind2}` : "nip05-line";
     line.textContent = shown.length > 40 ? `${shown.slice(0, 40)}\u2026` : shown;
     if (!verify) {
