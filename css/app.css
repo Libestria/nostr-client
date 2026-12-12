@@ -2,7 +2,7 @@
 :root {
   color-scheme: dark;
   --bg: #000000; --surface: #1c1c1e; --surface-hover: #2c2c2e; --bar-bg: #1c1c1e; --on-ink: #1c1c1e; --btn-fill: rgb(127 127 127 / .12); --btn-fill-hover: rgb(127 127 127 / .25); --btn-border: rgb(127 127 127 / .3); --ring-soft: rgb(255 255 255 / .12); --rule: #38383a; --hairline: 1px solid var(--rule);
-  --ink: #f2f0f7; --ink-2: #bdb9cf; --muted: #9693aa; --thread-line: #b2b2b2; --thread-w: 2px; --thread-gap: 4px; --pink: #f26adf; --green: #a3e635; --label-color: var(--pink);
+  --ink: #f2f0f7; --ink-2: #bdb9cf; --muted: #9693aa; --thread-line: #b2b2b2; --thread-w: 2px; --thread-gap: 4px; --pink: #f26adf; --green: #30d158; --label-color: var(--pink);
   --line: rgb(255 255 255 / .14); --field-border: rgb(255 255 255 / .22); --act-done: var(--green);   /* contour des champs : ≥ 3:1 (WCAG 1.4.11) */
   --accent: #39c8ff; --accent-ink: #000000; --focus: var(--accent); --danger: #ff453a; --ok: var(--green); --warn: #ff9f0a;
   --title: #ffffff; --nav-hover-bg: #2c2c2e; --nav-hover-text: var(--accent);
