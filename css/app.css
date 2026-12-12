@@ -1370,8 +1370,8 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .quote-thumb-more { position: absolute; right: 4px; bottom: 4px; padding: 0 .35rem; border-radius: 999px; background: rgba(0,0,0,.65); color: #fff; font-size: .75rem; line-height: 1.4; }
 
 /* Filets du contenu : dégradé horizontal + halo discret (même famille que le cadre des notes citées). Barres haut/bas : blanc translucide uni. */
-.notes > .note, .note:not(.note-row):not(.note-focus), .dm-row, .p-head .p-about, .p-head .p-rule, .thread-flatlist { position: relative; border-bottom-color: transparent; }
-.notes > .note::after, .note:not(.note-row):not(.note-focus)::after, .dm-row::after, .p-head .p-about::after, .p-head .p-rule::after, .thread-flatlist::after {
+.notes > .note, .note:not(.note-row):not(.note-focus), .dm-row, .p-head .p-about, .p-head .p-rule, .thread-flatlist, .notif-list > .notif { position: relative; border-bottom-color: transparent; }
+.notes > .note::after, .note:not(.note-row):not(.note-focus)::after, .dm-row::after, .p-head .p-about::after, .p-head .p-rule::after, .thread-flatlist::after, .notif-list > .notif::after {
   content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; pointer-events: none;
   background:
     linear-gradient(90deg, var(--ring-soft), rgb(255 255 255 / .4) 50%, var(--ring-soft)) top / 100% 1px no-repeat,
@@ -1379,3 +1379,5 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 }
 .topbar { border-bottom-color: rgb(255 255 255 / .2); }
 .nav { border-top-color: rgb(255 255 255 / .2); }
+/* Notifications : un seul filet par notification (celui de la notification) ; la note de réponse n'ajoute pas le sien. */
+.notif-list > .notif .note::after { display: none; }
