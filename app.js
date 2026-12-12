@@ -4671,7 +4671,10 @@ __export(i18n_exports, {
 });
 async function setLang(lang2) {
   const code = SUPPORTED.includes(lang2) ? lang2 : "en";
-  const res = await fetch(new URL(`data/i18n/${code}.json`, import.meta.url));
+  const url = new URL(`data/i18n/${code}.json`, import.meta.url);
+  const ver = new URL(import.meta.url).searchParams.get("v");
+  if (ver) url.searchParams.set("v", ver);
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`i18n ${code}: HTTP ${res.status}`);
   dict = await res.json();
   document.documentElement.lang = code;
