@@ -1321,7 +1321,10 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .notif-reaction, .notif-reply { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; }
 .notif-rx-head { display: flex; align-items: center; gap: .5rem; margin: 0; padding-left: 18px; font-size: .92rem; color: var(--ink); }   /* icône à 23 px du bord, comme « en réponse » / « a reposté » du flux (centrée sur la verticale d'un avatar de note) */
 .notif-rx-head > .icon { flex: none; }
+.notif-rx-head .mention { color: var(--accent); }
+.notif-reply .notif-link { align-self: flex-start; width: 2px; height: 24px; margin: -8px 0 -36px 32px; background: var(--thread-line); }
 .notif-rx-list { display: flex; flex-direction: column; gap: 12px; }
+.notif-reaction .quote-card + .notif-rx-list { margin-top: 20px; }   /* 12 px d'écart + 20 px = 32 px entre la carte et le premier nom, comme dans Réponses */
 .notif-acct { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
 .notif-acct .quote-head { flex: 1; }
 .notif-emoji { flex: none; margin-left: auto; margin-right: 10px; font-size: 1.4rem; line-height: 1; }
@@ -1345,7 +1348,9 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .stats-dialog .sd-menu-item:hover, .stats-dialog .sd-menu-item:focus-visible { background: var(--sheet-hover); outline: none; }
 .stats-dialog .sd-hint { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--sheet-sep); }
 
-.notif-sats { display: inline-flex; align-items: center; gap: 3px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.notif-sats { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; color: var(--ink); white-space: nowrap; }
+.notif-sats-n { font-size: 1.15rem; font-weight: 600; }
+.notif-sats-u { font-size: .8rem; color: var(--muted); }
 .notif-zmsg { margin: 4px 0 0 42px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 
 .zap-wallet .zap-wallet-btn { width: 100%; min-height: 48px; }
