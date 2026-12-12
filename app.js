@@ -4764,6 +4764,7 @@ var init_icons = __esm({
       expand: ["M15 3h6v6", "M9 21H3v-6", "M21 3l-7 7", "M3 21l7-7"],
       external: ["M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", "M15 3h6v6", "M10 14L21 3"],
       download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+      clock: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 7v5l3 2"],
       qr: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M3 14h7v7H3z", "M14 14h3v3h-3z", "M21 14v3", "M14 21h3", "M20 21h1"],
       at: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"],
       ghost: ["M5 11a7 7 0 0 1 14 0v8.5l-2.4-1.9-2.3 1.9-2.3-1.9-2.3 1.9-2.3-1.9L5 19.5z", "M9.5 10.5h.01", "M14.5 10.5h.01"],
@@ -7311,14 +7312,14 @@ var init_statsdialog = __esm({
     linkRow = (from, at) => el(
       "li",
       { class: "sd-item sd-link sd-react" },
-      el("div", { class: "sd-who" }, authorLink(from), at ? el("span", { class: "sd-age" }, timeAgo(at)) : null)
+      el("div", { class: "sd-who" }, authorLink(from), at ? el("span", { class: "sd-age" }, icon("clock", 12), timeAgo(at)) : null)
     );
     twoRow = (from, at, right, msg) => el(
       "li",
       { class: "sd-item sd-link sd-two" },
       authorLink(from),
       el("span", { class: "sd-right" }, right),
-      el("span", { class: "sd-age" }, at ? timeAgo(at) : ""),
+      el("span", { class: "sd-age" }, at ? icon("clock", 12) : null, at ? timeAgo(at) : ""),
       msg ? el("p", { class: "sd-msg" }, msg) : el("span")
     );
     mineOf = null;
@@ -8021,7 +8022,7 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted, auth
     const { list, add, addValue, valueRow, sep } = makeList();
     const actVal = el("span", {}, "\u2026");
     let actTs = null;
-    list.append(el("li", { class: "nm-act" }, t("profile.id.act"), " ", actVal), el("li", { class: "nm-gap", role: "presentation" }));
+    list.append(el("li", { class: "nm-act" }, icon("clock", 22), el("span", {}, t("profile.id.act"), " ", actVal)), el("li", { class: "nm-gap", role: "presentation" }));
     stopAct?.();
     stopAct = watchLastActivity(author, {
       onTs: (ts) => {
@@ -9457,7 +9458,7 @@ function authorBlockSmall(pk, createdAt) {
   requestProfile(pk);
   const av = el("span", { class: "avatar avatar-quote", "aria-hidden": "true", "data-av": pk });
   fillAvatar(av);
-  const time2 = el("time", { class: "quote-time", datetime: new Date(createdAt * 1e3).toISOString() }, agoLabel(createdAt));
+  const time2 = el("time", { class: "quote-time", datetime: new Date(createdAt * 1e3).toISOString() }, icon("clock", 12), agoLabel(createdAt));
   return el("span", { class: "quote-head" }, av, el("span", { class: "quote-who" }, el("strong", { class: "who", "data-pk": pk }, shortNpub(pk)), time2));
 }
 function contextLine(ev, repostedBy, detail, repostedAt = null) {
@@ -9469,7 +9470,7 @@ function contextLine(ev, repostedBy, detail, repostedAt = null) {
       icon(iconName, 20),
       profilePill(pk, `#/profile/${npubEncode(pk)}`),
       el("span", { class: "sr-only" }, ago ? `${label2}, ${ago}` : label2),
-      ago ? el("span", { class: "ctx-age", "aria-hidden": "true" }, ago) : null
+      ago ? el("span", { class: "ctx-age", "aria-hidden": "true" }, icon("clock", 12), ago) : null
     );
   };
   if (repostedBy) return line("repost", repostedBy, t("note.reposted"), repostedAt);
@@ -9618,7 +9619,7 @@ function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = nu
   const meta = el(
     "p",
     { class: "note-meta" },
-    el("time", { class: "note-time", datetime: new Date(ev.created_at * 1e3).toISOString() }, agoLabel(ev.created_at)),
+    el("time", { class: "note-time", datetime: new Date(ev.created_at * 1e3).toISOString() }, icon("clock", 13), agoLabel(ev.created_at)),
     client ? el("span", { class: "note-client" }, ` ${t("note.via", { client })}`) : null
   );
   const body = [el("div", { class: "note-body" }, ...ev.kind === ARTICLE_KIND ? articleCard(ev, detail) : renderBody(text2, ev.tags, { links: !preview2 }))];
@@ -10996,7 +10997,7 @@ function renderProfile(main2, params) {
       }
       head.replaceChildren(
         ...over ? [el("img", { class: "p-banner", src: p.banner, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" })] : [],
-        el("div", { class: `p-id${over ? " p-id-over" : ""}` }, el("div", { class: "p-ar" }, el("div", { class: "p-av" }, av), el("p", { class: "p-last" }, t("profile.id.act"), " ", act.node)), el("div", { class: "p-who" }, el("h2", { class: "p-name" }, name, isDeletedAccount(p) ? deletedFlag() : null), followsMe ? el("p", { class: "follows-you" }, t("profile.followsYou")) : null)),
+        el("div", { class: `p-id${over ? " p-id-over" : ""}` }, el("div", { class: "p-ar" }, el("div", { class: "p-av" }, av), el("p", { class: "p-last" }, icon("clock", 14), t("profile.id.act"), " ", act.node)), el("div", { class: "p-who" }, el("h2", { class: "p-name" }, name, isDeletedAccount(p) ? deletedFlag() : null), followsMe ? el("p", { class: "follows-you" }, t("profile.followsYou")) : null)),
         actions,
         el("dl", { class: "p-ids" }, ...rows),
         stats3,
@@ -13262,7 +13263,7 @@ function renderDms(main2, params) {
         { class: m.mine ? "dm-msg dm-mine" : "dm-msg" },
         readOnlyGroup && !m.mine ? el("strong", {}, nameOf3(m.from)) : null,
         el("p", {}, m.content),
-        el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, timeAgo(m.created_at))
+        el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, icon("clock", 12), timeAgo(m.created_at))
       )));
       if (!msgs.length) list.replaceChildren(el("li", { class: "state" }, t("dm.empty")));
       markRead(conv);
@@ -13347,7 +13348,7 @@ function renderDms(main2, params) {
             el(
               "span",
               { class: "dm-body" },
-              el("span", { class: "dm-top" }, el("strong", {}, label(c.participants, me3)), el("time", { datetime: new Date(c.last.created_at * 1e3).toISOString() }, timeAgo(c.last.created_at))),
+              el("span", { class: "dm-top" }, el("strong", {}, label(c.participants, me3)), el("time", { datetime: new Date(c.last.created_at * 1e3).toISOString() }, icon("clock", 12), timeAgo(c.last.created_at))),
               el("span", { class: "dm-preview" }, `${c.last.mine ? `${t("dm.me")} : ` : ""}${preview(c.last.content)}`)
             ),
             c.unread ? el("span", { class: "pill pill-inline", "aria-hidden": "true" }, c.unread > 99 ? "99+" : String(c.unread)) : null
@@ -13369,7 +13370,7 @@ function renderDms(main2, params) {
         "li",
         { class: "card dm-item" },
         el("a", { href: `#/messages/legacy/${npubEncode(pk)}` }, el("strong", {}, nameOf3(pk)), el("span", { class: "badge" }, String(msgs.length))),
-        el("time", { datetime: new Date(msgs.at(-1).created_at * 1e3).toISOString() }, timeAgo(msgs.at(-1).created_at))
+        el("time", { datetime: new Date(msgs.at(-1).created_at * 1e3).toISOString() }, icon("clock", 12), timeAgo(msgs.at(-1).created_at))
       )) : [el("li", {}, t("dm.legacy.none"))]);
     });
     legacyBox.append(el("p", {}, legacyBtn), legacyList);
@@ -13399,7 +13400,7 @@ function renderDms(main2, params) {
             "li",
             { class: m.mine ? "dm-msg dm-mine" : "dm-msg" },
             el("p", {}, m.content),
-            el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, timeAgo(m.created_at))
+            el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, icon("clock", 12), timeAgo(m.created_at))
           ))),
           failed ? el("p", { class: "status warn" }, t("dm.legacy.failed", { n: failed })) : null
         );
