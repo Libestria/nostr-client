@@ -594,6 +594,7 @@
   "profile.ln.none": "Aucune adresse Lightning",
   "profile.id.act": "Dernière activité :",
   "profile.act.none": "Inconnue",
+  "profile.info": "Infos sur le compte",
   "profile.id.ln": "Lightning :",
   "profile.copy.nip05": "Copier l'identifiant NIP-05",
   "profile.copy.npub": "Copier la clé NPUB",
