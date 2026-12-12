@@ -14195,7 +14195,7 @@ function mountNotifGroup(group, tabs, shared) {
     const isZp = g.type === "zap";
     const satsText = (n) => `${compact(n, document.documentElement.lang || "fr") || n} sats`;
     const rowOf = (it) => {
-      const link = el("a", { class: "notif-acct", href: `#/profile/${npubEncode(it.actor)}` }, authorBlockSmall(it.actor, it.created_at), isZp ? el("span", { class: "notif-sats" }, icon(TAB_ICON.zaps, 16), satsText(it.sats ?? 0)) : isRp ? null : el("span", { class: "notif-emoji" }, it.emoji ?? ""));
+      const link = el("a", { class: "notif-acct", href: `#/profile/${npubEncode(it.actor)}` }, authorBlockSmall(it.actor, it.created_at), isZp ? el("span", { class: "notif-sats" }, icon(TAB_ICON.zaps, 18), el("span", { class: "notif-sats-n" }, satsText(it.sats ?? 0).replace(/\s*sats$/, "")), el("span", { class: "notif-sats-u" }, "sats")) : isRp ? null : el("span", { class: "notif-emoji" }, it.emoji ?? ""));
       if (!isZp || !it.content) return link;
       return el("div", { class: "notif-zap-row" }, link, el("p", { class: "notif-zmsg" }, it.content));
     };
@@ -14253,11 +14253,17 @@ function mountNotifGroup(group, tabs, shared) {
     else if (ev || muteReason({ pubkey: n.actor, id: n.id, kind: 1, tags: [], content: n.content ?? "" }, state.get("mute"))) body = el("a", { class: "note-ref", href: noteHref(n.id) }, t("note.ref"));
     else if (targets2.has(n.id)) body = el("a", { class: "note-ref", href: noteHref(n.id) }, t("note.ref"));
     else body = el("p", { class: "hint" }, t("note.quote.loading"));
+    requestProfile(n.actor);
+    const who = el("a", { class: "mention", href: `#/profile/${npubEncode(n.actor)}`, "data-pk": n.actor });
+    fillMention(who);
+    const parent = g.target ? quoteFor(g.target) : null;
+    const link = parent?.classList?.contains("quote-card") ? el("span", { class: "notif-link", "aria-hidden": "true" }) : null;
     return el(
       "li",
       { class: "card notif notif-reply" },
-      el("p", { class: "notif-rx-head" }, icon(TAB_ICON.mentions, 20), el("span", {}, t(`notif.${g.type}.head`)), g.created_at > seenBefore ? newMark() : null),
-      g.target ? quoteFor(g.target) : null,
+      el("p", { class: "notif-rx-head" }, icon(TAB_ICON.mentions, 20), el("span", {}, who, " ", t(`notif.${g.type}.tail`)), g.created_at > seenBefore ? newMark() : null),
+      parent,
+      link,
       body
     );
   };
