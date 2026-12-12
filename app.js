@@ -9274,16 +9274,17 @@ function quoteThumb(first, extra) {
   if (extra > 0) box2.append(el("span", { class: "quote-thumb-more" }, `+${extra}`));
   return box2;
 }
-function quoteCard(ev) {
+function quoteCard(ev, { bare = false } = {}) {
   const tokens = tokenizeContent(String(ev.content ?? "").slice(0, 1500));
   const isMedia = (tk) => tk.type === "link" && (tk.image || tk.video);
   const medias = tokens.filter(isMedia);
   const text2 = el("span", { class: "quote-text" }, ...renderTokens(tokens.filter((tk) => !isMedia(tk)), { hideRefs: true }));
   return el(
     "a",
-    { class: "quote-card", href: noteHref(ev.id) },
-    authorBlockSmall(ev.pubkey, ev.created_at),
-    medias.length ? el("span", { class: "quote-body" }, quoteThumb(medias[0], medias.length - 1), text2) : text2
+    { class: bare ? "quote-card quote-bare" : "quote-card", href: noteHref(ev.id) },
+    bare ? null : authorBlockSmall(ev.pubkey, ev.created_at),
+    medias.length ? el("span", { class: "quote-body" }, quoteThumb(medias[0], medias.length - 1), text2) : text2,
+    bare ? el("time", { class: "quote-time quote-age", datetime: new Date(ev.created_at * 1e3).toISOString() }, agoLabel(ev.created_at)) : null
   );
 }
 function quoteSlot(ref) {
@@ -13900,6 +13901,7 @@ async function take(ev, run2) {
   }
   const mute = state.get("mute");
   let n = { id: ev.id, ...c, created_at: ev.created_at, content: String(ev.content ?? "").slice(0, 300) };
+  if (c.type === "reply" || c.type === "mention") n.ev = ev;
   if (c.type === "zap") {
     const z = await verifyZap(ev);
     if (!z || run2 !== gen) return;
@@ -14185,7 +14187,7 @@ function mountNotifGroup(group, tabs, shared) {
     if (g.target) {
       need(g.target);
       const ev = targets2.get(g.target);
-      if (ev && !isMuted(ev)) noteNode = quoteCard(ev);
+      if (ev && !isMuted(ev)) noteNode = quoteCard(ev, { bare: true });
       else if (targets2.has(g.target)) noteNode = el("a", { class: "note-ref", href: noteHref(g.target) }, t("note.ref"));
       else noteNode = el("p", { class: "hint" }, t("note.quote.loading"));
     }
@@ -14237,19 +14239,19 @@ function mountNotifGroup(group, tabs, shared) {
   };
   const quoteFor = (id) => {
     const ev = targets2.get(id);
-    if (ev && !isMuted(ev)) return quoteCard(ev);
+    if (ev && !isMuted(ev)) return quoteCard(ev, { bare: true });
     if (targets2.has(id)) return el("a", { class: "note-ref", href: noteHref(id) }, t("note.ref"));
     return el("p", { class: "hint" }, t("note.quote.loading"));
   };
   const replyCard = (g) => {
     const n = g.items[0];
     need(g.target);
-    need(n.id);
-    const ev = targets2.get(n.id);
+    if (!n.ev) need(n.id);
+    const ev = n.ev ?? targets2.get(n.id);
     let body;
     if (ev && !isMuted(ev)) body = noteCard(ev, { context: false });
     else if (ev || muteReason({ pubkey: n.actor, id: n.id, kind: 1, tags: [], content: n.content ?? "" }, state.get("mute"))) body = el("a", { class: "note-ref", href: noteHref(n.id) }, t("note.ref"));
-    else if (targets2.has(n.id)) body = quoteCard({ id: n.id, pubkey: n.actor, created_at: n.created_at, content: n.content ?? "" });
+    else if (targets2.has(n.id)) body = el("a", { class: "note-ref", href: noteHref(n.id) }, t("note.ref"));
     else body = el("p", { class: "hint" }, t("note.quote.loading"));
     return el(
       "li",
