@@ -2,23 +2,19 @@
 :root {
   color-scheme: dark;
   --bg: #000000; --surface: #1c1c1e; --surface-hover: #2c2c2e; --bar-bg: #1c1c1e; --on-ink: #1c1c1e; --btn-fill: rgb(127 127 127 / .12); --btn-fill-hover: rgb(127 127 127 / .25); --btn-border: rgb(127 127 127 / .3); --ring-soft: rgb(255 255 255 / .12); --rule: #38383a; --hairline: 1px solid var(--rule);
-  --ink: #f2f0f7; --ink-2: #bdb9cf; --muted: #9693aa; --thread-line: #b2b2b2; --thread-w: 2px; --thread-gap: 4px; --pink: #f26adf; --green: #4ade80; --label-color: var(--pink);
-  --line: #3c3453; --field-border: #7a7494; --act-done: var(--pink); --act-like: #fb923c; --act-repost: var(--green); --line-hover: #8b63d8;   /* contour des champs : ≥ 3:1 (WCAG 1.4.11) */
-  --accent: #39c8ff; --accent-ink: #000000; --focus: #9b6bf2; --danger: #fca5a5; --ok: var(--green); --warn: #fbbf24;
-  --title: #ffffff; --nav-hover-bg: #211b2d; --nav-hover-text: #bca0ff;
-  --stops: #302044 0%, #281d40 21%, #20264a 42%, #10121d 60%, #000 75%;
+  --ink: #f2f0f7; --ink-2: #bdb9cf; --muted: #9693aa; --thread-line: #b2b2b2; --thread-w: 2px; --thread-gap: 4px; --pink: #f26adf; --green: #a3e635; --label-color: var(--pink);
+  --line: rgb(255 255 255 / .14); --field-border: rgb(255 255 255 / .22); --act-done: var(--green);   /* contour des champs : ≥ 3:1 (WCAG 1.4.11) */
+  --accent: #39c8ff; --accent-ink: #000000; --focus: var(--accent); --danger: #ff453a; --ok: var(--green); --warn: #ff9f0a;
+  --title: #ffffff; --nav-hover-bg: #2c2c2e; --nav-hover-text: var(--accent);
   --grad-title: linear-gradient(105deg, #d9a4ff 0%, #b45cff 25%, var(--pink) 52%, #8e7bff 75%, var(--accent) 100%);
   --grad-title-v: linear-gradient(180deg, #d9a4ff 0%, #b45cff 25%, var(--pink) 52%, #8e7bff 75%, var(--accent) 100%);
-  --scrim: rgb(0 0 0 / 68%);
 
-  --divider: linear-gradient(90deg, var(--stops));
-  --divider-width: 2px;
-  --grad-card: linear-gradient(160deg, var(--stops));
-  --grad-side: linear-gradient(180deg, var(--stops));
+  --divider: linear-gradient(90deg, var(--ring-soft), rgb(255 255 255 / .4) 50%, var(--ring-soft));
+  --divider-width: 1px;
 }
 
 /* Fenêtres de type iOS : fond translucide, filets fins, rouge système pour les actions destructrices */
-:root { --sheet-bg: rgb(44 44 46 / .6); --sheet-solid: #2c2c2e; --sheet-sep: rgb(255 255 255 / .14); --sheet-hairline: 1px solid var(--sheet-sep); --sheet-edge: rgb(255 255 255 / .12); --sheet-hover: rgb(255 255 255 / .1); --sheet-gap: rgb(0 0 0 / .22); --sheet-danger: #ff453a; --sheet-shadow: 0 12px 40px rgb(0 0 0 / .6); }
+:root { --sheet-bg: rgb(44 44 46 / .6); --sheet-solid: #2c2c2e; --sheet-sep: rgb(255 255 255 / .14); --sheet-hairline: 1px solid var(--sheet-sep); --sheet-edge: rgb(255 255 255 / .12); --sheet-hover: rgb(255 255 255 / .1); --sheet-shadow: 0 12px 40px rgb(0 0 0 / .6); }
 @font-face {
   font-family: "Exo 2";
   src: url("../fonts/exo-2-v26-latin-regular.woff2") format("woff2");
@@ -54,7 +50,7 @@
   --font-text: "Exo 2", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Share Tech Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --font-win-title: 600 clamp(1.4rem, 2.4vw, 1.65rem) / 1.4 var(--font-text);
-  --r-sm: 6px; --r-md: 10px; --r-lg: 13px; --r-xl: 18px; --r-card: 12px; --r-sheet: 22px; --tap: 44px; --tap-lg: 48px;
+  --r-md: 10px; --r-lg: 13px; --r-card: 12px; --r-sheet: 22px; --tap: 44px; --tap-lg: 48px;
   --space: 1rem;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -112,12 +108,12 @@ html[data-kbd] :focus-visible { outline: 1.5px solid rgb(127 127 127 / .75); out
 /* Pastille de notifications non lues (rouge, texte blanc : contraste AA) */
 #nav a[data-count]::after {
   content: attr(data-count); position: absolute; top: 5px; left: calc(50% + 4px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-  background: #c62828; color: #fff; font-weight: 700; font-size: .7rem; line-height: 18px; text-align: center;
+  background: var(--danger); color: #fff; font-weight: 700; font-size: .7rem; line-height: 18px; text-align: center;
 }
-/* États : mêmes cartes dégradées que Libestria.fr */
+/* États vides et de chargement : cadre commun des cartes (voir plus bas) */
 .state {
   border-radius: var(--r-lg); padding: 24px 16px; color: var(--ink-2);
-  background: var(--grad-card); box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+  background: var(--surface);
 }
 .state p { margin: 0; color: inherit; }
 .state-error { background: var(--surface); border: 1px solid var(--danger); color: var(--danger); }
@@ -180,7 +176,7 @@ input[type="text"] {
 .note-head .note-time { margin-left: auto; }
 .note-text { margin: .5rem 0 0; max-width: none; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .relays { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 8px; }
-.relay { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 10px; }
+.relay { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: var(--r-md); padding: 8px 10px; }
 .relay-body { flex: 1; min-width: 0; display: grid; }
 .relay-meta { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
 .relay .btn { min-height: 36px; padding: 4px 12px; }
@@ -191,7 +187,7 @@ input[type="text"] {
 /* M3 : onglets, auteurs, profils */
 .tabs { display: flex; }
 .tab { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--ink-2); font: inherit; text-decoration: none; cursor: pointer; }
-.tab[aria-current="page"], .tab[aria-pressed="true"] { color: var(--nav-hover-text); background: var(--nav-hover-bg); border-color: var(--line-hover); font-weight: 600; }
+.tab[aria-current="page"], .tab[aria-pressed="true"] { color: var(--nav-hover-text); background: var(--nav-hover-bg); font-weight: 600; }
 .author { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); text-decoration: none; font-weight: 600; }
 .author-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .avatar { position: relative; width: 32px; height: 32px; flex: none; border-radius: 50%; overflow: hidden; background: var(--rule); background: color-mix(in srgb, var(--muted) 32%, transparent); color: var(--muted); display: inline-block; }
@@ -209,7 +205,7 @@ input[type="text"] {
 .nip05 { margin: 0; }
 .badge { font-weight: 600; }
 .people { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 8px; }
-.people li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 10px; }
+.people li { background: var(--surface); border-radius: var(--r-md); padding: 8px 10px; }
 .hint { color: var(--muted); font-size: .9rem; }
 
 /* Listes de relais du compte */
@@ -335,13 +331,10 @@ button.act:disabled { cursor: default; opacity: 1; }
 .act .icon { flex: none; }
 .act-count:empty, .act-label:empty { display: none; }
 .act-on { color: var(--act-done); }
-.act-like.act-on { color: var(--act-done); }
 .act-like.act-on .icon { fill: currentColor; }
-.act-repost.act-on { color: var(--act-done); }
-.act-warn { color: var(--danger, #b91c1c); }
+.act-warn { color: var(--danger); }
 .act-mute, .act-trash { color: var(--muted); }
 
-.act-bookmark.act-on { color: var(--act-done); }
 .act-bookmark.act-on .icon { fill: currentColor; }
 
 
@@ -372,7 +365,7 @@ button.act:disabled { cursor: default; opacity: 1; }
 .drawer[open] { display: flex; flex-direction: column; }
 .drawer::backdrop { background: rgba(0, 0, 0, .65); }
 .drawer-head { position: relative; height: 120px; flex: none; }
-.drawer-banner { height: 90px; background: var(--grad-card); overflow: hidden; }
+.drawer-banner { height: 90px; background: var(--surface); overflow: hidden; }
 .drawer-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .drawer-head .avatar-xl { position: absolute; left: 14px; top: 52px; }
 .drawer-close { position: absolute; top: 8px; right: 8px; }
@@ -399,7 +392,7 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 
 /* Notifications : onglets-icônes, pastilles, ligne d'une notification */
 .tab-ico { position: relative; display: inline-flex; }
-.pill { position: absolute; top: -8px; left: 55%; min-width: 18px; border-radius: 9px; background: #c62828; color: #fff; font-weight: 700; font-size: .7rem; text-align: center; }
+.pill { position: absolute; top: -8px; left: 55%; min-width: 18px; border-radius: 9px; background: var(--danger); color: #fff; font-weight: 700; font-size: .7rem; text-align: center; }
 
 /* Menu « … » d'une note */
 .note-more { display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; color: var(--muted); cursor: pointer; }
@@ -408,7 +401,7 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .note-menu::backdrop { background: rgba(0, 0, 0, .65); }
 .nm-list button { display: flex; align-items: center; gap: .9rem; min-height: var(--tap-lg); padding: 0 .75rem; width: 100%; border: 0; border-radius: var(--r-md); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .nm-list button:hover, html[data-kbd] .nm-list button:focus-visible { background: var(--nav-hover-bg); color: var(--nav-hover-text); }
-.nm-warn, .nm-warn .icon { color: var(--danger, #fca5a5) !important; }
+.nm-warn, .nm-warn .icon { color: var(--danger) !important; }
 .nm-details[hidden] { display: none; }
 .nm-details dd { margin: 0; overflow-wrap: anywhere; }
 
@@ -544,12 +537,12 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 .note-context .who { color: inherit; font-weight: 600; text-decoration: none; }
 .quotes { display: grid; gap: .5rem; margin-top: .5rem; }
 /* Cadre commun (notes citées, pastilles du profil) : bordure transparente + liseré en dégradé dessiné par ::before + légère lueur intérieure */
-.quote-card, .p-stat { border: 1px solid transparent; position: relative; box-shadow: inset 0 10px 14px -10px rgb(255 255 255 / .07); }
+.quote-card, .p-stat, .relay, .people li, .pcard, .state:not(.state-error) { border: 1px solid transparent; position: relative; box-shadow: inset 0 10px 14px -10px rgb(255 255 255 / .07); }
 .quote-card { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; border-radius: var(--r-card); background: var(--surface); color: var(--ink); text-decoration: none; }
 @media (hover: hover) { .quote-card:hover { background: var(--sheet-hover); } }   /* pas de bordure de survol ; l'anneau de focus clavier (base.css) suffit au clavier */
 /* Bordure fine plus claire en haut et en bas (dégradé suivant l'arrondi, dessiné par un masque) */
-.quote-card::before, .p-stat::before { content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: var(--r-card); pointer-events: none; background: linear-gradient(180deg, rgb(255 255 255 / .42) 0%, var(--ring-soft) 22%, var(--ring-soft) 78%, rgb(255 255 255 / .38) 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-@supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) { .quote-card, .p-stat { border-color: rgb(255 255 255 / .14); } .quote-card::before, .p-stat::before { display: none; } }
+.quote-card::before, .p-stat::before, .relay::before, .people li::before, .pcard::before, .state:not(.state-error)::before { content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, rgb(255 255 255 / .42) 0%, var(--ring-soft) 22%, var(--ring-soft) 78%, rgb(255 255 255 / .38) 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+@supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) { .quote-card, .p-stat, .relay, .people li, .pcard, .state:not(.state-error) { border-color: var(--line); } .quote-card::before, .p-stat::before, .relay::before, .people li::before, .pcard::before, .state:not(.state-error)::before { display: none; } }
 .quote-age { display: block; text-align: right; }
 .quote-head { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ink); }
 .quote-who { display: grid; min-width: 0; line-height: 1.25; }
@@ -598,7 +591,7 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 .nm-list :is(button, a):disabled { opacity: .5; }
 .nm-list .icon { color: var(--ink); flex: none; }
 .nm-gap { height: 0; border-top: var(--sheet-hairline); background: none; }
-.nm-list .nm-warn, .nm-list .nm-warn .icon { color: var(--sheet-danger) !important; }
+.nm-list .nm-warn, .nm-list .nm-warn .icon { color: var(--danger) !important; }
 .nm-details { margin: 0; padding: 1rem 1.1rem 1rem; border: 0; border-radius: 0; background: none; font-size: 1rem; }
 .note-menu > .note-msg { margin: 0; padding: .6rem 1.1rem; border-top: var(--sheet-hairline); }
 
@@ -621,7 +614,7 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 .drawer-list a:hover, html[data-kbd] .drawer-list a:focus-visible, .drawer-logout:hover, html[data-kbd] .drawer-logout:focus-visible { background: var(--sheet-hover); color: var(--ink); }
 .drawer-list .icon, .drawer-logout .icon { color: var(--ink); }
 .drawer-foot { border-top: var(--sheet-hairline); }
-.drawer-logout, .drawer-logout .icon, .drawer-logout:hover, html[data-kbd] .drawer-logout:focus-visible { color: var(--sheet-danger); }
+.drawer-logout, .drawer-logout .icon, .drawer-logout:hover, html[data-kbd] .drawer-logout:focus-visible { color: var(--danger); }
 
 /* Panneau de zap (intégré à la note) : même style de bloc */
 .drawer-close { min-height: 32px; min-width: 32px; padding: 0; border: 0; border-radius: 999px; background: rgb(0 0 0 / .4); color: #fff; }
@@ -950,7 +943,7 @@ body.signed-out .nav { display: none; }
 .rl-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: .9rem; }
 .rl-led { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .rl-led.rl-on { background: var(--ok); }
-.rl-led.rl-off { background: var(--sheet-danger); }
+.rl-led.rl-off { background: var(--danger); }
 .rl-led.rl-na, .rl-led.rl-wait { background: var(--muted); }
 .sheet-relays .rl-url { flex: 1 1 auto; min-width: 0; }
 .rl-feed { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; margin-left: auto; }
@@ -1288,7 +1281,7 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 /* Cartes de profil de la recherche : à 5 px du bord, 56 px d'avatar, bouton identique à celui de la page de profil */
 .pcard-list { list-style: none; margin: 0; padding: 0 5px; display: grid; gap: 16px; }
 #view > .search-results .pcard-list { margin-block: 8px; }
-.pcard { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px 10px; }
+.pcard { background: var(--surface); border-radius: var(--r-card); padding: 12px 10px; }
 /* Toute la carte ouvre le profil : le lien s'étend sur la carte, le bouton reste au-dessus */
 .pcard-id::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .pcard:active, .pcard:has(.pcard-id:active) { background: var(--surface-hover); }
@@ -1360,7 +1353,7 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .zap-wallet .zap-wallet-btn { width: 100%; min-height: var(--tap-lg); }
 .zap-wallet-text { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex: 1; min-width: 0; text-align: left; }
 .zap-wallet-name { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.zap-limit { margin: .4rem 0 0; color: var(--warn, #e0a030); }
+.zap-limit { margin: .4rem 0 0; color: var(--warn); }
 
 .quote-body { display: flex; align-items: stretch; gap: 10px; min-width: 0; }
 .quote-body .quote-text { flex: 1; min-width: 0; align-self: flex-start; }
@@ -1381,3 +1374,5 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .nav { border-top-color: rgb(255 255 255 / .2); }
 /* Notifications : un seul filet par notification (celui de la notification) ; la note de réponse n'ajoute pas le sien. */
 .notif-list > .notif .note::after { display: none; }
+/* Mentions et réponses : la note finit par ses icônes d'action, sans marge en plus (même espace que dans le flux). */
+.notif-list > .notif.notif-reply { padding-bottom: 0; }
