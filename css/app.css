@@ -2,7 +2,7 @@
 :root {
   color-scheme: dark;
   --bg: #000000; --surface: #1c1c1e; --surface-hover: #2c2c2e; --bar-bg: #1c1c1e; --on-ink: #1c1c1e; --btn-fill: rgb(127 127 127 / .12); --btn-fill-hover: rgb(127 127 127 / .25); --btn-border: rgb(127 127 127 / .3); --ring-soft: rgb(255 255 255 / .12); --rule: #38383a; --hairline: 1px solid var(--rule);
-  --ink: #f2f0f7; --ink-2: #bdb9cf; --muted: #9693aa; --thread-line: #b2b2b2; --thread-w: 2px; --thread-gap: 4px; --pink: #f26adf; --green: #30d158; --label-color: var(--pink);
+  --ink: #f2f0f7; --ink-2: #bdb9cf; --muted: #9693aa; --thread-line: #b2b2b2; --thread-w: 2px; --thread-gap: 4px; --pink: #f26adf; --green: #30d158; --yellow: #ffd60a; --label-color: var(--pink);
   --line: rgb(255 255 255 / .14); --field-border: rgb(255 255 255 / .22); --act-done: var(--green);   /* contour des champs : ≥ 3:1 (WCAG 1.4.11) */
   --accent: #39c8ff; --accent-ink: #000000; --focus: var(--accent); --danger: #ff453a; --ok: var(--green); --warn: #ff9f0a;
   --title: #ffffff; --nav-hover-bg: #2c2c2e; --nav-hover-text: var(--accent);
@@ -646,8 +646,6 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 .note-meta .note-time:hover { text-decoration: none; }
 
 /* Bouton « ouvrir le fil » à gauche du « … » */
-.note-open { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--btn-fill); border: 1px solid var(--btn-border); color: var(--muted); text-decoration: none; }
-.note-open:hover, html[data-kbd] .note-open:focus-visible { background: var(--btn-fill-hover); color: var(--ink); }
 .note-head { gap: 8px; }
 
 /* Focus clavier : visible uniquement au clavier, trait fin aux couleurs du client ; jamais sur les fenêtres elles-mêmes */
@@ -1007,8 +1005,8 @@ body.signed-out .nav { display: none; }
 .p-page .p-notes { margin-top: 0; }
 
 /* Boutons ronds de l'en-tête des notes (ouvrir le fil, « … ») : contour sans remplissage, comme Zapper et Message du profil */
-.note-open, .note-more { background: none; border: var(--sheet-frame); color: var(--ink); }
-.note-open:hover, .note-more:hover, html[data-kbd] .note-open:focus-visible, html[data-kbd] .note-more:focus-visible { background: none; }
+.note-more { background: none; border: var(--sheet-frame); color: var(--accent); }
+.note-more:hover, html[data-kbd] .note-more:focus-visible { background: none; color: var(--accent); }
 
 /* Hashtag cliquable : bouton en ligne qui garde l'aspect du texte cyan */
 button.hashtag { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--accent, inherit); cursor: pointer; text-align: inherit; }
@@ -1231,7 +1229,7 @@ dialog.compose-dialog.compose-sheet {
 .compose-parent { padding: .5rem 12px 0; }
 .compose-parent[hidden] { display: none; }
 .compose-parent-body { position: relative; }
-.compose-parent .note-more, .compose-parent .note-open { display: none; }
+.compose-parent .note-more { display: none; }
 .compose-row.link-prev { position: relative; padding-left: 17px; }
 .compose-row.link-prev::before { left: 44px; top: -1px; height: calc(var(--win-gap) + 1px - var(--thread-gap)); }
 .reply-to { position: relative; margin: -3px 0 0; padding: .1rem 12px calc(.35rem + 3px) 83px; color: var(--ink); font-size: 1.125rem; font-weight: 600; line-height: 1.3; }
@@ -1345,10 +1343,12 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .stats-dialog .sd-menu-item:hover, .stats-dialog .sd-menu-item:focus-visible { background: var(--sheet-hover); outline: none; }
 .stats-dialog .sd-hint { color: var(--muted); font-size: .85rem; border-top: var(--sheet-hairline); }
 
-.notif-sats { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; color: var(--ink); white-space: nowrap; }
-.notif-sats-n { font-size: 1.15rem; font-weight: 600; }
+.notif-sats { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; color: var(--yellow); white-space: nowrap; }
+.notif-sats-n { font-size: 1.3rem; font-weight: 600; }
 .notif-sats-u { font-size: .8rem; color: var(--muted); }
-.notif-zmsg { margin: 4px 0 0 42px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.notif-zmsg { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 0 42px; color: var(--ink); }
+.notif-zmsg svg { flex: none; margin-top: .2em; }
+.notif-zmsg span { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 
 .zap-wallet .zap-wallet-btn { width: 100%; min-height: var(--tap-lg); }
 .zap-wallet-text { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex: 1; min-width: 0; text-align: left; }
@@ -1376,3 +1376,6 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .notif-list > .notif .note::after { display: none; }
 /* Mentions et réponses : la note finit par ses icônes d'action, sans marge en plus (même espace que dans le flux). */
 .notif-list > .notif.notif-reply { padding-bottom: 0; }
+/* Toucher une note ouvre son fil : curseur et léger fond pendant l'appui (pas quand on appuie sur un lien, un bouton ou un média) */
+.note-tap { cursor: pointer; }
+.note-tap:active:not(:has(:is(a, button, summary, img, video, .note-actions, .quote-card, .link-card):active)) { background: rgb(255 255 255 / .04); }
