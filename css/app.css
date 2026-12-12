@@ -489,6 +489,7 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 .nip05-line:empty { display: none; }
 .n05-ok { color: var(--ok); }
 .n05-bad { color: var(--danger); }
+.n05-unreachable { color: var(--muted); }
 .note-more { margin: 0; min-width: 32px; min-height: 32px; width: 32px; height: 32px; background: var(--btn-fill); border: 1px solid var(--btn-border); }
 .note-more:hover, html[data-kbd] .note-more:focus-visible { background: var(--btn-fill-hover); }
 .note-meta { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }
