@@ -1436,6 +1436,10 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .article-quote .article-sum { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .article-card.article-quote .article-tags { padding-bottom: .75rem; }
 
+/* articles : médias à leurs proportions d'origine, sans recadrage ni hauteur maximale */
+.article-card .lc-img, .article-card .article-img { max-height: none; object-fit: contain; }
+.article-body .md-img .note-img { max-height: none; object-fit: contain; height: auto; }
+
 /* article ouvert : entête sans carte (titre, meta, image, résumé, mots-clés directement sur le fond) */
 .article-card.article-open, .article-card.article-open:hover { background: none; border-radius: 0; overflow: visible; }
 .article-card.article-open :is(.lc-title-big, .article-meta, .article-sum, .article-tags) { padding-left: 0; padding-right: 0; }
