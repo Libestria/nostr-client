@@ -1440,19 +1440,25 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .article-body > :first-child { margin-top: 0; }
 .article-body p { margin: .8rem 0; color: var(--ink); }
 .article-body .md-h { margin: 1.4rem 0 .5rem; line-height: 1.3; color: var(--ink); }
-.article-body h2.md-h { font-size: 1.5rem; }
-.article-body h3.md-h { font-size: 1.25rem; }
-.article-body h4.md-h, .article-body h5.md-h, .article-body h6.md-h { font-size: 1.1rem; }
+.article-body .md-l1 { font-size: 1.875rem; margin-left: 0; }
+.article-body .md-l2 { font-size: 1.625rem; margin-left: 5px; }
+.article-body .md-l3 { font-size: 1.4375rem; margin-left: 10px; }
+.article-body .md-l4 { font-size: 1.3125rem; margin-left: 15px; }
+.article-body .md-l5 { font-size: 1.125rem; margin-left: 20px; }
+.article-body .md-l6 { font-size: 1rem; margin-left: 25px; }
+.article-body :is(.md-l1, .md-l2, .md-l3) { padding-bottom: .3rem; border-bottom: 1px solid var(--muted); }
 .article-body a.ext { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-.article-body ul, .article-body ol { margin: .8rem 0; padding-left: 1.4rem; color: var(--ink); }
-.article-body li { margin: .25rem 0; }
+.article-body ul, .article-body ol { display: block; list-style: none; margin: .8rem 0; padding: 0; color: var(--ink); counter-reset: md; }
+.article-body li { position: relative; padding-left: 1.4rem; margin: .25rem 0; counter-increment: md; }
+.article-body ul > li::before { content: "\2022"; position: absolute; left: 0; }
+.article-body ol > li::before { content: counter(md) "."; position: absolute; left: 0; }
 .article-body li > :is(ul, ol) { margin: .25rem 0; }
 .article-body blockquote { margin: .9rem 0; padding: .1rem 0 .1rem .9rem; border-left: 3px solid var(--line); color: var(--ink-2); }
 .article-body blockquote p { color: var(--ink-2); }
 .article-body code { font-family: ui-monospace, Menlo, monospace; font-size: .88em; background: var(--surface); padding: .1em .35em; border-radius: 6px; }
 .article-body pre { margin: .9rem 0; padding: .75rem; background: var(--surface); border-radius: 10px; overflow-x: auto; }
 .article-body pre code { background: none; padding: 0; font-size: .85rem; line-height: 1.5; white-space: pre; }
-.article-body hr { border: 0; border-top: 1px solid var(--line); margin: 1.4rem 0; }
+.article-body hr { width: 100%; align-self: stretch; border: 0; border-top: 1px solid var(--muted); margin: 1.4rem 0; }
 .article-body .md-img { display: block; margin: .9rem 0; }
 .article-body .md-img img, .article-body .md-img video { max-width: 100%; border-radius: 10px; }
 .article-body .md-cut { color: var(--muted); font-size: .9rem; text-align: center; }
