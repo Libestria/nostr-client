@@ -12037,7 +12037,7 @@ var init_wallet2 = __esm({
 
 // js/ui/mute.js
 function muteSection(only = null) {
-  const node = el("section", { class: "mute" });
+  const node = el("section", { class: only === "accounts" ? "mute mute-accounts" : "mute" });
   const msg = el("p", { class: "status", role: "status" });
   const say = (text2, kind2 = "") => {
     msg.className = kind2 ? `status status-${kind2}` : "status";
@@ -12091,18 +12091,17 @@ function muteSection(only = null) {
     node.replaceChildren(
       ...only ? [] : [el("h2", {}, t("mute.title")), el("p", { class: "hint" }, t("mute.hint"))],
       ...g("accounts", accountsShown, (pk) => {
-        const b = el("button", { type: "button", class: "p-abtn" });
         const masked = muteList().pubkeys.includes(pk);
-        setAbtn(b, masked ? "eye" : "userban", t(masked ? "profile.unhide" : "profile.hide"), { fill: masked, title: t(masked ? "mute.unmute" : "mute.account") });
+        const b = el("button", { type: "button", class: masked ? "btn-row btn-row-fill" : "btn-row", title: t(masked ? "mute.unmute" : "mute.account") }, t(masked ? "profile.unhide" : "profile.hide"));
         b.addEventListener("click", () => {
           b.disabled = true;
           run2([{ type: masked ? "remove" : "add", kind: "pubkey", value: pk }]);
         });
         return el("li", { class: "has-action" }, authorLink(pk), b);
       }),
+      ...g("threads", m.events, (id) => row(`${id.slice(0, 12)}\u2026`, () => run2([{ type: "remove", kind: "event", value: id }]))),
       ...g("words", m.words, (w) => row(w, () => run2([{ type: "remove", kind: "word", value: w }]))),
       ...g("hashtags", m.hashtags, (h) => row(`#${h}`, () => run2([{ type: "remove", kind: "hashtag", value: h }]))),
-      ...g("threads", m.events, (id) => row(`${id.slice(0, 12)}\u2026`, () => run2([{ type: "remove", kind: "event", value: id }]))),
       ...getSigner() && (!only || only === "words" || only === "hashtags") ? [form] : [],
       msg
     );
@@ -12633,7 +12632,7 @@ function buildSection(id) {
   }
   if (id === "mute") {
     const m = muteList();
-    const subs = ["accounts", "words", "hashtags", "threads"].map((k) => ({ id: k, label: t(`mute.${k}`, { n: { accounts: m.pubkeys, words: m.words, hashtags: m.hashtags, threads: m.events }[k].length }), build: () => muteSection(k) }));
+    const subs = ["accounts", "threads", "words", "hashtags"].map((k) => ({ id: k, label: t(`mute.${k}`, { n: { accounts: m.pubkeys, words: m.words, hashtags: m.hashtags, threads: m.events }[k].length }), build: () => muteSection(k) }));
     return { node: el("p", { class: "hint" }, t("mute.hint")), subs };
   }
   if (id === "media") return { node: mediaServersSection() };
@@ -12694,7 +12693,7 @@ function openSettings(path = [], opener = null) {
     const title = t(`settings.sec.${sec.id}`);
     const instant = !from;
     if (!built.subs) {
-      pushPage(dlg, { title, body: wrap2(built.node), opener: from, instant });
+      pushPage(dlg, { title, body: wrap2(built.node), opener: from, instant, noBack: !from });
       return;
     }
     const openSub = (sub5, b, direct2 = false) => {
@@ -12703,7 +12702,7 @@ function openSettings(path = [], opener = null) {
       pushPage(dlg, { title: sub5.label, body: wrap2(r.node), opener: b, instant: direct2, noBack: direct2 });
     };
     const rows2 = built.subs.map((sub5) => subMenuRow(null, sub5.label, (b) => openSub(sub5, b)));
-    pushPage(dlg, { title, body: [wrap2(built.node), menu(rows2)], opener: from, instant });
+    pushPage(dlg, { title, body: [wrap2(built.node), menu(rows2)], opener: from, instant, noBack: !from });
     const direct = subId && built.subs.find((x) => x.id === subId);
     if (direct) openSub(direct, null, true);
   };
