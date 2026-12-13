@@ -753,5 +753,10 @@
   "note.missing.text": "It could not be loaded from your relays.",
   "note.missing.retry": "Retry",
   "note.missing.busy": "Searching…",
-  "note.missing.still": "Still not found."
+  "note.missing.still": "Still not found.",
+  "note.unsupported.poll": "Poll",
+  "note.unsupported.title": "Note can't be displayed",
+  "note.unsupported.text": "This content is not supported.",
+  "note.muted.account": "Note from a muted account",
+  "note.muted.note": "Muted note"
 }

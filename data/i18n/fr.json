@@ -753,5 +753,10 @@
   "note.missing.text": "Elle n'a pas pu être chargée depuis tes relais.",
   "note.missing.retry": "Réessayer",
   "note.missing.busy": "Recherche…",
-  "note.missing.still": "Toujours introuvable."
+  "note.missing.still": "Toujours introuvable.",
+  "note.unsupported.poll": "Sondage",
+  "note.unsupported.title": "Note non affichable",
+  "note.unsupported.text": "Ce contenu n'est pas pris en charge.",
+  "note.muted.account": "Note d'un compte masqué",
+  "note.muted.note": "Note masquée"
 }
