@@ -748,5 +748,10 @@
   "zap.wallet.title": "Choisir un portefeuille",
   "zap.wallet.limit": "Ce portefeuille limite les zaps à {n} sats.",
   "notif.reply.tail": "a répondu à ta note",
-  "notif.mention.tail": "t'a mentionné"
+  "notif.mention.tail": "t'a mentionné",
+  "note.missing.title": "Note introuvable",
+  "note.missing.text": "Elle n'a pas pu être chargée depuis tes relais.",
+  "note.missing.retry": "Réessayer",
+  "note.missing.busy": "Recherche…",
+  "note.missing.still": "Toujours introuvable."
 }

@@ -748,5 +748,10 @@
   "zap.wallet.title": "Choose a wallet",
   "zap.wallet.limit": "This wallet limits zaps to {n} sats.",
   "notif.reply.tail": "replied to your note",
-  "notif.mention.tail": "mentioned you"
+  "notif.mention.tail": "mentioned you",
+  "note.missing.title": "Note not found",
+  "note.missing.text": "It could not be loaded from your relays.",
+  "note.missing.retry": "Retry",
+  "note.missing.busy": "Searching…",
+  "note.missing.still": "Still not found."
 }
