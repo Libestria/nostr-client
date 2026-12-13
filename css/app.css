@@ -1399,3 +1399,13 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 /* icône horloge devant les textes d'ancienneté */
 :is(.note-time, .quote-time, .ctx-age, .sd-age, .dm-top time, .dm-msg time, .p-last) .icon { width: 1em; height: 1em; flex: none; vertical-align: -.125em; margin-right: .3em; color: inherit; }
 :is(.note-time, .ctx-age, .sd-age, .dm-top time) .icon { vertical-align: -.125em; }
+
+/* ancienneté et « via » sur la même ligne de base */
+.note-meta .note-time { display: inline; }
+/* note parente introuvable */
+.note-missing .avatar { background: #2c2c2e; }
+.note-missing .author-name { color: var(--muted); }
+.note-missing .note-body p { margin: 0; color: var(--muted); font-style: italic; }
+.note-missing .note-body p:has(> .missing-retry) { margin-top: 10px; font-style: normal; }
+.note-missing .missing-retry { min-height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .95rem; cursor: pointer; }
+.note-missing .missing-retry:disabled { opacity: .6; cursor: default; }
