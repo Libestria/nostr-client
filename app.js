@@ -9549,26 +9549,24 @@ function articleCard(ev, detail, asNote = false) {
   const lang2 = document.documentElement.lang || "fr";
   const date = new Intl.DateTimeFormat(lang2 === "en" ? "en-US" : "fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(m.published * 1e3));
   const n = readMinutes(ev.content);
-  const head = el(
-    "div",
-    { class: "article-head" },
-    icon("article", 32),
-    el(
-      "div",
-      { class: "article-head-text" },
-      el("div", { class: "article-by" }, el("span", {}, t("article.by")), profilePill(ev.pubkey, `#/profile/${npubEncode(ev.pubkey)}`)),
-      el("div", { class: "article-meta" }, t(n === 1 ? "article.meta_one" : "article.meta_other", { date, n }))
-    )
-  );
-  const title = m.title ? el("strong", { class: "lc-title lc-title-big" }, m.title) : null;
-  const metaLine = asNote ? el("span", { class: "article-meta" }, icon("article", 16), t(n === 1 ? "article.meta_one" : "article.meta_other", { date, n })) : null;
-  const main2 = el("div", { class: "article-main" }, title, metaLine, img ?? ph(), m.summary ? el("span", { class: "article-sum" }, m.summary) : null);
-  const read3 = detail ? null : el(
+  const byRow = asNote ? null : el("div", { class: "article-by" }, icon("article", 16), el("span", {}, t("article.by")), profilePill(ev.pubkey, `#/profile/${npubEncode(ev.pubkey)}`));
+  const title = m.title ? el(asNote ? "strong" : "a", { class: "lc-title lc-title-big", ...asNote ? {} : { href: noteHref(ev.id) } }, m.title) : null;
+  const metaLine = el("span", { class: "article-meta" }, icon("article", 16), t(n === 1 ? "article.meta_one" : "article.meta_other", { date, n }));
+  const main2 = el("div", { class: "article-main" }, byRow, title, metaLine, img ?? ph(), m.summary ? el("span", { class: "article-sum" }, m.summary) : null);
+  const read3 = detail || !asNote ? null : el(
     "div",
     { class: "article-actions" },
     el("a", { class: "btn btn-primary article-read", href: noteHref(ev.id), "aria-label": m.title ? `${t("article.read")} : ${m.title}` : t("article.read") }, icon("article", 18), el("span", {}, t("article.read")))
   );
-  const card = el("div", { class: `link-card article-card${asNote ? " article-note" : ""}` }, asNote ? null : head, main2, m.tags.length ? topicTags(m.tags) : null, read3);
+  const card = el("div", { class: `link-card article-card ${asNote ? "article-note" : "article-quote"}` }, main2, m.tags.length ? topicTags(m.tags) : null, read3);
+  if (!asNote) {
+    card.addEventListener("click", (e) => {
+      if (e.defaultPrevented || e.button || e.target.closest?.("a, button")) return;
+      e.preventDefault();
+      location.hash = noteHref(ev.id);
+    });
+    return [el("div", { class: "link-card-box" }, card)];
+  }
   return detail ? [card, el("div", { class: "article-body" }, ...renderContent(ev.content.slice(0, 2e4)))] : [card];
 }
 function agoLabel(ts) {
