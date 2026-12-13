@@ -484,7 +484,7 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 /* Fil continu (style Nostur) : pas de cartes, un simple filet entre les notes */
 #view > .notes { margin-inline: 0; }
 .notes > .note, .note { background: none; border: 0; border-bottom: var(--hairline); border-radius: 0; padding: 28px 5px 0; }
-.note-head { align-items: flex-start; }
+.note-head { align-items: center; }
 .author-block { flex: 1; align-items: center; gap: 10px; }
 .author-text { display: grid; min-width: 0; line-height: 1.25; }
 .nip05-line { font-size: .8rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
@@ -1409,3 +1409,10 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .note-missing .note-body p:has(> .missing-retry) { margin-top: 10px; font-style: normal; }
 .note-missing .missing-retry { min-height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: .95rem; cursor: pointer; }
 .note-missing .missing-retry:disabled { opacity: .6; cursor: default; }
+
+/* boutons « … » en pilule : 32 × 20 visibles, zone tactile 44 × 44 */
+.note-more, .media-box .media-more, .link-card-box .link-more { width: 32px; min-width: 32px; height: 20px; min-height: 20px; border-radius: 999px; }
+.note-more { position: relative; }
+.media-box .media-more, .link-card-box .link-more { position: absolute; }
+.note-more::after { content: ""; position: absolute; inset: -12px -6px; }
+.note-more svg { width: 14px; height: 14px; }
