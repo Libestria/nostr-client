@@ -1487,3 +1487,4 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 /* Liste de sourdine : lignes des comptes comme dans les listes Abonnements / Abonnés (pleine largeur), autres éléments avec la marge latérale des fenêtres */
 .settings-win .settings-body:has(> .mute) { padding-inline: 0; }
 .settings-win .mute > :not(.sheet-people) { padding-inline: var(--sheet-side); }
+.settings-win .settings-body:has(> .mute-accounts > .sheet-people:first-child) { padding-top: 0; padding-bottom: 0; margin-bottom: 0; }
