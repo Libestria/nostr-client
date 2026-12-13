@@ -9700,8 +9700,19 @@ function articleCard(ev, detail, asNote = false) {
   let img = null;
   if (m.image && media) {
     img = nearImg(el("img", { class: "lc-img article-img", src: m.image, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }));
-    img.addEventListener("load", () => img.classList.add("is-loaded"));
-    img.addEventListener("error", () => img.replaceWith(ph()));
+    const more = el("button", { type: "button", class: "note-more media-more", "aria-haspopup": "dialog", "aria-label": t("media.more"), title: t("media.more") }, icon("more", 18));
+    more.hidden = true;
+    const cover = el("div", { class: "media-box article-cover" }, img, more);
+    img.addEventListener("load", () => {
+      img.classList.add("is-loaded");
+      more.hidden = false;
+    });
+    img.addEventListener("error", () => cover.replaceWith(ph()));
+    more.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openMediaMenu(m.image, "image", more);
+    });
+    img = cover;
   }
   const lang2 = document.documentElement.lang || "fr";
   const date = new Intl.DateTimeFormat(lang2 === "en" ? "en-US" : "fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(m.published * 1e3));
