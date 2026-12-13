@@ -434,7 +434,7 @@
   "nav.bookmarks": "Bookmarks",
   "bookmarks.listDate": "List of {date}",
   "bookmarks.empty": "No bookmarks yet. Use the bookmark icon under a note.",
-  "bookmarks.missing": "Note not found on your relays for now.",
+  "bookmarks.missing": "It isn't on your relays right now.",
   "bookmark.add": "Add to bookmarks",
   "bookmark.remove": "Remove from bookmarks",
   "bookmark.notLoaded": "Your bookmark list is still loading, try again in a moment.",

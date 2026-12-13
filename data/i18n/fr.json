@@ -434,7 +434,7 @@
   "nav.bookmarks": "Favoris",
   "bookmarks.listDate": "Liste du {date}",
   "bookmarks.empty": "Aucun favori pour l'instant. Utilise l'icône marque-page sous une note.",
-  "bookmarks.missing": "Note introuvable sur tes relais pour le moment.",
+  "bookmarks.missing": "Elle n'est pas sur tes relais pour le moment.",
   "bookmark.add": "Ajouter aux favoris",
   "bookmark.remove": "Retirer des favoris",
   "bookmark.notLoaded": "Ta liste de favoris est en cours de chargement, réessaie dans un instant.",
