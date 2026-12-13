@@ -9121,6 +9121,152 @@ function fillMention(node) {
 function renderContent(text2, opts = {}) {
   return renderTokens(tokenizeContent(text2), opts);
 }
+var MAX_ARTICLE_CHARS = 2e5;
+function mdInline(text2, depth = 0) {
+  if (text2.length > 4e3) {
+    const parts = [];
+    for (let k = 0; k < text2.length; ) {
+      let end = Math.min(k + 4e3, text2.length);
+      if (end < text2.length) {
+        const sp = text2.lastIndexOf(" ", end);
+        if (sp > k + 2e3) end = sp + 1;
+      }
+      parts.push(...mdInline(text2.slice(k, end), depth));
+      k = end;
+    }
+    return parts;
+  }
+  const out = [];
+  const plain = (str) => {
+    if (str) out.push(...renderContent(str));
+  };
+  const sub = (str) => depth < 3 ? mdInline(str, depth + 1) : [str];
+  const rules = [
+    { re: /`([^`\n]{1,500})`/g, make: (m) => el("code", {}, m[1]) },
+    { re: /!\[([^\]\n]{0,300})\]\(([^)\s]{1,500})(?:\s+"[^"\n]{0,200}")?\)/g, make: (m) => {
+      const url = safeHttps(m[2]);
+      return url ? el("span", { class: "md-img" }, ...renderTokens([{ type: "link", url, label: m[1] || url, image: true }])) : m[1] || "";
+    } },
+    { re: /\[([^\]\n]{1,300})\]\(([^)\s]{1,500})(?:\s+"[^"\n]{0,200}")?\)/g, make: (m) => {
+      if (/^nostr:/i.test(m[2])) return el("span", {}, ...renderContent(m[2]));
+      const url = safeHttps(m[2]);
+      if (!url) return m[1];
+      return el("a", { href: url, target: "_blank", rel: "noopener noreferrer nofollow ugc", class: "ext" }, ...sub(m[1]));
+    } },
+    { re: /\*\*([^\n]{1,500}?)\*\*|__([^\n]{1,500}?)__/g, make: (m) => el("strong", {}, ...sub(m[1] ?? m[2])) },
+    { re: /~~([^\n]{1,500}?)~~/g, make: (m) => el("del", {}, ...sub(m[1])) },
+    { re: /\*([^*\s][^*\n]{0,500}?)\*|_([^_\s][^_\n]{0,500}?)_/g, word: true, make: (m) => el("em", {}, ...sub(m[1] ?? m[2])) }
+  ];
+  const find = (rule, from) => {
+    rule.re.lastIndex = from;
+    for (let m = rule.re.exec(text2); m; m = rule.re.exec(text2)) {
+      if (rule.word && m[2] != null) {
+        const before = text2[m.index - 1], after = text2[m.index + m[0].length];
+        if (before && /\w/.test(before) || after && /\w/.test(after)) {
+          rule.re.lastIndex = m.index + 1;
+          continue;
+        }
+      }
+      return m;
+    }
+    return null;
+  };
+  const hits = rules.map(() => void 0);
+  let pos = 0;
+  while (pos < text2.length) {
+    let best = null, bestRule = -1;
+    rules.forEach((rule, r) => {
+      if (hits[r] === void 0 || hits[r] && hits[r].index < pos) hits[r] = find(rule, pos);
+      const h = hits[r];
+      if (h && (!best || h.index < best.index)) {
+        best = h;
+        bestRule = r;
+      }
+    });
+    if (!best) break;
+    plain(text2.slice(pos, best.index));
+    out.push(rules[bestRule].make(best));
+    pos = best.index + best[0].length;
+  }
+  plain(text2.slice(pos));
+  return out;
+}
+function mdBlocks(text2, depth = 0) {
+  const lines = text2.replace(/\r\n?/g, "\n").split("\n");
+  const out = [];
+  const LIST = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+  let i = 0;
+  const isBlockStart = (l) => /^\s{0,3}(#{1,6}\s|>|```|~~~)/.test(l) || /^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(l) || LIST.test(l);
+  const parseList = (indent) => {
+    const m0 = LIST.exec(lines[i]);
+    const ordered = /\d/.test(m0[2]);
+    const list = el(ordered ? "ol" : "ul", {});
+    while (i < lines.length) {
+      const m = LIST.exec(lines[i]);
+      if (!m || m[1].length < indent) break;
+      if (m[1].length > indent) {
+        const last = list.lastElementChild;
+        if (!last || depth > 6) { i++; continue; }
+        last.append(parseList(m[1].length));
+        continue;
+      }
+      if (/\d/.test(m[2]) !== ordered) break;
+      const li = el("li", {}, ...mdInline(m[3], 0));
+      i++;
+      while (i < lines.length && lines[i].trim() && !LIST.test(lines[i]) && /^\s+\S/.test(lines[i])) {
+        li.append(" ", ...mdInline(lines[i].trim(), 0));
+        i++;
+      }
+      list.append(li);
+    }
+    return list;
+  };
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    const fence = /^\s{0,3}(```|~~~)/.exec(line);
+    if (fence) {
+      i++;
+      const buf = [];
+      while (i < lines.length && !lines[i].trim().startsWith(fence[1])) buf.push(lines[i++]);
+      i++;
+      out.push(el("pre", {}, el("code", {}, buf.join("\n"))));
+      continue;
+    }
+    const h = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    if (h) {
+      out.push(el(`h${Math.min(h[1].length + 1, 6)}`, { class: "md-h" }, ...mdInline(h[2])));
+      i++;
+      continue;
+    }
+    if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      out.push(el("hr", {}));
+      i++;
+      continue;
+    }
+    if (/^\s{0,3}>/.test(line)) {
+      const buf = [];
+      while (i < lines.length && /^\s{0,3}>/.test(lines[i])) buf.push(lines[i++].replace(/^\s{0,3}>\s?/, ""));
+      out.push(el("blockquote", {}, ...depth < 3 ? mdBlocks(buf.join("\n"), depth + 1) : [buf.join(" ")]));
+      continue;
+    }
+    if (LIST.test(line)) {
+      out.push(parseList(LIST.exec(line)[1].length));
+      continue;
+    }
+    const buf = [];
+    while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) buf.push(lines[i++].trim());
+    if (!buf.length) { buf.push(lines[i++].trim()); }
+    out.push(el("p", {}, ...mdInline(buf.join(" "))));
+  }
+  return out;
+}
+function renderMarkdown(text2) {
+  const cut = text2.length > MAX_ARTICLE_CHARS;
+  const nodes = mdBlocks(cut ? text2.slice(0, MAX_ARTICLE_CHARS) : text2);
+  if (cut) nodes.push(el("p", { class: "md-cut" }, t("article.truncated")));
+  return nodes;
+}
 function renderTokens(tokens, { hideRefs = false, dims = null } = {}) {
   const media = !!state.get("settings")?.loadMedia;
   const nodes = tokens.map((tk) => {
@@ -9567,7 +9713,7 @@ function articleCard(ev, detail, asNote = false) {
     });
     return [el("div", { class: "link-card-box" }, card)];
   }
-  return detail ? [card, el("div", { class: "article-body" }, ...renderContent(ev.content.slice(0, 2e4)))] : [card];
+  return detail ? [card, el("div", { class: "article-body" }, ...renderMarkdown(ev.content))] : [card];
 }
 function agoLabel(ts) {
   const now2 = t("time.now"), v = fullAgo(ts, void 0, now2);
