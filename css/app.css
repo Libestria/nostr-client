@@ -1447,7 +1447,7 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .article-body .article-lead { margin: 1rem 0 0; padding-left: 16px; border-left: 2px solid var(--muted); }
 .article-body .article-lead p { margin: 0; }
 .article-body > .article-lead:first-child { margin-top: 1rem; }
-.article-body hr.article-end { margin: 1rem 0 .15rem; }
+.article-body hr.article-end { margin: 1.4rem 0 .9rem; }
 .article-body .article-tags { padding: 0; font-size: .9rem; line-height: 1.4; letter-spacing: 0; }
 
 /* corps d'un article (Markdown) */
