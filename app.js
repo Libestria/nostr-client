@@ -9536,7 +9536,7 @@ function topicTags(tags) {
   }
   return box2;
 }
-function articleCard(ev, detail) {
+function articleCard(ev, detail, asNote = false) {
   const m = articleMeta(ev);
   const media = state.get("settings")?.loadMedia !== false;
   const ph = () => el("div", { class: "article-ph", "aria-hidden": "true" }, icon("article", 48));
@@ -9547,7 +9547,7 @@ function articleCard(ev, detail) {
     img.addEventListener("error", () => img.replaceWith(ph()));
   }
   const lang2 = document.documentElement.lang || "fr";
-  const date = new Intl.DateTimeFormat(lang2, { dateStyle: "long" }).format(new Date(m.published * 1e3));
+  const date = new Intl.DateTimeFormat(lang2 === "en" ? "en-US" : "fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(m.published * 1e3));
   const n = readMinutes(ev.content);
   const head = el(
     "div",
@@ -9561,13 +9561,14 @@ function articleCard(ev, detail) {
     )
   );
   const title = m.title ? el("strong", { class: "lc-title lc-title-big" }, m.title) : null;
-  const main2 = el("div", { class: "article-main" }, title, img ?? ph(), m.summary ? el("span", { class: "article-sum" }, m.summary) : null);
+  const metaLine = asNote ? el("span", { class: "article-meta" }, icon("article", 16), t(n === 1 ? "article.meta_one" : "article.meta_other", { date, n })) : null;
+  const main2 = el("div", { class: "article-main" }, title, metaLine, img ?? ph(), m.summary ? el("span", { class: "article-sum" }, m.summary) : null);
   const read3 = detail ? null : el(
     "div",
     { class: "article-actions" },
     el("a", { class: "btn btn-primary article-read", href: noteHref(ev.id), "aria-label": m.title ? `${t("article.read")} : ${m.title}` : t("article.read") }, icon("article", 18), el("span", {}, t("article.read")))
   );
-  const card = el("div", { class: "link-card article-card" }, head, main2, m.tags.length ? topicTags(m.tags) : null, read3);
+  const card = el("div", { class: `link-card article-card${asNote ? " article-note" : ""}` }, asNote ? null : head, main2, m.tags.length ? topicTags(m.tags) : null, read3);
   return detail ? [card, el("div", { class: "article-body" }, ...renderContent(ev.content.slice(0, 2e4)))] : [card];
 }
 function agoLabel(ts) {
@@ -9665,7 +9666,7 @@ function buildNoteCard(ev, { via, author = true, detail = false, repostedBy = nu
     el("time", { class: "note-time", datetime: new Date(ev.created_at * 1e3).toISOString() }, icon("clock", 13), agoLabel(ev.created_at)),
     client ? el("span", { class: "note-client" }, ` ${t("note.via", { client })}`) : null
   );
-  const body = [el("div", { class: "note-body" }, ...ev.kind === ARTICLE_KIND ? articleCard(ev, detail) : renderBody(text2, ev.tags, { links: !preview2 }))];
+  const body = [el("div", { class: "note-body" }, ...ev.kind === ARTICLE_KIND ? articleCard(ev, detail, true) : renderBody(text2, ev.tags, { links: !preview2 }))];
   const article = el(
     "article",
     { class: ["note", detail ? "note-detail" : "", row ? "note-row" : ""].filter(Boolean).join(" ") },
@@ -10112,8 +10113,8 @@ function renderFeed(main2, params = []) {
   };
   function add(ev, relay) {
     if (!alive) return;
-    if (ev.kind === 6 && following) return addRepost(ev, relay);
-    if (ev.kind !== 1 && !(following && ev.kind === ARTICLE_KIND)) return;
+    if (ev.kind === 6) return addRepost(ev, relay);
+    if (ev.kind !== 1 && ev.kind !== ARTICLE_KIND) return;
     if (following) {
       if (!authorSet?.has(ev.pubkey)) return;
       if (relay) groups.forEach((g, i) => {
@@ -10136,7 +10137,7 @@ function renderFeed(main2, params = []) {
     scheduleDraw();
   }
   async function addRepost(ev, relay) {
-    if (!authorSet?.has(ev.pubkey) || reposts.has(ev.id)) return;
+    if (following && !authorSet?.has(ev.pubkey) || reposts.has(ev.id)) return;
     const inner = parseRepost(ev);
     if (!inner) return;
     if (relay) groups.forEach((g, i) => {
@@ -10150,6 +10151,7 @@ function renderFeed(main2, params = []) {
       return;
     }
     reposts.set(ev.id, { ev: inner, by: ev.pubkey, at: ev.created_at });
+    if (!following) oldest = Math.min(oldest, ev.created_at);
     got = true;
     auto.shown();
     scheduleDraw();
@@ -10179,7 +10181,7 @@ function renderFeed(main2, params = []) {
     if (mark === Infinity && !atTop()) mark = since;
     subs.splice(0, subs.length, ...subs.filter((x) => !x.closed));
     if (!following) {
-      subs.push(globalSub({ kinds: [1], since, limit: 50 }, { onevent: addLive, oneose: () => {
+      subs.push(globalSub({ kinds: [1, 6, ARTICLE_KIND], since, limit: 50 }, { onevent: addLive, oneose: () => {
         if (atTop()) release2();
       } }));
       return;
@@ -10225,7 +10227,7 @@ function renderFeed(main2, params = []) {
       else auto.settled();
     };
     if (!following) {
-      subs.push(globalSub({ kinds: [1], limit: PAGE, ...first2 || !Number.isFinite(oldest) ? {} : { until: oldest - 1 } }, { onevent: add, oneose: done3 }));
+      subs.push(globalSub({ kinds: [1, 6, ARTICLE_KIND], limit: PAGE, ...first2 || !Number.isFinite(oldest) ? {} : { until: oldest - 1 } }, { onevent: add, oneose: done3 }));
       return;
     }
     const byRelay = /* @__PURE__ */ new Map();
@@ -10266,8 +10268,8 @@ function renderFeed(main2, params = []) {
     gateTimer = setTimeout(openGate, GATE_MS);
     if (!following) {
       setHolder("loading", "state.loading");
-      if (!relayMode && !tagMode) latest({ kinds: [1], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));
-      if (tagMode) latest({ kinds: [1], limit: 300 }).then((evs) => evs.filter((e) => e.tags.some((x) => x[0] === "t" && String(x[1]).toLowerCase() === tag)).slice(0, PAGE).forEach((ev) => add(ev)));
+      if (!relayMode && !tagMode) latest({ kinds: [1, 6, ARTICLE_KIND], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));
+      if (tagMode) latest({ kinds: [1, ARTICLE_KIND], limit: 300 }).then((evs) => evs.filter((e) => e.tags.some((x) => x[0] === "t" && String(x[1]).toLowerCase() === tag)).slice(0, PAGE).forEach((ev) => add(ev)));
       if (tagMode) {
         const mine = pool.status().filter((r) => r.read && r.scope === "account").map((r) => r.url);
         Promise.resolve().then(() => (init_account(), account_exports)).then((m) => m.bootRelays()).catch(() => []).then((boot2) => {
