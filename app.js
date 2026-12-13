@@ -12060,27 +12060,46 @@ function muteSection(only = null) {
     });
     return el("li", { class: "mute-item" }, el("span", {}, label2), " ", b);
   };
+  const accountsShown = [];
   const draw = () => {
     const m = muteList();
-    m.pubkeys.forEach(requestProfile);
+    m.pubkeys.forEach((pk) => {
+      if (!accountsShown.includes(pk)) accountsShown.push(pk);
+    });
+    accountsShown.forEach(requestProfile);
     const group = (key, items2, make) => [
-      el("h3", {}, t(key, { n: items2.length })),
-      items2.length ? el("ul", { class: "mute-list" }, ...items2.map(make)) : el("p", { class: "hint" }, t("mute.none"))
+      ...only ? [] : [el("h3", {}, t(key, { n: items2.length }))],
+      items2.length ? el("ul", { class: key === "mute.accounts" ? "sheet-people" : "mute-list" }, ...items2.map(make)) : el("p", { class: "hint" }, t(key === "mute.accounts" ? "mute.none.accounts" : "mute.none"))
     ];
-    const kind2 = choice({ label: t("mute.kind"), choices: [["word", "mute.kind.word"], ["hashtag", "mute.kind.hashtag"]], value: "word" });
-    const input = el("input", { type: "text", maxlength: 100, autocomplete: "off", autocapitalize: "off", "aria-label": t("mute.add.label") });
+    const isTag = only === "hashtags";
+    const input = el("input", { type: "text", maxlength: 100, autocomplete: "off", autocapitalize: "off", "aria-label": t(isTag ? "mute.add.hashtag" : "mute.add.word"), value: isTag ? "#" : "" });
     const add = el("button", { type: "submit", class: "btn btn-primary" }, t("mute.add"));
-    const form = el("form", { class: "form" }, el("label", {}, t("mute.add.label"), input), kind2, add);
+    const form = el("form", { class: "form" }, el("label", {}, t(isTag ? "mute.add.hashtag" : "mute.add.word"), input), add);
+    if (isTag) {
+      input.addEventListener("input", () => {
+        const v = `#${input.value.replace(/#/g, "")}`;
+        if (v !== input.value) input.value = v;
+      });
+    }
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const v = input.value;
-      input.value = "";
-      run2([{ type: "add", kind: kind2.value, value: v }]);
+      const v = isTag ? input.value.replace(/#/g, "").trim() : input.value;
+      input.value = isTag ? "#" : "";
+      run2([{ type: "add", kind: isTag ? "hashtag" : "word", value: v }]);
     });
     const g = (k, items2, make) => !only || only === k ? group(`mute.${k}`, items2, make) : [];
     node.replaceChildren(
       ...only ? [] : [el("h2", {}, t("mute.title")), el("p", { class: "hint" }, t("mute.hint"))],
-      ...g("accounts", m.pubkeys, (pk) => row(el("a", { href: `#/profile/${npubEncode(pk)}` }, nameOf2(pk)), () => run2([{ type: "remove", kind: "pubkey", value: pk }]))),
+      ...g("accounts", accountsShown, (pk) => {
+        const b = el("button", { type: "button", class: "p-abtn" });
+        const masked = muteList().pubkeys.includes(pk);
+        setAbtn(b, masked ? "eye" : "userban", t(masked ? "profile.unhide" : "profile.hide"), { fill: masked, title: t(masked ? "mute.unmute" : "mute.account") });
+        b.addEventListener("click", () => {
+          b.disabled = true;
+          run2([{ type: masked ? "remove" : "add", kind: "pubkey", value: pk }]);
+        });
+        return el("li", { class: "has-action" }, authorLink(pk), b);
+      }),
       ...g("words", m.words, (w) => row(w, () => run2([{ type: "remove", kind: "word", value: w }]))),
       ...g("hashtags", m.hashtags, (h) => row(`#${h}`, () => run2([{ type: "remove", kind: "hashtag", value: h }]))),
       ...g("threads", m.events, (id) => row(`${id.slice(0, 12)}\u2026`, () => run2([{ type: "remove", kind: "event", value: id }]))),
@@ -12089,9 +12108,14 @@ function muteSection(only = null) {
     );
   };
   draw();
-  const stop = state.on("mute", () => {
+  const offMute = state.on("mute", () => {
     if (!node.contains(document.activeElement) || document.activeElement.tagName === "BUTTON") draw();
   });
+  const offProfiles = onProfiles(() => updateAuthors(node));
+  const stop = () => {
+    offMute();
+    offProfiles();
+  };
   return { node, stop };
 }
 var nameOf2;
