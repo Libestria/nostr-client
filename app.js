@@ -5436,7 +5436,7 @@ async function authorWriteRelays(pubkey) {
 }
 function fetchElsewhere(ref) {
   const last = missedElsewhere.get(ref.id);
-  if (last && Date.now() - last < ELSE_RETRY_MS) return Promise.resolve(null);
+  if (!ref.force && last && Date.now() - last < ELSE_RETRY_MS) return Promise.resolve(null);
   return (async () => {
     const known = new Set([...pool.relays.values()].filter((r) => r.scope === "account").map((r) => r.url));
     const urls = [];
@@ -5449,7 +5449,8 @@ function fetchElsewhere(ref) {
     add(ref.hints);
     add(ref.via ? seenOn(ref.via) : []);
     add(await authorWriteRelays(ref.author));
-    const targets3 = urls.slice(0, ELSE_MAX_RELAYS);
+    if (ref.replier) add(await authorWriteRelays(ref.replier));
+    const targets3 = urls.slice(0, ref.force ? ELSE_MAX_RELAYS * 2 : ELSE_MAX_RELAYS);
     if (!targets3.length) return null;
     return new Promise((resolve) => {
       let best = null, sub5 = null, done3 = false;
@@ -9577,13 +9578,39 @@ function replyChain(ev, r, opts) {
   const slot = el("div", { class: "chain-slot" });
   const card = buildNoteCard(ev, { ...opts, context: false });
   const box2 = el("div", { class: "note-chain" }, contextLine(ev, null, false), slot, card);
-  fetchRef({ id: r.parentId, hints: parentHint(ev, r.parentId), author: r.parentAuthor, via: ev.id }).then((parent) => {
-    if (!parent || parent.kind !== 1 || isMuted(parent)) return;
+  const show = (parent) => {
     const row = buildNoteCard(parent, { nested: { row: true } });
     row.classList.add("link-next");
     slot.replaceChildren(row);
     card.classList.add("link-prev");
     updateAuthors(box2);
+  };
+  const missing = () => {
+    const text2 = el("p", {}, t("note.missing.text"));
+    const retry = el("button", { type: "button", class: "btn btn-small missing-retry" }, t("note.missing.retry"));
+    retry.addEventListener("click", () => {
+      retry.disabled = true;
+      retry.textContent = t("note.missing.busy");
+      fetchRef({ id: r.parentId, hints: parentHint(ev, r.parentId), author: r.parentAuthor, via: ev.id, replier: ev.pubkey, force: true }).then((parent) => {
+        if (parent && parent.kind === 1 && !isMuted(parent)) return show(parent);
+        text2.textContent = t("note.missing.still");
+        retry.disabled = false;
+        retry.textContent = t("note.missing.retry");
+      });
+    });
+    const row = el(
+      "article",
+      { class: "note note-row link-next note-missing" },
+      el("div", { class: "note-head" }, el("div", { class: "author author-block" }, el("span", { class: "author-av" }, el("span", { class: "avatar avatar-note", "aria-hidden": "true" })), el("div", { class: "author-text" }, el("span", { class: "author-link" }, el("span", { class: "author-name" }, t("note.missing.title")))))),
+      el("div", { class: "note-content" }, el("div", { class: "note-body" }, text2, el("p", {}, retry)))
+    );
+    slot.replaceChildren(row);
+    card.classList.add("link-prev");
+  };
+  fetchRef({ id: r.parentId, hints: parentHint(ev, r.parentId), author: r.parentAuthor, via: ev.id }).then((parent) => {
+    if (!parent) return missing();
+    if (parent.kind !== 1 || isMuted(parent)) return;
+    show(parent);
   });
   return box2;
 }
