@@ -1122,7 +1122,9 @@ html[data-kbd] .note-counts button.cn:focus-visible { background: var(--line); }
 /* Fenêtre des réglages : contenu des rubriques */
 .settings-win .settings-body { padding: var(--win-top-text) var(--sheet-side) var(--sheet-space); }
 .settings-win .nm-list:last-child { padding-bottom: 1.4px; }
-.settings-win .settings-body:not(:last-child) { padding-bottom: 0; margin-bottom: -19px; }   /* texte suivi d'une liste de lignes : 16 px visibles entre le texte et la première ligne */
+/* Règle commune « texte d'aide suivi d'un bloc » : 27 px visibles entre la dernière ligne du texte et le début du bloc (référence : fenêtre Signaler) */
+.settings-win .settings-body:not(:last-child) { padding-bottom: 0; margin-bottom: -8px; }
+.settings-win .relay-list > .hint:first-child { padding-bottom: 11px; }
 .settings-win .settings-body > :first-child { margin-top: 0; }
 .settings-win .relay-list .list-title { display: none; }
 
@@ -1481,3 +1483,7 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .article-body .md-img { display: block; margin: .9rem 10px; }
 .article-body .md-img img, .article-body .md-img video { max-width: 100%; border-radius: 10px; }
 .article-body .md-cut { color: var(--muted); font-size: .9rem; text-align: center; }
+
+/* Liste de sourdine : lignes des comptes comme dans les listes Abonnements / Abonnés (pleine largeur), autres éléments avec la marge latérale des fenêtres */
+.settings-win .settings-body:has(> .mute) { padding-inline: 0; }
+.settings-win .mute > :not(.sheet-people) { padding-inline: var(--sheet-side); }
