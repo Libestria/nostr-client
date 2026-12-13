@@ -9496,16 +9496,16 @@ function linkCard(url) {
       p.description ? el("span", { class: "lc-desc" }, p.description) : null,
       p.host ? el("span", { class: "lc-host" }, p.host) : null
     );
-    let img = null;
+    const holder = () => el("div", { class: "lc-ph", "aria-hidden": "true" }, icon("link", 36));
+    let img = holder();
     if (p.image) {
       img = nearImg(el("img", { class: "lc-img", src: p.image, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }));
-      img.addEventListener("error", () => img.remove());
+      img.addEventListener("error", () => img.replaceWith(holder()));
     }
     const card = el("a", { class: "link-card", href: url, target: "_blank", rel: "noopener noreferrer nofollow ugc", "aria-label": `${t("link.preview")} : ${p.title || p.host}` }, img, body);
     const more = el("button", { type: "button", class: "note-more link-more", "aria-haspopup": "dialog", "aria-label": t("link.more"), title: t("link.more") }, icon("more", 18));
     more.addEventListener("click", () => openLinkMenu(url, more));
-    const box2 = el("div", { class: `link-card-box${img ? "" : " no-img"}` }, card, more);
-    if (img) img.addEventListener("error", () => box2.classList.add("no-img"));
+    const box2 = el("div", { class: "link-card-box" }, card, more);
     slot.append(box2);
   });
   return slot;
