@@ -9149,7 +9149,7 @@ function mdInline(text2, depth = 0) {
     { re: /`([^`\n]{1,500})`/g, make: (m) => el("code", {}, m[1]) },
     { re: /!\[([^\]\n]{0,300})\]\(\s{0,20}([^)\s]{1,500})(?:\s+"[^"\n]{0,200}")?\s{0,20}\)/g, make: (m) => {
       const url = safeHttps(m[2]);
-      return url ? el("span", { class: "md-img" }, ...renderTokens([{ type: "link", url, label: m[1] || url, image: true }])) : m[1] || "";
+      return url ? el("span", { class: "md-img" }, ...renderTokens([{ type: "link", url, label: m[1] || url, image: true }], { dims: mdDims })) : m[1] || "";
     } },
     { re: /\[([^\]\n]{1,300})\]\(\s{0,20}([^)\s]{1,500})(?:\s+"[^"\n]{0,200}")?\s{0,20}\)/g, make: (m) => {
       if (/^nostr:/i.test(m[2])) return el("span", {}, ...renderContent(m[2]));
@@ -9272,7 +9272,9 @@ function mdBlocks(text2, depth = 0) {
   }
   return out;
 }
-function renderMarkdown(text2) {
+var mdDims = null;
+function renderMarkdown(text2, tags = null) {
+  mdDims = imetaDims(tags);
   const cut = text2.length > MAX_ARTICLE_CHARS;
   const nodes = mdBlocks(cut ? text2.slice(0, MAX_ARTICLE_CHARS) : text2);
   if (cut) nodes.push(el("p", { class: "md-cut" }, t("article.truncated")));
@@ -9702,6 +9704,8 @@ function articleCard(ev, detail, asNote = false) {
     img = nearImg(el("img", { class: "lc-img article-img", src: m.image, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }));
     const more = el("button", { type: "button", class: "note-more media-more", "aria-haspopup": "dialog", "aria-label": t("media.more"), title: t("media.more") }, icon("more", 18));
     more.hidden = true;
+    const dim = imetaDims(ev.tags).get(m.image);
+    if (dim) img.style.aspectRatio = `${dim.w} / ${dim.h}`;
     const cover = el("div", { class: "media-box article-cover" }, img, more);
     img.addEventListener("load", () => {
       img.classList.add("is-loaded");
@@ -9739,7 +9743,7 @@ function articleCard(ev, detail, asNote = false) {
   if (!detail) return [card];
   const parts = [];
   if (m.summary) parts.push(el("div", { class: "article-lead" }, el("p", {}, m.summary)), el("hr", {}));
-  parts.push(...renderMarkdown(ev.content));
+  parts.push(...renderMarkdown(ev.content, ev.tags));
   if (m.tags.length) parts.push(el("hr", { class: "article-end" }), topicTags(m.tags));
   return [card, el("div", { class: "article-body" }, ...parts)];
 }
