@@ -9143,11 +9143,11 @@ function mdInline(text2, depth = 0) {
   const sub = (str) => depth < 3 ? mdInline(str, depth + 1) : [str];
   const rules = [
     { re: /`([^`\n]{1,500})`/g, make: (m) => el("code", {}, m[1]) },
-    { re: /!\[([^\]\n]{0,300})\]\(([^)\s]{1,500})(?:\s+"[^"\n]{0,200}")?\)/g, make: (m) => {
+    { re: /!\[([^\]\n]{0,300})\]\(\s{0,20}([^)\s]{1,500})(?:\s+"[^"\n]{0,200}")?\s{0,20}\)/g, make: (m) => {
       const url = safeHttps(m[2]);
       return url ? el("span", { class: "md-img" }, ...renderTokens([{ type: "link", url, label: m[1] || url, image: true }])) : m[1] || "";
     } },
-    { re: /\[([^\]\n]{1,300})\]\(([^)\s]{1,500})(?:\s+"[^"\n]{0,200}")?\)/g, make: (m) => {
+    { re: /\[([^\]\n]{1,300})\]\(\s{0,20}([^)\s]{1,500})(?:\s+"[^"\n]{0,200}")?\s{0,20}\)/g, make: (m) => {
       if (/^nostr:/i.test(m[2])) return el("span", {}, ...renderContent(m[2]));
       const url = safeHttps(m[2]);
       if (!url) return m[1];
@@ -9202,6 +9202,13 @@ function mdBlocks(text2, depth = 0) {
     const ordered = /\d/.test(m0[2]);
     const list = el(ordered ? "ol" : "ul", {});
     while (i < lines.length) {
+      if (!lines[i].trim()) {
+        let j = i;
+        while (j < lines.length && !lines[j].trim()) j++;
+        const nx = j < lines.length ? LIST.exec(lines[j]) : null;
+        if (!nx || nx[1].length < indent) break;
+        i = j;
+      }
       const m = LIST.exec(lines[i]);
       if (!m || m[1].length < indent) break;
       if (m[1].length > indent) {
@@ -9235,7 +9242,7 @@ function mdBlocks(text2, depth = 0) {
     }
     const h = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
     if (h) {
-      out.push(el(`h${Math.min(h[1].length + 1, 6)}`, { class: "md-h" }, ...mdInline(h[2])));
+      out.push(el(`h${Math.min(h[1].length + 1, 6)}`, { class: `md-h md-l${h[1].length}` }, ...mdInline(h[2])));
       i++;
       continue;
     }
