@@ -531,7 +531,7 @@ dialog.compose-dialog { background: var(--sheet-solid); -webkit-backdrop-filter:
 .article-tags .article-tag-more { appearance: none; background: none; border: 0; font: inherit; color: var(--muted); cursor: pointer; }
 .article-actions { display: flex; justify-content: flex-end; padding: .75rem; }
 .article-read { display: inline-flex; align-items: center; gap: .35rem; min-height: 36px; padding: 0 16px; border-radius: 999px; font-size: 1rem; font-weight: 400; white-space: nowrap; text-decoration: none; }   /* même pilule que « Média » du composeur */
-.article-body { margin-top: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; padding-inline: 0; }
+.article-body { margin-top: .75rem; overflow-wrap: anywhere; padding-inline: 0; color: var(--ink); line-height: 1.65; }
 
 /* Ligne de contexte (repost / réponse) et notes citées */
 .note-context { font-size: .8rem; color: var(--muted); }
@@ -1435,3 +1435,24 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .article-quote a.lc-title { color: var(--ink); text-decoration: none; }
 .article-quote .article-sum { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .article-card.article-quote .article-tags { padding-bottom: .75rem; }
+
+/* corps d'un article (Markdown) */
+.article-body > :first-child { margin-top: 0; }
+.article-body p { margin: .8rem 0; color: var(--ink); }
+.article-body .md-h { margin: 1.4rem 0 .5rem; line-height: 1.3; color: var(--ink); }
+.article-body h2.md-h { font-size: 1.5rem; }
+.article-body h3.md-h { font-size: 1.25rem; }
+.article-body h4.md-h, .article-body h5.md-h, .article-body h6.md-h { font-size: 1.1rem; }
+.article-body a.ext { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.article-body ul, .article-body ol { margin: .8rem 0; padding-left: 1.4rem; color: var(--ink); }
+.article-body li { margin: .25rem 0; }
+.article-body li > :is(ul, ol) { margin: .25rem 0; }
+.article-body blockquote { margin: .9rem 0; padding: .1rem 0 .1rem .9rem; border-left: 3px solid var(--line); color: var(--ink-2); }
+.article-body blockquote p { color: var(--ink-2); }
+.article-body code { font-family: ui-monospace, Menlo, monospace; font-size: .88em; background: var(--surface); padding: .1em .35em; border-radius: 6px; }
+.article-body pre { margin: .9rem 0; padding: .75rem; background: var(--surface); border-radius: 10px; overflow-x: auto; }
+.article-body pre code { background: none; padding: 0; font-size: .85rem; line-height: 1.5; white-space: pre; }
+.article-body hr { border: 0; border-top: 1px solid var(--line); margin: 1.4rem 0; }
+.article-body .md-img { display: block; margin: .9rem 0; }
+.article-body .md-img img, .article-body .md-img video { max-width: 100%; border-radius: 10px; }
+.article-body .md-cut { color: var(--muted); font-size: .9rem; text-align: center; }
