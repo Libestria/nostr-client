@@ -9709,13 +9709,14 @@ function articleCard(ev, detail, asNote = false) {
   const byRow = asNote ? null : el("div", { class: "article-by" }, icon("article", 16), el("span", {}, t("article.by")), profilePill(ev.pubkey, `#/profile/${npubEncode(ev.pubkey)}`));
   const title = m.title ? el(asNote ? "strong" : "a", { class: "lc-title lc-title-big", ...asNote ? {} : { href: noteHref(ev.id) } }, m.title) : null;
   const metaLine = el("span", { class: "article-meta" }, icon("article", 16), t(n === 1 ? "article.meta_one" : "article.meta_other", { date, n }));
-  const main2 = el("div", { class: "article-main" }, byRow, title, metaLine, img ?? ph(), m.summary ? el("span", { class: "article-sum" }, m.summary) : null);
+  const open2 = !!(detail && asNote);
+  const main2 = el("div", { class: "article-main" }, byRow, title, metaLine, img ?? ph(), m.summary && !open2 ? el("span", { class: "article-sum" }, m.summary) : null);
   const read3 = detail || !asNote ? null : el(
     "div",
     { class: "article-actions" },
     el("a", { class: "btn btn-primary article-read", href: noteHref(ev.id), "aria-label": m.title ? `${t("article.read")} : ${m.title}` : t("article.read") }, icon("article", 18), el("span", {}, t("article.read")))
   );
-  const card = el("div", { class: `link-card article-card ${asNote ? "article-note" : "article-quote"}` }, main2, m.tags.length ? topicTags(m.tags) : null, read3);
+  const card = el("div", { class: `link-card article-card ${asNote ? "article-note" : "article-quote"}${open2 ? " article-open" : ""}` }, main2, m.tags.length && !open2 ? topicTags(m.tags) : null, read3);
   if (!asNote) {
     card.addEventListener("click", (e) => {
       if (e.defaultPrevented || e.button || e.target.closest?.("a, button")) return;
@@ -9724,7 +9725,12 @@ function articleCard(ev, detail, asNote = false) {
     });
     return [el("div", { class: "link-card-box" }, card)];
   }
-  return detail ? [card, el("div", { class: "article-body" }, ...renderMarkdown(ev.content))] : [card];
+  if (!detail) return [card];
+  const parts = [];
+  if (m.summary) parts.push(el("div", { class: "article-lead" }, el("p", {}, m.summary)), el("hr", {}));
+  parts.push(...renderMarkdown(ev.content));
+  if (m.tags.length) parts.push(el("hr", { class: "article-end" }), topicTags(m.tags));
+  return [card, el("div", { class: "article-body" }, ...parts)];
 }
 function agoLabel(ts) {
   const now2 = t("time.now"), v = fullAgo(ts, void 0, now2);
