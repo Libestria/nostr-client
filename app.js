@@ -9669,8 +9669,9 @@ function linkCard(url) {
   });
   return slot;
 }
-function topicTags(tags) {
+function topicTags(tags, plain = false) {
   const tag = (name) => {
+    if (plain) return el("span", { class: "hashtag article-tag" }, `#${name}`);
     const b = el("button", { type: "button", class: "hashtag article-tag" }, `#${name}`);
     b.addEventListener("click", (e) => {
       e.preventDefault();
@@ -9684,6 +9685,10 @@ function topicTags(tags) {
   add(tags.slice(0, TAGS_SHOWN));
   if (tags.length > TAGS_SHOWN) {
     const rest = tags.slice(TAGS_SHOWN);
+    if (plain) {
+      box2.append(el("span", { class: "article-tag article-tag-more" }, `+${rest.length}`));
+      return box2;
+    }
     const more = el("button", { type: "button", class: "article-tag article-tag-more" }, `+${rest.length}`);
     more.addEventListener("click", (e) => {
       e.preventDefault();
@@ -9701,46 +9706,41 @@ function articleCard(ev, detail, asNote = false) {
   const ph = () => el("div", { class: "article-ph", "aria-hidden": "true" }, icon("article", 48));
   let img = null;
   if (m.image && media) {
-    img = nearImg(el("img", { class: "lc-img article-img", src: m.image, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }));
-    const more = el("button", { type: "button", class: "note-more media-more", "aria-haspopup": "dialog", "aria-label": t("media.more"), title: t("media.more") }, icon("more", 18));
-    more.hidden = true;
     const dim = imetaDims(ev.tags).get(m.image);
-    if (dim) img.style.aspectRatio = `${dim.w} / ${dim.h}`;
-    const cover = el("div", { class: "media-box article-cover" }, img, more);
-    img.addEventListener("load", () => {
-      img.classList.add("is-loaded");
-      more.hidden = false;
-    });
-    img.addEventListener("error", () => cover.replaceWith(ph()));
-    more.addEventListener("click", (e) => {
-      e.stopPropagation();
-      openMediaMenu(m.image, "image", more);
-    });
-    img = cover;
+    if (detail) img = mediaBox(m.image, "image", ph(), dim ?? null);
+    else {
+      img = el("img", { class: "note-img", src: m.image, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", ...dim ? { width: dim.w, height: dim.h } : {} });
+      img.addEventListener("error", () => img.replaceWith(ph()));
+    }
   }
   const lang2 = document.documentElement.lang || "fr";
   const date = new Intl.DateTimeFormat(lang2 === "en" ? "en-US" : "fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(m.published * 1e3));
   const n = readMinutes(ev.content);
-  const byRow = asNote ? null : el("div", { class: "article-by" }, icon("article", 16), el("span", {}, t("article.by")), profilePill(ev.pubkey, `#/profile/${npubEncode(ev.pubkey)}`));
-  const title = m.title ? el(asNote ? "strong" : "a", { class: "lc-title lc-title-big", ...asNote ? {} : { href: noteHref(ev.id) } }, m.title) : null;
+  const byRow = asNote ? null : el("div", { class: "article-by" }, icon("article", 16), el("span", {}, t("article.by")), profilePill(ev.pubkey));
+  const title = m.title ? el("strong", { class: "lc-title lc-title-big" }, m.title) : null;
   const metaLine = el("span", { class: "article-meta" }, icon("article", 16), t(n === 1 ? "article.meta_one" : "article.meta_other", { date, n }));
   const open2 = !!(detail && asNote);
   const main2 = el("div", { class: "article-main" }, byRow, title, metaLine, img ?? ph(), m.summary && !open2 ? el("span", { class: "article-sum" }, m.summary) : null);
-  const read3 = detail || !asNote ? null : el(
-    "div",
-    { class: "article-actions" },
-    el("a", { class: "btn btn-primary article-read", href: noteHref(ev.id), "aria-label": m.title ? `${t("article.read")} : ${m.title}` : t("article.read") }, icon("article", 18), el("span", {}, t("article.read")))
-  );
-  const card = el("div", { class: `link-card article-card ${asNote ? "article-note" : "article-quote"}${open2 ? " article-open" : ""}` }, main2, m.tags.length && !open2 ? topicTags(m.tags) : null, read3);
-  if (!asNote) {
-    card.addEventListener("click", (e) => {
-      if (e.defaultPrevented || e.button || e.target.closest?.("a, button")) return;
-      e.preventDefault();
+  const card = el("div", { class: `link-card article-card ${asNote ? "article-note" : "article-quote"}${open2 ? " article-open" : ""}` }, main2, m.tags.length && !open2 ? topicTags(m.tags, !detail) : null);
+  if (!detail) {
+    const go = () => {
       location.hash = noteHref(ev.id);
+    };
+    card.setAttribute("role", "link");
+    card.tabIndex = 0;
+    if (m.title) card.setAttribute("aria-label", m.title);
+    card.addEventListener("click", (e) => {
+      if (e.defaultPrevented || e.button) return;
+      e.preventDefault();
+      go();
     });
-    return [el("div", { class: "link-card-box" }, card)];
+    card.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      go();
+    });
+    return asNote ? [card] : [el("div", { class: "link-card-box" }, card)];
   }
-  if (!detail) return [card];
   const parts = [];
   if (m.summary) parts.push(el("div", { class: "article-lead" }, el("p", {}, m.summary)), el("hr", {}));
   parts.push(...renderMarkdown(ev.content, ev.tags));
