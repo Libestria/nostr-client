@@ -2618,7 +2618,11 @@ __export(bookmarks_exports, {
 function parseBookmarks(event) {
   if (event?.kind !== 10003 || !Array.isArray(event.tags)) return [];
   const ids = [];
-  for (const t2 of event.tags) if (t2[0] === "e" && HEX644.test(t2[1] ?? "") && !ids.includes(t2[1])) ids.push(t2[1]);
+  for (const t2 of event.tags) {
+    const v = t2[1] ?? "";
+    if (t2[0] === "e" && HEX644.test(v) && !ids.includes(v)) ids.push(v);
+    else if (t2[0] === "a" && /^30023:[0-9a-f]{64}:.{0,200}$/s.test(v) && !ids.includes(v)) ids.push(v);
+  }
   return ids.reverse().slice(0, MAX_BOOKMARKS);
 }
 function bookmarksTemplate(previous, op, now2 = Math.floor(Date.now() / 1e3)) {
@@ -13983,6 +13987,48 @@ var init_shell = __esm({
 
 // js/ui/bookmarks.js
 var bmNotes = /* @__PURE__ */ new Map(), bmCards = /* @__PURE__ */ new Map(), bmStash = null, bmPrep = null, bmWired = false;
+var bmOk = (ev) => ev && (ev.kind === 1 || ev.kind === ARTICLE_KIND);
+var bmIsAddr = (id) => id.includes(":");
+var bmAddr = (id) => {
+  const [k, pk, ...d] = id.split(":");
+  return { kind: Number(k), pubkey: pk, identifier: d.join(":") };
+};
+var bmTag = (id) => {
+  const ev = state.get("bookmarks").event;
+  const tag = (ev?.tags ?? []).find((x) => (x[0] === "e" || x[0] === "a") && x[1] === id);
+  const hints = tag?.[2] ? parentHint({ tags: [["e", id, tag[2]]] }, id) : [];
+  const author = [tag?.[3], tag?.[4]].find((x) => /^[0-9a-f]{64}$/i.test(x ?? ""))?.toLowerCase();
+  return { hints, author };
+};
+var BM_FALLBACK_RELAYS = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net"];
+async function bmFindAddr(id, wide) {
+  const ref = bmAddr(id);
+  const found = await fetchRef(ref);
+  if (found || !wide) return found;
+  const known = new Set([...pool.relays.values()].filter((r) => r.scope === "account").map((r) => r.url));
+  const urls = [];
+  for (const raw of [...await authorWriteRelays(ref.pubkey), ...BM_FALLBACK_RELAYS]) {
+    const u = normalizeRelayUrl(raw);
+    if (u && !known.has(u) && !urls.includes(u) && !pool.isMuted(u)) urls.push(u);
+  }
+  if (!urls.length) return null;
+  const filter = { kinds: [ref.kind], authors: [ref.pubkey], "#d": [ref.identifier], limit: 1 };
+  return new Promise((resolve) => {
+    let best = null, sub6 = null, done3 = false;
+    const finish2 = () => {
+      if (done3) return;
+      done3 = true;
+      clearTimeout(timer5);
+      sub6?.close();
+      if (best) putEvent(best);
+      resolve(best);
+    };
+    const timer5 = setTimeout(finish2, 5e3);
+    sub6 = pool.subscribe([filter], { closeOnEose: true, relayFilters: new Map(urls.slice(0, 8).map((u) => [u, [filter]])), oneose: finish2, onevent: (ev) => {
+      if (ev.kind === ref.kind && ev.pubkey === ref.pubkey && (!best || ev.created_at > best.created_at)) best = ev;
+    } });
+  });
+}
 function bmReset() {
   bmNotes.clear();
   bmCards.clear();
@@ -14010,11 +14056,11 @@ function prepareBookmarks() {
     if (!state.get("session")) return resolve();
     let started = false, off = null;
     const fetchSet = async (list2, ms) => {
-      await Promise.all(list2.filter((id) => !bmNotes.has(id)).map((id) => getEvent(id).then((ev) => {
-        if (ev?.kind === 1) bmNotes.set(id, ev);
+      await Promise.all(list2.filter((id) => !bmNotes.has(id)).map((id) => (bmIsAddr(id) ? bmFindAddr(id, false) : getEvent(id)).then((ev) => {
+        if (bmOk(ev)) bmNotes.set(id, ev);
       }).catch(() => {
       })));
-      const rest = list2.filter((id) => !bmNotes.has(id));
+      const rest = list2.filter((id) => !bmNotes.has(id) && !bmIsAddr(id));
       for (let i = 0; i < rest.length; i += 50) {
         const part = rest.slice(i, i + 50);
         await new Promise((done3) => {
@@ -14024,7 +14070,7 @@ function prepareBookmarks() {
             done3();
           }, ms);
           sub6 = pool.subscribe([{ ids: part, limit: part.length }], { closeOnEose: true, maxEvents: part.length, onevent: (ev) => {
-            if (ev.kind === 1 && part.includes(ev.id)) {
+            if (bmOk(ev) && part.includes(ev.id)) {
               bmNotes.set(ev.id, ev);
               putEvent(ev);
             }
@@ -14093,6 +14139,43 @@ function renderBookmarks(main2) {
   };
   paintCount();
   holder.replaceChildren(stateBlock("loading", "state.loading"));
+  const missingCards = /* @__PURE__ */ new Map();
+  function missingCard(id) {
+    let card = missingCards.get(id);
+    if (card) return card;
+    const text2 = el("p", {}, t("bookmarks.missing"));
+    const retry = el("button", { type: "button", class: "btn btn-small missing-retry" }, t("note.missing.retry"));
+    retry.addEventListener("click", () => {
+      retry.disabled = true;
+      retry.textContent = t("note.missing.busy");
+      const tag = bmTag(id);
+      (bmIsAddr(id) ? bmFindAddr(id, true) : fetchRef({ id, hints: [...tag.hints, ...BM_FALLBACK_RELAYS], author: tag.author, force: true })).then((ev) => {
+        if (!alive) return;
+        if (bmOk(ev)) {
+          bmNotes.set(id, ev);
+          missingCards.delete(id);
+          schedule();
+          return;
+        }
+        text2.textContent = t(ev ? "note.unsupported.text" : "note.missing.still");
+        retry.disabled = !!ev;
+        retry.textContent = t("note.missing.retry");
+        if (ev) retry.hidden = true;
+      }).catch(() => {
+        text2.textContent = t("note.missing.still");
+        retry.disabled = false;
+        retry.textContent = t("note.missing.retry");
+      });
+    });
+    card = el(
+      "article",
+      { class: "note note-missing" },
+      el("div", { class: "note-head" }, el("div", { class: "author author-block" }, el("span", { class: "author-av" }, el("span", { class: "avatar avatar-note", "aria-hidden": "true" })), el("div", { class: "author-text" }, el("span", { class: "author-link" }, el("span", { class: "author-name" }, t("note.missing.title")))))),
+      el("div", { class: "note-content" }, el("div", { class: "note-body" }, text2, el("p", {}, retry)))
+    );
+    missingCards.set(id, card);
+    return card;
+  }
   function draw() {
     timer4 = null;
     if (!alive || !gate) return;
@@ -14108,7 +14191,7 @@ function renderBookmarks(main2) {
     let budget = SLICE, leftover = false;
     const cards = [];
     for (const id of ids) {
-      if (bmCards.has(id) || !bmNotes.has(id)) cards.push(bmCard(id) ?? el("article", { class: "note" }, el("p", { class: "hint" }, t("bookmarks.missing"))));
+      if (bmCards.has(id) || !bmNotes.has(id)) cards.push(bmCard(id) ?? missingCard(id));
       else if (budget > 0) {
         budget--;
         cards.push(bmCard(id));
@@ -14147,21 +14230,32 @@ function renderBookmarks(main2) {
     const want = ids.filter((id) => !bmNotes.has(id) && !asked2.has(id));
     if (!want.length) return;
     want.forEach((id) => asked2.add(id));
-    Promise.all(want.map((id) => getEvent(id).then((ev) => {
-      if (ev?.kind === 1) bmNotes.set(id, ev);
+    Promise.all(want.map((id) => (bmIsAddr(id) ? bmFindAddr(id, false) : getEvent(id)).then((ev) => {
+      if (bmOk(ev)) bmNotes.set(id, ev);
     }).catch(() => {
     }))).then(() => {
       schedule();
-      const rest = want.filter((id) => !bmNotes.has(id));
+      const rest = want.filter((id) => !bmNotes.has(id) && !bmIsAddr(id));
       if (!rest.length || !alive) return;
       sub5?.close();
       sub5 = pool.subscribe([{ ids: rest, limit: rest.length }], { closeOnEose: true, maxEvents: rest.length, onevent: (ev) => {
-        if (ev.kind === 1 && rest.includes(ev.id)) {
+        if (bmOk(ev) && rest.includes(ev.id)) {
           bmNotes.set(ev.id, ev);
           putEvent(ev);
           schedule();
         }
       } });
+      for (const id of rest) {
+        const { hints, author } = bmTag(id);
+        if (!hints.length && !author) continue;
+        fetchRef({ id, hints, author }).then((ev) => {
+          if (alive && bmOk(ev) && !bmNotes.has(id)) {
+            bmNotes.set(id, ev);
+            schedule();
+          }
+        }).catch(() => {
+        });
+      }
     });
   }
   const off = [state.on("bookmarks", schedule), state.on("bookmarks", paintCount), onProfiles(() => list.isConnected && updateAuthors(list))];
