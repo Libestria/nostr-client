@@ -9383,7 +9383,7 @@ function quoteCard(ev, { bare = false } = {}) {
     { class: bare ? "quote-card quote-bare" : "quote-card", href: noteHref(ev.id) },
     bare ? null : authorBlockSmall(ev.pubkey, ev.created_at),
     medias.length ? el("span", { class: "quote-body" }, quoteThumb(medias[0], medias.length - 1), text2) : text2,
-    bare ? el("time", { class: "quote-time quote-age", datetime: new Date(ev.created_at * 1e3).toISOString() }, agoLabel(ev.created_at)) : null
+    bare ? el("time", { class: "quote-time quote-age", datetime: new Date(ev.created_at * 1e3).toISOString() }, icon("clock", 12), agoLabel(ev.created_at)) : null
   );
 }
 function quoteSlot(ref) {
@@ -9585,6 +9585,16 @@ function replyChain(ev, r, opts) {
     card.classList.add("link-prev");
     updateAuthors(box2);
   };
+  const placeholder = (title, text2, action) => {
+    const row = el(
+      "article",
+      { class: "note note-row link-next note-missing" },
+      el("div", { class: "note-head" }, el("div", { class: "author author-block" }, el("span", { class: "author-av" }, el("span", { class: "avatar avatar-note", "aria-hidden": "true" })), el("div", { class: "author-text" }, el("span", { class: "author-link" }, el("span", { class: "author-name" }, title))))),
+      el("div", { class: "note-content" }, el("div", { class: "note-body" }, text2, action ? el("p", {}, action) : null))
+    );
+    slot.replaceChildren(row);
+    card.classList.add("link-prev");
+  };
   const missing = () => {
     const text2 = el("p", {}, t("note.missing.text"));
     const retry = el("button", { type: "button", class: "btn btn-small missing-retry" }, t("note.missing.retry"));
@@ -9593,24 +9603,30 @@ function replyChain(ev, r, opts) {
       retry.textContent = t("note.missing.busy");
       fetchRef({ id: r.parentId, hints: parentHint(ev, r.parentId), author: r.parentAuthor, via: ev.id, replier: ev.pubkey, force: true }).then((parent) => {
         if (parent && parent.kind === 1 && !isMuted(parent)) return show(parent);
+        if (parent) return settle(parent);
         text2.textContent = t("note.missing.still");
         retry.disabled = false;
         retry.textContent = t("note.missing.retry");
       });
     });
-    const row = el(
-      "article",
-      { class: "note note-row link-next note-missing" },
-      el("div", { class: "note-head" }, el("div", { class: "author author-block" }, el("span", { class: "author-av" }, el("span", { class: "avatar avatar-note", "aria-hidden": "true" })), el("div", { class: "author-text" }, el("span", { class: "author-link" }, el("span", { class: "author-name" }, t("note.missing.title")))))),
-      el("div", { class: "note-content" }, el("div", { class: "note-body" }, text2, el("p", {}, retry)))
-    );
-    slot.replaceChildren(row);
-    card.classList.add("link-prev");
+    placeholder(t("note.missing.title"), text2, retry);
+  };
+  const settle = (parent) => {
+    if (parent.kind !== 1) {
+      const poll = parent.kind === 1068 || parent.kind === 6969;
+      return placeholder(t(poll ? "note.unsupported.poll" : "note.unsupported.title"), el("p", {}, t("note.unsupported.text")));
+    }
+    const reason2 = isMuted(parent);
+    if (reason2) {
+      const reveal = el("button", { type: "button", class: "btn btn-small missing-retry" }, t("mute.show"));
+      reveal.addEventListener("click", () => show(parent));
+      return placeholder(t(reason2 === "pubkey" ? "note.muted.account" : "note.muted.note"), el("p", {}, t(`mute.hidden.${reason2}`)), reveal);
+    }
+    show(parent);
   };
   fetchRef({ id: r.parentId, hints: parentHint(ev, r.parentId), author: r.parentAuthor, via: ev.id }).then((parent) => {
     if (!parent) return missing();
-    if (parent.kind !== 1 || isMuted(parent)) return;
-    show(parent);
+    settle(parent);
   });
   return box2;
 }
