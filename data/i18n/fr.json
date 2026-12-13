@@ -758,5 +758,6 @@
   "note.unsupported.title": "Note non affichable",
   "note.unsupported.text": "Ce contenu n'est pas pris en charge.",
   "note.muted.account": "Note d'un compte masqué",
-  "note.muted.note": "Note masquée"
+  "note.muted.note": "Note masquée",
+  "article.truncated": "Article tronqué"
 }

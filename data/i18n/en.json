@@ -758,5 +758,6 @@
   "note.unsupported.title": "Note can't be displayed",
   "note.unsupported.text": "This content is not supported.",
   "note.muted.account": "Note from a muted account",
-  "note.muted.note": "Muted note"
+  "note.muted.note": "Muted note",
+  "article.truncated": "Article truncated"
 }
