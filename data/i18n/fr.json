@@ -529,7 +529,7 @@
   "article.meta_other": "{date} · {n} minutes de lecture",
   "note.replyTo": "a répondu à",
   "note.quote.loading": "Chargement de la note citée…",
-  "time.now": "À l'instant",
+  "time.now": "à l'instant",
   "zap.cancel": "Annuler",
   "time.ago": "il y a {t}",
   "note.copyText": "Copier le texte de la note",
