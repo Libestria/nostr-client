@@ -4795,10 +4795,8 @@ __export(common_exports, {
   scrollTopNow: () => scrollTopNow,
   scroller: () => scroller,
   setStatus: () => setStatus,
-  shortAgo: () => shortAgo,
   shortNpub: () => shortNpub,
-  stateBlock: () => stateBlock,
-  timeAgo: () => timeAgo
+  stateBlock: () => stateBlock
 });
 function el(tag, attrs = {}, ...kids) {
   const node = document.createElement(tag);
@@ -4854,29 +4852,12 @@ function shortNpub(hex) {
   const n = npubEncode(hex);
   return `${n.slice(0, 12)}\u2026${n.slice(-4)}`;
 }
-function timeAgo(ts) {
-  const rtf = new Intl.RelativeTimeFormat(document.documentElement.lang || "fr", { numeric: "auto" });
-  const s = Math.max(0, Math.floor(Date.now() / 1e3) - ts);
-  if (s < 60) return rtf.format(-s, "second");
-  if (s < 3600) return rtf.format(-Math.floor(s / 60), "minute");
-  if (s < 86400) return rtf.format(-Math.floor(s / 3600), "hour");
-  return rtf.format(-Math.floor(s / 86400), "day");
-}
-function shortAgo(ts, lang2 = document.documentElement.lang || "fr") {
-  const s = Math.max(0, Math.floor(Date.now() / 1e3) - ts);
-  const day = lang2.startsWith("fr") ? "j" : "d", year = lang2.startsWith("fr") ? "a" : "y";
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  if (s < 31536e3) return `${Math.floor(s / 86400)}${day}`;
-  return `${Math.floor(s / 31536e3)}${year}`;
-}
 function clientName(ev) {
   const tag = ev.tags?.find((x) => x[0] === "client" && typeof x[1] === "string");
   const name = tag?.[1].replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
   return name || null;
 }
-function fullAgo(ts, lang2 = document.documentElement.lang || "fr", nowLabel = "\xC0 l'instant") {
+function fullAgo(ts, lang2 = document.documentElement.lang || "fr", nowLabel = "\xE0 l'instant") {
   const s = Math.max(0, Math.floor(Date.now() / 1e3) - ts);
   if (s < 5) return nowLabel;
   const [n, unit] = s < 60 ? [s, "second"] : s < 3600 ? [Math.floor(s / 60), "minute"] : s < 86400 ? [Math.floor(s / 3600), "hour"] : s < 2592e3 ? [Math.floor(s / 86400), "day"] : s < 31536e3 ? [Math.floor(s / 2592e3), "month"] : [Math.floor(s / 31536e3), "year"];
@@ -7317,14 +7298,14 @@ var init_statsdialog = __esm({
     linkRow = (from, at) => el(
       "li",
       { class: "sd-item sd-link sd-react" },
-      el("div", { class: "sd-who" }, authorLink(from), at ? el("span", { class: "sd-age" }, icon("clock", 12), timeAgo(at)) : null)
+      el("div", { class: "sd-who" }, authorLink(from), at ? el("span", { class: "sd-age" }, icon("clock", 12), agoLabel(at)) : null)
     );
     twoRow = (from, at, right, msg) => el(
       "li",
       { class: "sd-item sd-link sd-two" },
       authorLink(from),
       el("span", { class: "sd-right" }, right),
-      el("span", { class: "sd-age" }, at ? icon("clock", 12) : null, at ? timeAgo(at) : ""),
+      el("span", { class: "sd-age" }, at ? icon("clock", 12) : null, at ? agoLabel(at) : ""),
       msg ? el("p", { class: "sd-msg" }, msg) : el("span")
     );
     mineOf = null;
@@ -8032,7 +8013,7 @@ function openNoteMenu(ev, { via = null, opener = null, onHidden, onDeleted, auth
     stopAct = watchLastActivity(author, {
       onTs: (ts) => {
         actTs = ts;
-        actVal.textContent = timeAgo(ts);
+        actVal.textContent = agoLabel(ts);
         actVal.title = new Date(ts * 1e3).toLocaleString(document.documentElement.lang || "fr");
       },
       onDone: () => {
@@ -11190,7 +11171,7 @@ function renderProfile(main2, params) {
     const act = { ts: null, done: false, node: el("span", { class: "p-actv" }, "\u2026") };
     const paintAct = () => {
       if (act.ts) {
-        act.node.textContent = timeAgo(act.ts);
+        act.node.textContent = agoLabel(act.ts);
         act.node.title = new Date(act.ts * 1e3).toLocaleString(document.documentElement.lang || "fr");
       } else if (act.done) {
         act.node.textContent = t("profile.act.none");
@@ -13507,7 +13488,7 @@ function renderDms(main2, params) {
         { class: m.mine ? "dm-msg dm-mine" : "dm-msg" },
         readOnlyGroup && !m.mine ? el("strong", {}, nameOf3(m.from)) : null,
         el("p", {}, m.content),
-        el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, icon("clock", 12), timeAgo(m.created_at))
+        el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, icon("clock", 12), agoLabel(m.created_at))
       )));
       if (!msgs.length) list.replaceChildren(el("li", { class: "state" }, t("dm.empty")));
       markRead(conv);
@@ -13592,7 +13573,7 @@ function renderDms(main2, params) {
             el(
               "span",
               { class: "dm-body" },
-              el("span", { class: "dm-top" }, el("strong", {}, label(c.participants, me3)), el("time", { datetime: new Date(c.last.created_at * 1e3).toISOString() }, icon("clock", 12), timeAgo(c.last.created_at))),
+              el("span", { class: "dm-top" }, el("strong", {}, label(c.participants, me3)), el("time", { datetime: new Date(c.last.created_at * 1e3).toISOString() }, icon("clock", 12), agoLabel(c.last.created_at))),
               el("span", { class: "dm-preview" }, `${c.last.mine ? `${t("dm.me")} : ` : ""}${preview(c.last.content)}`)
             ),
             c.unread ? el("span", { class: "pill pill-inline", "aria-hidden": "true" }, c.unread > 99 ? "99+" : String(c.unread)) : null
@@ -13614,7 +13595,7 @@ function renderDms(main2, params) {
         "li",
         { class: "card dm-item" },
         el("a", { href: `#/messages/legacy/${npubEncode(pk)}` }, el("strong", {}, nameOf3(pk)), el("span", { class: "badge" }, String(msgs.length))),
-        el("time", { datetime: new Date(msgs.at(-1).created_at * 1e3).toISOString() }, icon("clock", 12), timeAgo(msgs.at(-1).created_at))
+        el("time", { datetime: new Date(msgs.at(-1).created_at * 1e3).toISOString() }, icon("clock", 12), agoLabel(msgs.at(-1).created_at))
       )) : [el("li", {}, t("dm.legacy.none"))]);
     });
     legacyBox.append(el("p", {}, legacyBtn), legacyList);
@@ -13644,7 +13625,7 @@ function renderDms(main2, params) {
             "li",
             { class: m.mine ? "dm-msg dm-mine" : "dm-msg" },
             el("p", {}, m.content),
-            el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, icon("clock", 12), timeAgo(m.created_at))
+            el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, icon("clock", 12), agoLabel(m.created_at))
           ))),
           failed ? el("p", { class: "status warn" }, t("dm.legacy.failed", { n: failed })) : null
         );
