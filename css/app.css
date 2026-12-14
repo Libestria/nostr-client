@@ -122,6 +122,9 @@ html[data-kbd] :focus-visible { outline: 1.5px solid rgb(127 127 127 / .75); out
   width: 1.1rem; height: 1.1rem; border: 2px solid var(--line); border-top-color: var(--accent);
   border-radius: 50%; animation: spin .8s linear infinite; flex: none;
 }
+.login-wait { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
+.login-wait[hidden] { display: none; }
+.login-wait p { margin: 0; }
 .loading-screen { display: flex; align-items: center; justify-content: center; min-height: 55vh; }
 .spinner-lg { width: 2rem; height: 2rem; border-width: 3px; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -726,7 +729,8 @@ html[data-kbd] .searchbox:focus-within { outline-width: 1.5px; }
 .nc-link.nc-center { text-align: center; }
 .nc-qr:empty { display: none; }
 .nc-qr .qr { margin: 0 auto; width: min(100%, 12rem); }
-.nc-wait { text-align: center; color: var(--accent); }
+.nc-wait { justify-content: center; color: var(--accent); }
+.nc-wait p { color: inherit; }
 
 /* Menu latéral : case « Rester connecté » au-dessus de Déconnexion */
 .drawer-keep { display: flex; align-items: center; gap: .9rem; min-height: var(--tap-lg); padding: 0 .75rem; font-size: .95rem; cursor: pointer; }
