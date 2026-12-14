@@ -298,7 +298,6 @@ input[type="text"] {
 
 /* Sourdine */
 .mute { display: grid; gap: .5rem; margin-top: 1.5rem; }
-.mute-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .note-muted { opacity: .8; }
 
 /* Notifications */
@@ -1493,4 +1492,6 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 /* Liste de sourdine : lignes des comptes comme dans les listes Abonnements / Abonnés (pleine largeur), autres éléments avec la marge latérale des fenêtres */
 .settings-win .settings-body:has(> .mute) { padding-inline: 0; }
 .settings-win .mute > :not(.sheet-people) { padding-inline: var(--sheet-side); }
-.settings-win .settings-body:has(> .mute-accounts > .sheet-people:first-child) { padding-top: 0; padding-bottom: 0; margin-bottom: 0; }
+.settings-win .settings-body:has(> .mute > .sheet-people) { padding-bottom: 0; margin-bottom: 0; }
+.settings-win .mute-label { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.settings-win .mute > .hint:first-child { padding-bottom: 11px; }
