@@ -95,7 +95,6 @@
   "settings.account": "Account",
   "settings.account.none": "No account signed in.",
   "lists.loading": "Connecting…",
-  "lists.loadingProgress": "Connecting…",
   "lists.progress": "{done}/{total} relays queried",
   "lists.checking": "Updating…",
   "lists.empty": "No relay list found for this account on the bootstrap relays.",

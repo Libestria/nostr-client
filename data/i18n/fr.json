@@ -95,7 +95,6 @@
   "settings.account": "Compte",
   "settings.account.none": "Aucun compte connecté.",
   "lists.loading": "Connexion…",
-  "lists.loadingProgress": "Connexion…",
   "lists.progress": "{done}/{total} relais interrogés",
   "lists.checking": "Mise à jour…",
   "lists.empty": "Aucune liste de relais trouvée pour ce compte sur les relais d'amorçage.",
