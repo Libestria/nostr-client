@@ -9945,22 +9945,36 @@ async function planFor(authors, { mine = [] } = {}) {
   }));
   if (missing.length) {
     const best = /* @__PURE__ */ new Map();
-    const chunks = chunkAuthors(missing.slice(0, MAX_FETCH), FETCH_CHUNK);
     const subs = [];
-    const timeout = new Promise((resolve) => setTimeout(resolve, FETCH_TIMEOUT_MS));
-    await Promise.race([timeout, Promise.all(chunks.map((authorsChunk) => new Promise((resolve) => {
+    let allIn = null;
+    const covered = new Promise((resolve) => {
+      allIn = resolve;
+    });
+    const take2 = async (ev, viaIndex) => {
+      if (ev.kind !== 10002 || !missing.includes(ev.pubkey)) return;
+      const cur = best.get(ev.pubkey);
+      if (cur && cur.created_at >= ev.created_at) return;
+      if (viaIndex && !await verifyEvent(ev).catch(() => false)) return;
+      best.set(ev.pubkey, ev);
+      if (best.size >= missing.length) allIn();
+    };
+    const fromIndex = indexLookup.lookupEvents(chunkAuthors(missing.slice(0, MAX_FETCH), FETCH_CHUNK).map((c) => ({ kinds: [10002], authors: c, limit: c.length * 2 }))).then((evs) => Promise.all(evs.map((ev) => take2(ev, true)))).catch(() => {
+    });
+    const fromPool = Promise.all(chunkAuthors(missing.slice(0, MAX_FETCH), FETCH_CHUNK).map((authorsChunk) => new Promise((resolve) => {
       subs.push(pool.subscribe([{ kinds: [10002], authors: authorsChunk, limit: authorsChunk.length * 2 }], {
         closeOnEose: true,
         maxEvents: 600,
         oneose: resolve,
-        onevent: (ev) => {
-          const cur = best.get(ev.pubkey);
-          if (!cur || ev.created_at > cur.created_at) best.set(ev.pubkey, ev);
-        }
+        onevent: (ev) => take2(ev, false)
       }));
-    })))]);
+    })));
+    const timeout = new Promise((resolve) => setTimeout(resolve, FETCH_TIMEOUT_MS));
+    await Promise.race([timeout, covered, Promise.all([fromIndex, fromPool])]);
     subs.forEach((sub5) => sub5.close());
-    for (const [pk, ev] of best) writes.set(pk, writeRelaysOf(ev));
+    for (const [pk, ev] of best) {
+      writes.set(pk, writeRelaysOf(ev));
+      putEvent(ev);
+    }
   }
   return planOutbox(authors, writes, { mine });
 }
@@ -10160,6 +10174,10 @@ function renderFeed(main2, params = []) {
   let contacts = null, followCount = 0, contactsDone = false, contactsSub = null;
   let ready = false, mark = Infinity, lastPoll = 0;
   let shownLimit = CHUNK, eligible = 0, gate = false, gateTimer = null;
+  let firstPending = 0, planDone = false;
+  const tryOpen = () => {
+    if (planDone && firstPending <= 0) openGate();
+  };
   const holder = el("div");
   const list = el("div", { class: "notes" });
   const reload = el("button", { type: "button", class: "btn", "data-refresh": "", hidden: true }, t("feed.refresh"));
@@ -10406,8 +10424,11 @@ function renderFeed(main2, params = []) {
   function fetchPage(first2, only = null) {
     reload.disabled = more.disabled = true;
     if (first2) auto.reset();
+    if (first2 && following) firstPending++;
     const done3 = () => {
-      openGate();
+      if (first2 && following) firstPending--;
+      if (following) tryOpen();
+      else openGate();
       if (!got) setHolder("empty", tagMode ? "feed.tag.empty" : relayMode ? "feed.relay.empty" : following ? "feed.followingEmpty" : "feed.empty");
       reload.disabled = more.disabled = false;
       if (got) ready = true;
@@ -10487,6 +10508,8 @@ function renderFeed(main2, params = []) {
         mineUrls = new Set(mine);
         for (const url of mine) chunkAuthors(authors).forEach((c) => groups.push({ url, authors: new Set(c) }));
         cursor = groups.map(() => null);
+        firstPending = 0;
+        planDone = false;
         fetchPage(true);
         const my = ++planToken;
         planFor(authors, { mine }).then((plan) => {
@@ -10501,7 +10524,13 @@ function renderFeed(main2, params = []) {
             });
           }
           if (added.length) fetchPage(true, added);
+          planDone = true;
+          tryOpen();
         }).catch(() => {
+          if (my === planToken) {
+            planDone = true;
+            tryOpen();
+          }
         });
       };
       getReplaceable(3, me3).then((ev) => ev && apply3(ev));
