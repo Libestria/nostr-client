@@ -786,6 +786,7 @@ var init_pool = __esm({
       _wants(relay, sub5) {
         if (sub5.relayFilters) return sub5.relayFilters.has(relay.url);
         if (sub5.scope === "dm") return relay.dm;
+        if (sub5.scope === "write") return relay.write && relay.scope === "account";
         return relay.read && relay.scope === "account";
       }
       _sync(relay) {
@@ -800,7 +801,7 @@ var init_pool = __esm({
           }
         }
       }
-      // scope : 'general' (relais de lecture du compte) | 'dm' (relais de messagerie).
+      // scope : 'general' (relais de lecture du compte) | 'write' (relais d'écriture : listes personnelles) | 'dm' (relais de messagerie).
       // relayFilters : Map(url → filtres) pour le modèle outbox ; seuls ces relais reçoivent la demande.
       subscribe(filters, { closeOnEose = false, onevent, oneose, maxEvents, scope = "general", relayFilters = null } = {}) {
         const clean3 = (arr) => (Array.isArray(arr) ? arr : [arr]).slice(0, 10).map((f) => ({
@@ -1511,7 +1512,11 @@ __export(lookup_exports, {
   lookupCount: () => lookupCount,
   lookupEvents: () => lookupEvents,
   lookupLatest: () => lookupLatest,
-  lookupProfiles: () => lookupProfiles
+  lookupLatestIdx: () => lookupLatestIdx,
+  lookupProfiles: () => lookupProfiles,
+  indexLookup: () => indexLookup,
+  indexRelay: () => indexRelay,
+  isIndexKind: () => isIndexKind
 });
 function runRelay(url, tasks, { WS, connectTimeout, fetchTimeout, maxEvents }) {
   return new Promise((resolve) => {
@@ -1576,6 +1581,17 @@ function runRelay(url, tasks, { WS, connectTimeout, fetchTimeout, maxEvents }) {
     ws.onclose = finish2;
   });
 }
+function indexRelay() {
+  return "wss://purplepag.es";
+}
+function isIndexKind(kind2) {
+  return [0, 3, 1e4, 10002, 10003, 10007, 10050, 10063].includes(kind2);
+}
+async function lookupLatestIdx(kind2, pubkey) {
+  if (!isIndexKind(kind2)) return lookupLatest(kind2, pubkey);
+  const both = await Promise.all([indexLookup.lookupLatest(kind2, pubkey).catch(() => null), lookupLatest(kind2, pubkey).catch(() => null)]);
+  return both.filter(Boolean).sort((a, b) => b.created_at - a.created_at || (a.id < b.id ? -1 : 1))[0] ?? null;
+}
 function createLookup(opts = {}) {
   const o = { ...DEFAULTS2, ...opts };
   const bootList = o.boot ?? (() => Promise.resolve().then(() => (init_account(), account_exports)).then((m) => m.bootRelays()));
@@ -1586,7 +1602,7 @@ function createLookup(opts = {}) {
   async function flush4(tasks) {
     let urls = [];
     try {
-      urls = [...new Set((await bootList()).map(normalizeRelayUrl).filter(Boolean))];
+      urls = [...new Set((await bootList()).map(normalizeRelayUrl).filter(Boolean))].filter((u) => o.boot || u !== indexRelay());
     } catch {
     }
     let next = 0;
@@ -1647,13 +1663,14 @@ function createLookup(opts = {}) {
   }
   return { lookupEvents: lookupEvents2, lookupCount: lookupCount2, lookupLatest: lookupLatest2, lookupProfiles: lookupProfiles2 };
 }
-var DEFAULTS2, lookupEvents, lookupCount, lookupLatest, lookupProfiles;
+var DEFAULTS2, lookupEvents, lookupCount, lookupLatest, lookupProfiles, indexLookup;
 var init_lookup = __esm({
   "js/relays/lookup.js"() {
     init_events();
     init_relayurl();
     DEFAULTS2 = { windowMs: 120, concurrency: 16, connectTimeout: 6e3, fetchTimeout: 6e3, maxEvents: 400, ttl: 12e4 };
     ({ lookupEvents, lookupCount, lookupLatest, lookupProfiles } = createLookup());
+    indexLookup = createLookup({ boot: () => Promise.resolve([indexRelay()]) });
   }
 });
 
@@ -1715,6 +1732,13 @@ async function flush() {
   await Promise.all(list.map((pk) => getReplaceable(0, pk).then((ev) => ev && acceptProfileEvent(ev))));
   for (let i = 0; i < list.length; i += 50) {
     const authors = list.slice(i, i + 50);
+    indexLookup.lookupProfiles(authors).then((evs) => {
+      for (const ev of evs) {
+        acceptProfileEvent(ev);
+        putEvent(ev);
+      }
+    }).catch(() => {
+    });
     pool.subscribe([{ kinds: [0], authors, limit: authors.length * 2 }], { closeOnEose: true, onevent: acceptProfileEvent, maxEvents: 300, oneose: () => {
       bootFallback(authors);
       retryMissing(authors);
@@ -1953,7 +1977,7 @@ function applyListEvent(event, { cache: cache2 = { put: putEvent }, apply: apply
   cache2.put(event);
   if (event.kind === 10002 || event.kind === 10050) applyRelays(poolRelays(lists), apply3);
 }
-async function listTargets(key, event, previous, { boot: boot2 = bootRelays } = {}) {
+async function listTargets(key, event, previous, { boot: boot2 = async () => [indexRelay()] } = {}) {
   let boots = [];
   try {
     boots = await boot2();
@@ -5411,6 +5435,12 @@ async function authorWriteRelays(pubkey) {
         resolve(best);
       };
       const timer4 = setTimeout(finish2, ELSE_LIST_MS);
+      indexLookup.lookupLatest(10002, pubkey).then((e) => {
+        if (!e) return;
+        if (!best || e.created_at > best.created_at) best = e;
+        finish2();
+      }).catch(() => {
+      });
       sub5 = pool.subscribe([{ kinds: [10002], authors: [pubkey], limit: 2 }], { closeOnEose: true, oneose: finish2, onevent: (e) => {
         if (e.kind === 10002 && e.pubkey === pubkey && (!best || e.created_at > best.created_at)) best = e;
       } });
@@ -5580,21 +5610,13 @@ async function publishEvent(template, opts) {
   }
   return republishEvent(signed, opts);
 }
-async function republishEvent(signed, { alsoBoot = false, noQueue = false } = {}) {
+async function republishEvent(signed, { noQueue = false } = {}) {
   if (!noQueue && typeof navigator !== "undefined" && navigator.onLine === false) {
     enqueue(signed);
     return { event: signed, results: [], ok: 0, total: 0, queued: true };
   }
   const results = await pool.publish(signed);
-  if (alsoBoot) {
-    let boots = [];
-    try {
-      boots = await bootRelays();
-    } catch {
-    }
-    const known = new Set(results.map((r) => r.url));
-    results.push(...await publishToMany(boots.filter((u) => !known.has(u)), signed));
-  }
+  if (isIndexKind(signed.kind) && !results.some((r) => r.url === indexRelay())) results.push(...await publishToMany([indexRelay()], signed));
   const res = summarize(signed, results);
   if (res.ok) {
     putEvent(signed);
@@ -7106,13 +7128,14 @@ async function loadBookmarks(pubkey) {
   if (cached) apply(cached);
   const found = [];
   sub = pool.subscribe([{ kinds: [10003], authors: [pubkey], limit: 5 }], {
+    scope: "write",
     closeOnEose: true,
     onevent: (ev) => {
       if (ev.kind === 10003 && ev.pubkey === pubkey) found.push(ev);
     },
     oneose: async () => {
       try {
-        const b = await lookupLatest(10003, pubkey);
+        const b = await lookupLatestIdx(10003, pubkey);
         if (b) found.push(b);
       } catch {
       }
@@ -7129,7 +7152,7 @@ async function setBookmark(id, on) {
   if (!getSigner()) throw new Error("NO_SIGNER");
   if (!state.get("bookmarks").loaded) throw new Error("NOT_LOADED");
   const tpl = bookmarksTemplate(state.get("bookmarks").event, { type: on ? "add" : "remove", id });
-  const res = await publishEvent(tpl, { alsoBoot: true });
+  const res = await publishEvent(tpl);
   if (res.ok) apply(res.event);
   return res;
 }
@@ -7345,6 +7368,7 @@ function loadReplaceable(kind2, pubkey, onChange, onDone) {
   };
   getReplaceable(kind2, pubkey).then(take2);
   const sub5 = pool.subscribe([{ kinds: [kind2], authors: [pubkey], limit: 1 }], {
+    scope: state.get("session")?.pubkey === pubkey ? "write" : "general",
     closeOnEose: true,
     onevent: take2,
     oneose: () => {
@@ -7353,7 +7377,7 @@ function loadReplaceable(kind2, pubkey, onChange, onDone) {
       settle();
     }
   });
-  lookupLatest(kind2, pubkey).then((ev) => {
+  lookupLatestIdx(kind2, pubkey).then((ev) => {
     if (ev) {
       take2(ev);
       putEvent(ev);
@@ -7390,13 +7414,14 @@ async function loadMute(pubkey) {
   if (cached) apply2(cached);
   const found = [];
   sub2 = pool.subscribe([{ kinds: [1e4], authors: [pubkey], limit: 5 }], {
+    scope: "write",
     closeOnEose: true,
     onevent: (ev) => {
       if (ev.kind === 1e4 && ev.pubkey === pubkey) found.push(ev);
     },
     oneose: async () => {
       try {
-        const b = await lookupLatest(1e4, pubkey);
+        const b = await lookupLatestIdx(1e4, pubkey);
         if (b) found.push(b);
       } catch {
       }
@@ -7412,7 +7437,7 @@ async function loadMute(pubkey) {
 async function editMute(ops) {
   if (!getSigner()) throw new Error("NO_SIGNER");
   const tpl = muteTemplate(state.get("mute").event, ops);
-  const res = await publishEvent(tpl, { alsoBoot: true });
+  const res = await publishEvent(tpl);
   if (res.ok) apply2(res.event);
   return res;
 }
@@ -10480,7 +10505,7 @@ function renderFeed(main2, params = []) {
         oneose: async () => {
           if (contacts) return;
           try {
-            const b = await lookupLatest(3, me3);
+            const b = await lookupLatestIdx(3, me3);
             if (b) apply3(b);
           } catch {
           }
@@ -10644,8 +10669,8 @@ function profileEditor(pubkey, { onSaved } = {}) {
       save.disabled = true;
       out.replaceChildren(t("lists.publishing"));
       try {
-        const res = await publishEvent(tpl, { alsoBoot: true });
-        showResult(out, res, () => republishEvent(res.event, { alsoBoot: true }));
+        const res = await publishEvent(tpl);
+        showResult(out, res, () => republishEvent(res.event));
         if (res.ok) {
           current2 = res.event;
           acceptProfileEvent(res.event);
@@ -10672,7 +10697,7 @@ function profileEditor(pubkey, { onSaved } = {}) {
       ready = true;
       const open3 = pool.status().filter((r) => r.state === "open").length;
       try {
-        const b = await lookupLatest(0, pubkey);
+        const b = await lookupLatestIdx(0, pubkey);
         if (b && (!current2 || b.created_at > current2.created_at)) current2 = b;
       } catch {
       }
@@ -12311,7 +12336,7 @@ function mediaServersSection() {
     say("", t("lists.publishing"));
     publishBtn.disabled = true;
     try {
-      const res = await publishEvent(serverListTemplate(mediaServers(state.get("settings"))), { alsoBoot: true });
+      const res = await publishEvent(serverListTemplate(mediaServers(state.get("settings"))));
       if (res.queued) say("", t("compose.queued"));
       else say(publishKind(res), t(res.ok ? "lists.published" : "lists.publish.failed", { ok: res.ok, total: res.total }));
     } catch (e) {
@@ -12612,8 +12637,11 @@ function buildSection(id) {
     return { node: l.intro, stop: l.stop, subs: l.subs };
   }
   if (id === "mute") {
-    const m = muteList();
-    const subs = ["accounts", "threads", "words", "hashtags"].map((k) => ({ id: k, label: t(`mute.${k}`, { n: { accounts: m.pubkeys, words: m.words, hashtags: m.hashtags, threads: m.events }[k].length }), build: () => muteSection(k) }));
+    const labelOf = (k) => {
+      const c = muteList();
+      return t(`mute.${k}`, { n: { accounts: c.pubkeys, words: c.words, hashtags: c.hashtags, threads: c.events }[k].length });
+    };
+    const subs = ["accounts", "threads", "words", "hashtags"].map((k) => ({ id: k, label: labelOf(k), labelOf: () => labelOf(k), build: () => muteSection(k) }));
     return { node: el("p", { class: "hint" }, t("mute.hint")), subs };
   }
   if (id === "media") return { node: mediaServersSection() };
@@ -12680,9 +12708,27 @@ function openSettings(path = [], opener = null) {
     const openSub = (sub5, b, direct2 = false) => {
       const r = sub5.build();
       if (r.stop) stops.push(r.stop);
-      pushPage(dlg, { title: sub5.label, body: wrap2(r.node), opener: b, instant: direct2, noBack: direct2 });
+      const pg = pushPage(dlg, { title: sub5.label, body: wrap2(r.node), opener: b, instant: direct2, noBack: direct2 });
+      if (sub5.labelOf) opened.set(sub5, pg.page);
     };
+    const opened = /* @__PURE__ */ new Map();
     const rows2 = built.subs.map((sub5) => subMenuRow(null, sub5.label, (b) => openSub(sub5, b)));
+    if (built.subs.some((x) => x.labelOf)) {
+      stops.push(state.on("mute", () => {
+        built.subs.forEach((sub5, i) => {
+          if (!sub5.labelOf) return;
+          const txt = sub5.labelOf();
+          const span = rows2[i].querySelector(":scope > span:not(.nm-chev)");
+          if (span && span.textContent !== txt) span.textContent = txt;
+          const pg = opened.get(sub5);
+          const h = pg?.querySelector(".sheet-subhead > h2");
+          if (h && h.textContent !== txt) {
+            h.textContent = txt;
+            pg.setAttribute("aria-label", txt);
+          }
+        });
+      }));
+    }
     pushPage(dlg, { title, body: [wrap2(built.node), menu(rows2)], opener: from, instant, noBack: !from });
     const direct = subId && built.subs.find((x) => x.id === subId);
     if (direct) openSub(direct, null, true);
@@ -13300,6 +13346,13 @@ function initDms() {
 }
 async function dmRelaysOf(pubkey) {
   let ev = await getReplaceable(10050, pubkey);
+  if (!ev) {
+    try {
+      ev = await indexLookup.lookupLatest(10050, pubkey);
+      if (ev) putEvent(ev);
+    } catch {
+    }
+  }
   if (!ev) {
     try {
       const found = await discoverAccount(pubkey, { boot: await bootRelays() });
