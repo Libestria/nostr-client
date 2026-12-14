@@ -9958,7 +9958,11 @@ async function planFor(authors, { mine = [] } = {}) {
       best.set(ev.pubkey, ev);
       if (best.size >= missing.length) allIn();
     };
-    const fromIndex = indexLookup.lookupEvents(chunkAuthors(missing.slice(0, MAX_FETCH), FETCH_CHUNK).map((c) => ({ kinds: [10002], authors: c, limit: c.length * 2 }))).then((evs) => Promise.all(evs.map((ev) => take2(ev, true)))).catch(() => {
+    let indexOk = false;
+    const fromIndex = indexLookup.lookupEvents(chunkAuthors(missing.slice(0, MAX_FETCH), FETCH_CHUNK).map((c) => ({ kinds: [10002], authors: c, limit: c.length * 2 }))).then(async (evs) => {
+      await Promise.all(evs.map((ev) => take2(ev, true)));
+      indexOk = true;
+    }).catch(() => {
     });
     const fromPool = Promise.all(chunkAuthors(missing.slice(0, MAX_FETCH), FETCH_CHUNK).map((authorsChunk) => new Promise((resolve) => {
       subs.push(pool.subscribe([{ kinds: [10002], authors: authorsChunk, limit: authorsChunk.length * 2 }], {
@@ -9968,8 +9972,9 @@ async function planFor(authors, { mine = [] } = {}) {
         onevent: (ev) => take2(ev, false)
       }));
     })));
-    const timeout = new Promise((resolve) => setTimeout(resolve, FETCH_TIMEOUT_MS));
-    await Promise.race([timeout, covered, Promise.all([fromIndex, fromPool])]);
+    const wait2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    await Promise.race([covered, fromIndex, wait2(2500)]);
+    if (!indexOk && best.size < missing.length) await Promise.race([covered, fromPool, wait2(1500)]);
     subs.forEach((sub5) => sub5.close());
     for (const [pk, ev] of best) {
       writes.set(pk, writeRelaysOf(ev));
@@ -10174,7 +10179,14 @@ function renderFeed(main2, params = []) {
   let contacts = null, followCount = 0, contactsDone = false, contactsSub = null;
   let ready = false, mark = Infinity, lastPoll = 0;
   let shownLimit = CHUNK, eligible = 0, gate = false, gateTimer = null;
-  let firstPending = 0, planDone = false;
+  let firstPending = 0, planDone = false, netGot = false, gateExtended = false;
+  const gateCap = () => {
+    if (netGot || gateExtended || typeof navigator !== "undefined" && navigator.onLine === false) openGate();
+    else {
+      gateExtended = true;
+      gateTimer = setTimeout(openGate, GATE_MS);
+    }
+  };
   const tryOpen = () => {
     if (planDone && firstPending <= 0) openGate();
   };
@@ -10327,6 +10339,7 @@ function renderFeed(main2, params = []) {
         if (g.url === relay && g.authors.has(ev.pubkey)) cursor[i] = cursor[i] == null ? ev.created_at : Math.min(cursor[i], ev.created_at);
       });
     }
+    if (relay) netGot = true;
     if (notes.has(ev.id)) return;
     if (ev.kind === ARTICLE_KIND) {
       const key = addressKey(ev), old = articles.get(key);
@@ -10350,6 +10363,7 @@ function renderFeed(main2, params = []) {
       if (g.url === relay && g.authors.has(ev.pubkey)) cursor[i] = cursor[i] == null ? ev.created_at : Math.min(cursor[i], ev.created_at);
     });
     reposts.set(ev.id, null);
+    if (relay) netGot = true;
     const ok = await verifyEvent(inner).catch(() => false);
     if (!alive) return;
     if (!ok) {
@@ -10474,7 +10488,7 @@ function renderFeed(main2, params = []) {
     if (pre.waiting) scheduleDraw();
   });
   function startFeed() {
-    gateTimer = setTimeout(openGate, gateDelay());
+    gateTimer = setTimeout(gateCap, gateDelay());
     if (!following) {
       setHolder("loading", "state.loading");
       if (!relayMode && !tagMode) latest({ kinds: [1, 6, ARTICLE_KIND], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));
