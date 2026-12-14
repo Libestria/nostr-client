@@ -4831,6 +4831,12 @@ function el(tag, attrs = {}, ...kids) {
   node.append(...kids.flat().filter((c) => c != null).map((c) => c instanceof Node ? c : document.createTextNode(String(c))));
   return node;
 }
+function loadingScreen(label2 = "state.loading", vars) {
+  return el("div", { class: "loading-screen" }, el("span", { class: "spinner spinner-lg", role: "progressbar", "aria-label": t(label2, vars) }));
+}
+function screenBlock(kind2, key, vars) {
+  return kind2 === "loading" ? loadingScreen(key, vars) : stateBlock(kind2, key, vars);
+}
 function stateBlock(kind2, key, vars) {
   const children = [];
   if (kind2 === "loading") children.push(el("span", { class: "spinner", "aria-hidden": "true" }));
@@ -10201,7 +10207,7 @@ function renderFeed(main2, params = []) {
     const targets3 = tagMode ? tagUrls2 : relayUrl ? [relayUrl] : null;
     return pool.subscribe([f], { closeOnEose: true, ...targets3 ? { relayFilters: new Map(targets3.map((u) => [u, [f]])) } : {}, ...handlers });
   };
-  const setHolder = (kind2, key) => holder.replaceChildren(...kind2 ? [stateBlock(kind2, key)] : []);
+  const setHolder = (kind2, key) => holder.replaceChildren(...kind2 ? [screenBlock(kind2, key)] : []);
   const cards = /* @__PURE__ */ new Map();
   const scheduleDraw = () => {
     drawTimer ||= setTimeout(draw, 150);
@@ -10447,7 +10453,7 @@ function renderFeed(main2, params = []) {
     if (pre.waiting) scheduleDraw();
   });
   function startFeed() {
-    gateTimer = setTimeout(openGate, GATE_MS);
+    gateTimer = setTimeout(openGate, gateDelay());
     if (!following) {
       setHolder("loading", "state.loading");
       if (!relayMode && !tagMode) latest({ kinds: [1, 6, ARTICLE_KIND], limit: PAGE }).then((evs) => evs.forEach((ev) => add(ev)));
@@ -10542,6 +10548,9 @@ function renderFeed(main2, params = []) {
     contactsSub?.close();
   };
 }
+function gateDelay() {
+  return typeof navigator !== "undefined" && navigator.onLine === false ? 300 : GATE_MS;
+}
 var PAGE, CHUNK, SLICE, LOW_BUFFER, GATE_MS, MAX_SHOWN2, POLL_MS, PAGE_RELAYS, NEW_CAP, MAX_AUTHORS, FEEDS;
 var init_feed = __esm({
   "js/ui/feed.js"() {
@@ -10571,7 +10580,7 @@ var init_feed = __esm({
     CHUNK = 20;
     SLICE = 5;
     LOW_BUFFER = 40;
-    GATE_MS = 3e3;
+    GATE_MS = 6e3;
     MAX_SHOWN2 = 300;
     POLL_MS = 3e4;
     PAGE_RELAYS = 8;
@@ -11422,7 +11431,7 @@ function renderProfile(main2, params) {
         let oldest = Infinity, drawTimer = null, live2 = true, got = false;
         let shownLimit = CHUNK, eligible = 0, gate = false, gateTimer = null;
         const list = el("div", { class: "notes" });
-        const holder = el("div", {}, stateBlock("loading", "state.loading"));
+        const holder = el("div", {}, loadingScreen());
         const more = el("button", { type: "button", class: "btn" }, t("feed.more"));
         more.hidden = true;
         const auto = autoLoad(more, { load: () => loadMore(), count: () => notes2.size + reposts.size, margin: saveData() ? 0 : 1500 });
@@ -11538,7 +11547,7 @@ function renderProfile(main2, params) {
         };
         more.addEventListener("click", loadMore);
         latest({ kinds: [1, ARTICLE_KIND], limit: 300 }).then((evs) => evs.filter((e) => e.pubkey === pubkey).slice(0, PAGE2).forEach(add));
-        gateTimer = setTimeout(openGate, GATE_MS);
+        gateTimer = setTimeout(openGate, gateDelay());
         page(true);
         return { node: el("div", {}, holder, list, auto.sentinel, auto.endNote, more), stop: () => {
           live2 = false;
@@ -11631,7 +11640,7 @@ function renderThread(main2, params) {
   const rows = /* @__PURE__ */ new Map();
   const status = el("p", { class: "status", role: "status", "data-inline": "" });
   main2.replaceChildren(title, ...backNodes("#/feed"), holder, tree, status);
-  holder.replaceChildren(stateBlock("loading", "state.loading"));
+  holder.replaceChildren(loadingScreen());
   const schedule = () => {
     drawTimer ||= setTimeout(draw, 150);
   };
@@ -14216,7 +14225,7 @@ function renderBookmarks(main2) {
     }
   };
   paintCount();
-  holder.replaceChildren(stateBlock("loading", "state.loading"));
+  holder.replaceChildren(loadingScreen());
   const missingCards = /* @__PURE__ */ new Map();
   function missingCard(id) {
     let card = missingCards.get(id);
@@ -14260,7 +14269,7 @@ function renderBookmarks(main2) {
     const all = bookmarkIds().slice(0, SHOWN);
     const state_ = state.get("bookmarks");
     if (!all.length) {
-      holder.replaceChildren(stateBlock(state_.loaded ? "empty" : "loading", state_.loaded ? "bookmarks.empty" : "state.loading"));
+      holder.replaceChildren(screenBlock(state_.loaded ? "empty" : "loading", state_.loaded ? "bookmarks.empty" : "state.loading"));
       list.replaceChildren();
       return;
     }
@@ -14337,7 +14346,7 @@ function renderBookmarks(main2) {
     });
   }
   const off = [state.on("bookmarks", schedule), state.on("bookmarks", paintCount), onProfiles(() => list.isConnected && updateAuthors(list))];
-  gateTimer = setTimeout(openGate, GATE_MS);
+  gateTimer = setTimeout(openGate, gateDelay());
   prepareBookmarks().then(openGate);
   return () => {
     alive = false;
@@ -15211,7 +15220,7 @@ async function render(focus = false) {
   document.title = APP_TITLE;
   document.body.dataset.route = name;
   const gated = view && !OPEN_ROUTES.has(name) && state.get("lists").status !== "ready";
-  if (!gated) main.replaceChildren(stateBlock("loading", "state.loading"));
+  if (!gated) main.replaceChildren(loadingScreen());
   try {
     if (!view) main.replaceChildren(stateBlock("error", "state.notFound"));
     else {
