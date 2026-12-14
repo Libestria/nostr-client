@@ -122,6 +122,8 @@ html[data-kbd] :focus-visible { outline: 1.5px solid rgb(127 127 127 / .75); out
   width: 1.1rem; height: 1.1rem; border: 2px solid var(--line); border-top-color: var(--accent);
   border-radius: 50%; animation: spin .8s linear infinite; flex: none;
 }
+.loading-screen { display: flex; align-items: center; justify-content: center; min-height: 55vh; }
+.spinner-lg { width: 2rem; height: 2rem; border-width: 3px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Boutons (réservés aux prochains jalons) */
