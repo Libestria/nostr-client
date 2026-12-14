@@ -12893,14 +12893,21 @@ function extensionPage(setMsg, finish2) {
   });
   return el("div", { class: "login-page" }, el("p", { class: "hint" }, t("login.ext.hint")), btn2);
 }
+function waitingNote(key, shown = false, extra = "") {
+  const note = el("div", { class: `login-wait ${extra}`.trim(), "aria-live": "polite", "data-inline": "" }, el("span", { class: "spinner", "aria-hidden": "true" }), el("p", { class: "hint" }, t(key)));
+  note.hidden = !shown;
+  return note;
+}
 function bunkerSection(setMsg, finish2) {
   const input = el("input", { type: "text", id: "bunker", name: "bunker", placeholder: "bunker://\u2026", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": t("login.bunker.label"), "aria-describedby": "bunker-hint" });
   const go = el("button", { type: "submit", class: "btn btn-primary btn-end" }, t("login.bunker.button"));
+  const wait = waitingNote("login.bunker.waiting");
   const form = el("form", { class: "form" }, el(
     "div",
     { class: "field login-field" },
     el("p", { class: "hint", id: "bunker-hint" }, t("login.bunker.hint")),
-    el("div", { class: "row login-stack" }, input, go)
+    el("div", { class: "row login-stack" }, input, go),
+    wait
   ));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -12911,13 +12918,15 @@ function bunkerSection(setMsg, finish2) {
       return setMsg(t("login.nsec"), true);
     }
     go.disabled = true;
-    setMsg(t("login.bunker.waiting"));
+    setMsg("");
+    wait.hidden = false;
     try {
       const info = await connectBunker(value);
       input.value = "";
       setRemoteSession(info);
       finish2("nip46");
     } catch (err) {
+      wait.hidden = true;
       setMsg(t(errKey(err)), true);
       go.disabled = false;
     }
@@ -12972,7 +12981,7 @@ function nostrConnectSection(setMsg, finish2, win) {
         qrSlot,
         el("code", { class: "nc-link" }, mine.uri),
         el("div", { class: "nc-actions" }, cancel, copy3),
-        el("p", { class: "hint nc-wait", role: "status" }, t("login.nc.waiting")),
+        waitingNote("login.nc.waiting", true, "nc-wait"),
         msg
       );
       const { page, pop } = pushPage(win, { title: t("login.nc.title"), body, opener: gen2 });
@@ -13233,9 +13242,7 @@ function renderGate(main2, routeName) {
     main2.replaceChildren(title, stateBlock(st === "empty" ? "empty" : "error", st === "empty" ? "lists.empty" : "lists.error"), el("p", {}, retry));
     return void 0;
   }
-  const progress = el("p", { class: "status", role: "status" });
-  progress.textContent = t("lists.loading");
-  main2.replaceChildren(title, progress);
+  main2.replaceChildren(title, loadingScreen("lists.loading"));
   return void 0;
 }
 var init_gate = __esm({
@@ -15286,8 +15293,7 @@ async function render(focus = false) {
     if (st === "ready" && !gated) {
       const method = state.get("connectedNotice");
       state.set("connectedNotice", null);
-      toast(t("state.loading"), { kind: "info" });
-      setTimeout(() => toast(t(`login.connected.${method}`), { kind: "ok" }), 800);
+      toast(t(`login.connected.${method}`), { kind: "ok" });
     } else if (st === "error" || st === "empty") state.set("connectedNotice", null);
   }
   if (id === renderId) document.dispatchEvent(new Event("app:rendered"));
