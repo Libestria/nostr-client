@@ -12094,8 +12094,8 @@ var init_wallet2 = __esm({
 });
 
 // js/ui/mute.js
-function muteSection(only = null) {
-  const node = el("section", { class: only === "accounts" ? "mute mute-accounts" : "mute" });
+function muteSection(only) {
+  const node = el("section", { class: `mute mute-${only}` });
   const msg = el("p", { class: "status", role: "status" });
   const say = (text2, kind2 = "") => {
     msg.className = kind2 ? `status status-${kind2}` : "status";
@@ -12110,59 +12110,52 @@ function muteSection(only = null) {
       say(t(e.message === "NO_CHANGE" ? "mute.nochange" : e.message === "INVALID_VALUE" ? "mute.invalid" : "compose.err.generic"), e.message === "NO_CHANGE" ? "" : "error");
     }
   };
-  const row = (label2, remove) => {
-    const b = el("button", { type: "button", class: "btn-row" }, t("mute.remove"));
-    b.addEventListener("click", () => {
-      b.disabled = true;
-      remove();
-    });
-    return el("li", { class: "mute-item" }, el("span", {}, label2), " ", b);
+  const KINDS2 = {
+    accounts: { op: "pubkey", current: (m) => m.pubkeys, label: (pk) => authorLink(pk) },
+    threads: { op: "event", current: (m) => m.events, label: (id) => el("span", { class: "mute-label" }, `${id.slice(0, 12)}\u2026`) },
+    words: { op: "word", current: (m) => m.words, label: (w) => el("span", { class: "mute-label" }, w) },
+    hashtags: { op: "hashtag", current: (m) => m.hashtags, label: (h) => el("span", { class: "mute-label" }, `#${h}`) }
   };
-  const accountsShown = [];
+  const kind = KINDS2[only];
+  const shown = [];
+  const isTag = only === "hashtags";
   const draw = () => {
     const m = muteList();
-    m.pubkeys.forEach((pk) => {
-      if (!accountsShown.includes(pk)) accountsShown.push(pk);
+    kind.current(m).forEach((v) => {
+      if (!shown.includes(v)) shown.push(v);
     });
-    accountsShown.forEach(requestProfile);
-    const group = (key, items2, make) => [
-      ...only ? [] : [el("h3", {}, t(key, { n: items2.length }))],
-      items2.length ? el("ul", { class: key === "mute.accounts" ? "sheet-people" : "mute-list" }, ...items2.map(make)) : el("p", { class: "hint" }, t(key === "mute.accounts" ? "mute.none.accounts" : "mute.none"))
-    ];
-    const isTag = only === "hashtags";
-    const input = el("input", { type: "text", maxlength: 100, autocomplete: "off", autocapitalize: "off", "aria-label": t(isTag ? "mute.add.hashtag" : "mute.add.word"), value: isTag ? "#" : "" });
-    const add = el("button", { type: "submit", class: "btn btn-primary" }, t("mute.add"));
-    const form = el("form", { class: "form" }, el("label", {}, t(isTag ? "mute.add.hashtag" : "mute.add.word"), input), add);
-    if (isTag) {
-      input.addEventListener("input", () => {
-        const v = `#${input.value.replace(/#/g, "")}`;
-        if (v !== input.value) input.value = v;
+    if (only === "accounts") shown.forEach(requestProfile);
+    const rows = shown.map((v) => {
+      const masked = kind.current(muteList()).includes(v);
+      const b = el("button", { type: "button", class: masked ? "btn-row btn-row-fill" : "btn-row" }, t(masked ? "profile.unhide" : "profile.hide"));
+      if (only === "accounts") b.title = t(masked ? "mute.unmute" : "mute.account");
+      b.addEventListener("click", () => {
+        b.disabled = true;
+        run2([{ type: masked ? "remove" : "add", kind: kind.op, value: v }]);
       });
-    }
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const v = isTag ? input.value.replace(/#/g, "").trim() : input.value;
-      input.value = isTag ? "#" : "";
-      run2([{ type: "add", kind: isTag ? "hashtag" : "word", value: v }]);
+      return el("li", { class: "has-action" }, kind.label(v), b);
     });
-    const g = (k, items2, make) => !only || only === k ? group(`mute.${k}`, items2, make) : [];
-    node.replaceChildren(
-      ...only ? [] : [el("h2", {}, t("mute.title")), el("p", { class: "hint" }, t("mute.hint"))],
-      ...g("accounts", accountsShown, (pk) => {
-        const masked = muteList().pubkeys.includes(pk);
-        const b = el("button", { type: "button", class: masked ? "btn-row btn-row-fill" : "btn-row", title: t(masked ? "mute.unmute" : "mute.account") }, t(masked ? "profile.unhide" : "profile.hide"));
-        b.addEventListener("click", () => {
-          b.disabled = true;
-          run2([{ type: masked ? "remove" : "add", kind: "pubkey", value: pk }]);
+    const parts = [el("p", { class: "hint" }, t(`mute.desc.${only}`))];
+    if (getSigner() && (only === "words" || isTag)) {
+      const input = el("input", { type: "text", maxlength: 100, autocomplete: "off", autocapitalize: "off", "aria-label": t(isTag ? "mute.add.hashtag" : "mute.add.word"), value: isTag ? "#" : "" });
+      const add = el("button", { type: "submit", class: "btn btn-primary" }, t("mute.add"));
+      const form = el("form", { class: "form" }, el("label", {}, t(isTag ? "mute.add.hashtag" : "mute.add.word"), input), add);
+      if (isTag) {
+        input.addEventListener("input", () => {
+          const v = `#${input.value.replace(/#/g, "")}`;
+          if (v !== input.value) input.value = v;
         });
-        return el("li", { class: "has-action" }, authorLink(pk), b);
-      }),
-      ...g("threads", m.events, (id) => row(`${id.slice(0, 12)}\u2026`, () => run2([{ type: "remove", kind: "event", value: id }]))),
-      ...g("words", m.words, (w) => row(w, () => run2([{ type: "remove", kind: "word", value: w }]))),
-      ...g("hashtags", m.hashtags, (h) => row(`#${h}`, () => run2([{ type: "remove", kind: "hashtag", value: h }]))),
-      ...getSigner() && (!only || only === "words" || only === "hashtags") ? [form] : [],
-      msg
-    );
+      }
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const v = isTag ? input.value.replace(/#/g, "").trim() : input.value;
+        input.value = isTag ? "#" : "";
+        run2([{ type: "add", kind: kind.op, value: v }]);
+      });
+      parts.push(form);
+    }
+    parts.push(rows.length ? el("ul", { class: "sheet-people" }, ...rows) : el("p", { class: "hint" }, t(`mute.none.${only}`)), msg);
+    node.replaceChildren(...parts);
   };
   draw();
   const offMute = state.on("mute", () => {
