@@ -244,6 +244,7 @@
   "dm.status.syncing": "Syncing messages…",
   "dm.status.syncingN": "Syncing messages… {opened} of {received}",
   "dm.older": "Earlier messages",
+  "dm.proto04.hint": "Obsolete and less secure format: relays can see who writes to whom.",
   "dm.history.label": "Message history",
   "dm.history.hint": "Period fetched from relays.",
   "dm.history.1w": "1 week",

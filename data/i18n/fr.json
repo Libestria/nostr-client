@@ -244,6 +244,7 @@
   "dm.status.syncing": "Synchronisation des messages…",
   "dm.status.syncingN": "Synchronisation des messages… {opened} sur {received}",
   "dm.older": "Messages précédents",
+  "dm.proto04.hint": "Format obsolète et moins sûr : les relais voient qui écrit à qui.",
   "dm.history.label": "Historique des messages",
   "dm.history.hint": "Période récupérée sur les relais.",
   "dm.history.1w": "1 semaine",
