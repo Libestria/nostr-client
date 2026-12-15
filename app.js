@@ -13390,6 +13390,11 @@ async function drain(run2) {
     working = false;
   }
 }
+function dmCounts() {
+  const c = { r17: 0, s17: 0, r04: 0, s04: 0 };
+  for (const m of messages.values()) c[`${m.mine ? "s" : "r"}${m.proto === "04" ? "04" : "17"}`]++;
+  return c;
+}
 function dmHistory() {
   const v = state.get("settings")?.dmHistory;
   return Object.hasOwn(HISTORY_DAYS, v) ? v : DEFAULT_HISTORY;
@@ -13711,6 +13716,7 @@ function renderDms(main2, params) {
       "details",
       { class: "dm-diag" },
       el("summary", {}, t("dm.diag.title")),
+      el("p", {}, t("dm.diag.counts", dmCounts())),
       el("p", {}, t("dm.diag.stats", { received: d.received, opened: d.opened, skipped: d.skipped, pending: d.pending, eose: d.eose ? t("dm.diag.yes") : t("dm.diag.no") })),
       d.error ? el("p", {}, t("dm.diag.error", { code: d.error })) : null,
       el("ul", {}, ...(lines.length ? lines : [t("dm.diag.norelay")]).map((l) => el("li", {}, l)))
