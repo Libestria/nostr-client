@@ -276,6 +276,7 @@
   "dm.unread": "{n} unread",
   "dm.privacy": "Decrypted messages stay on this device and are erased when you log out.",
   "dm.diag.title": "Diagnostics",
+  "dm.diag.counts": "NIP-17: {r17} received, {s17} sent · NIP-04: {r04} received, {s04} sent",
   "dm.diag.stats": "Wraps received: {received} · decrypted: {opened} · skipped: {skipped} · waiting for signer: {pending} · end of stream: {eose}",
   "dm.diag.yes": "yes",
   "dm.diag.no": "no",

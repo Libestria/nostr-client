@@ -276,6 +276,7 @@
   "dm.unread": "{n} non lu(s)",
   "dm.privacy": "Les messages déchiffrés restent sur cet appareil et sont effacés à la déconnexion.",
   "dm.diag.title": "Diagnostic",
+  "dm.diag.counts": "NIP-17 : {r17} reçus, {s17} envoyés · NIP-04 : {r04} reçus, {s04} envoyés",
   "dm.diag.stats": "Enveloppes reçues : {received} · déchiffrées : {opened} · ignorées : {skipped} · en attente du signeur : {pending} · fin de réception : {eose}",
   "dm.diag.yes": "oui",
   "dm.diag.no": "non",
