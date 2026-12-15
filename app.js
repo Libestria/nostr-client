@@ -13249,17 +13249,42 @@ var init_gate = __esm({
 });
 
 // js/dms.js
+function dmIndex() {
+  if (dmIdx) return dmIdx;
+  const all = [...messages.values()].sort((a, b) => a.created_at - b.created_at || (a.id < b.id ? -1 : 1));
+  const byConv = /* @__PURE__ */ new Map();
+  for (const m of all) {
+    const arr = byConv.get(m.conv);
+    if (arr) arr.push(m);
+    else byConv.set(m.conv, [m]);
+  }
+  return dmIdx = { all, byConv };
+}
+function dmInvalidate() {
+  dmIdx = null;
+}
+function dmNotify() {
+  if (notifyTimer) return;
+  notifyTimer = setTimeout(() => {
+    notifyTimer = null;
+    set({});
+  }, NOTIFY_MS);
+}
+function dmFlush() {
+  if (!notifyTimer) return;
+  clearTimeout(notifyTimer);
+  notifyTimer = null;
+}
 function conversations() {
   const read3 = lsGet(readKey(me)) ?? {};
-  const by = /* @__PURE__ */ new Map();
-  for (const m of messages.values()) {
-    const c = by.get(m.conv) ?? { conv: m.conv, participants: m.participants, last: m, count: 0, unread: 0 };
-    c.count++;
-    if (m.created_at > c.last.created_at) c.last = m;
-    if (!m.mine && m.created_at > (read3[m.conv] ?? 0)) c.unread++;
-    by.set(m.conv, c);
+  const out = [];
+  for (const [conv, arr] of dmIndex().byConv) {
+    const readAt = read3[conv] ?? 0;
+    let unread = 0;
+    for (const m of arr) if (!m.mine && m.created_at > readAt) unread++;
+    out.push({ conv, participants: arr[0].participants, last: arr[arr.length - 1], count: arr.length, unread });
   }
-  return [...by.values()].sort((a, b) => b.last.created_at - a.last.created_at);
+  return out.sort((a, b) => b.last.created_at - a.last.created_at);
 }
 function markRead(conv) {
   const last = conversationMessages(conv).at(-1);
@@ -13278,23 +13303,24 @@ async function handle(wrap3, run2) {
   const signer = getSigner();
   try {
     stats2.pending++;
-    set({});
+    dmNotify();
     const opened = await withTimeout2(unwrap(wrap3, me, signer, await getCrypto()), 45e3);
     stats2.pending--;
     if (run2 !== runId) return;
     const rec = toRecord(opened, me, wrap3.id);
     await putDm(rec);
     messages.set(rec.id, rec);
+    dmInvalidate();
     await markDmSeen(wrap3.id);
     stats2.opened++;
-    set({});
+    dmNotify();
   } catch (e) {
     stats2.pending = Math.max(0, stats2.pending - 1);
     stats2.error = e?.code ?? "error";
     if (e instanceof DmError && e.code === "signer") throw e;
     stats2.skipped++;
     await markDmSeen(wrap3.id);
-    set({});
+    dmNotify();
   }
 }
 async function drain(run2) {
@@ -13330,24 +13356,29 @@ async function startDms() {
   resetStats();
   me = session.pubkey;
   for (const r of await listDms(me)) messages.set(r.id, r);
+  dmInvalidate();
   if (run2 !== runId) return;
   const startedAt2 = Math.floor(Date.now() / 1e3);
+  let oldest = Infinity;
   const last = lsGet(syncKey(me));
   const since = Number.isInteger(last) ? last - OVERLAP : startedAt2 - FIRST_SYNC_DAYS * DAY;
   set({ status: "syncing" });
-  sub3 = pool.subscribe([{ kinds: [1059], "#p": [me], since, limit: 500 }], {
+  sub3 = pool.subscribe([{ kinds: [1059], "#p": [me], since, limit: WRAP_LIMIT }], {
     scope: "dm",
+    maxEvents: Number.MAX_SAFE_INTEGER,
     onevent: (ev) => {
       if (ev.kind === 1059) {
         stats2.received++;
+        if (ev.created_at < oldest) oldest = ev.created_at;
         queue5.push(ev);
         drain(run2);
-        set({});
+        dmNotify();
       }
     },
     oneose: async () => {
       stats2.eose = true;
-      set({});
+      dmNotify();
+      if (stats2.received >= BACKFILL_MIN && Number.isFinite(oldest)) await backfill(run2, since, oldest);
       while ((queue5.length || working) && run2 === runId) await new Promise((r) => setTimeout(r, 100));
       if (run2 !== runId || state.get("dm").status === "denied") return;
       lsSet(syncKey(me), startedAt2);
@@ -13360,11 +13391,52 @@ function stopDms(clearMemory = true) {
   sub3?.close();
   sub3 = null;
   queue5 = [];
+  dmFlush();
   if (clearMemory) {
     messages = /* @__PURE__ */ new Map();
     me = null;
   }
+  dmInvalidate();
   set({ status: "off" });
+}
+function fetchWrapPage(run2, since, until) {
+  return new Promise((resolve) => {
+    let count = 0, oldest = Infinity, done3 = false, sub5 = null;
+    const finish2 = () => {
+      if (done3) return;
+      done3 = true;
+      clearTimeout(timer);
+      sub5?.close();
+      resolve({ count, oldest });
+    };
+    const timer = setTimeout(finish2, PAGE_TIMEOUT);
+    sub5 = pool.subscribe([{ kinds: [1059], "#p": [me], since, until, limit: WRAP_LIMIT }], {
+      scope: "dm",
+      closeOnEose: true,
+      maxEvents: 2e3,
+      onevent: (ev) => {
+        if (ev.kind !== 1059 || run2 !== runId) return;
+        count++;
+        stats2.received++;
+        if (ev.created_at < oldest) oldest = ev.created_at;
+        queue5.push(ev);
+        drain(run2);
+        dmNotify();
+      },
+      oneose: finish2
+    });
+  });
+}
+async function backfill(run2, since, oldestSeen) {
+  let until = oldestSeen - 1;
+  for (let page = 0; page < BACKFILL_PAGES && run2 === runId && until > since; page++) {
+    const t0 = Date.now();
+    const got = await fetchWrapPage(run2, since, until);
+    if (run2 !== runId || got.count < BACKFILL_MIN_PAGE || !Number.isFinite(got.oldest)) break;
+    until = got.oldest - 1;
+    const wait3 = PAGE_GAP - (Date.now() - t0);
+    if (wait3 > 0) await new Promise((r) => setTimeout(r, wait3));
+  }
 }
 function initDms() {
   let owner2 = null;
@@ -13440,6 +13512,7 @@ async function sendDm(partner, text2) {
     record = toRecord({ rumor, participants, conv: participants.join(",") }, me, toPartner.id);
     await putDm(record);
     messages.set(record.id, record);
+    dmInvalidate();
     set({});
   }
   return { record, partner: partnerRes, self: selfRes, ok };
@@ -13486,7 +13559,7 @@ async function decryptLegacy(partner) {
   }
   return { messages: messages2, failed };
 }
-var DAY, FIRST_SYNC_DAYS, OVERLAP, HEX6422, set, stats2, resetStats, dmStats, withTimeout2, me, sub3, messages, queue5, working, runId, crypto2, syncKey, readKey, lsGet, lsSet, allMessages, conversationMessages, unreadTotal, legacy, legacyPartners;
+var DAY, FIRST_SYNC_DAYS, OVERLAP, HEX6422, set, stats2, resetStats, dmStats, withTimeout2, me, sub3, messages, queue5, working, runId, crypto2, syncKey, readKey, lsGet, lsSet, allMessages, conversationMessages, unreadTotal, legacy, legacyPartners, dmIdx, notifyTimer, NOTIFY_MS, WRAP_LIMIT, BACKFILL_MIN, BACKFILL_MIN_PAGE, BACKFILL_PAGES, PAGE_TIMEOUT, PAGE_GAP;
 var init_dms = __esm({
   "js/dms.js"() {
     init_state();
@@ -13500,6 +13573,15 @@ var init_dms = __esm({
     init_relaylists();
     DAY = 86400;
     FIRST_SYNC_DAYS = 30;
+    dmIdx = null;
+    notifyTimer = null;
+    NOTIFY_MS = 250;
+    WRAP_LIMIT = 100;
+    BACKFILL_MIN = 90;
+    BACKFILL_MIN_PAGE = 40;
+    BACKFILL_PAGES = 60;
+    PAGE_TIMEOUT = 15e3;
+    PAGE_GAP = 450;
     OVERLAP = 3 * DAY;
     HEX6422 = /^[0-9a-f]{64}$/;
     set = (patch) => state.set("dm", { ...state.get("dm") ?? { status: "off", version: 0 }, ...patch, version: (state.get("dm")?.version ?? 0) + 1 });
@@ -13530,8 +13612,8 @@ var init_dms = __esm({
       } catch {
       }
     };
-    allMessages = () => [...messages.values()].sort((a, b) => a.created_at - b.created_at || (a.id < b.id ? -1 : 1));
-    conversationMessages = (conv) => allMessages().filter((m) => m.conv === conv);
+    allMessages = () => dmIndex().all;
+    conversationMessages = (conv) => dmIndex().byConv.get(conv) ?? [];
     unreadTotal = () => me ? conversations().reduce((n, c) => n + c.unread, 0) : 0;
     legacy = null;
     legacyPartners = () => legacy ?? /* @__PURE__ */ new Map();
@@ -13555,7 +13637,9 @@ function renderDms(main2, params) {
   const banner = () => {
     const s = status();
     if (s === "nosigner" || s === "norelays" || s === "denied" || s === "syncing") {
-      const box2 = el("p", { class: `status${s === "syncing" ? "" : " warn"}`, role: "status", "data-inline": "" }, t(`dm.status.${s}`));
+      const d = dmStats();
+      const text2 = s === "syncing" && d.received > 0 ? t("dm.status.syncingN", { opened: d.opened + d.skipped, received: d.received }) : t(`dm.status.${s}`);
+      const box2 = el("p", { class: `status${s === "syncing" ? "" : " warn"}`, role: "status", "data-inline": "" }, text2);
       if (s === "denied") {
         const b = el("button", { type: "button", class: "btn btn-small" }, t("dm.retry"));
         b.addEventListener("click", () => startDms());
@@ -13585,20 +13669,63 @@ function renderDms(main2, params) {
     participants.forEach(requestProfile);
     const heading = el("h2", {}, label(participants, me3));
     const list = el("ul", { class: "dm-thread", "aria-live": "polite" });
+    const older = el("button", { type: "button", class: "btn btn-small dm-older", hidden: true }, t("dm.older"));
+    let anchor = null, shownIds = [], first = true, forceEnd = false;
+    const msgNode = (m) => el(
+      "li",
+      { class: m.mine ? "dm-msg dm-mine" : "dm-msg", "data-id": m.id },
+      readOnlyGroup && !m.mine ? el("strong", {}, nameOf3(m.from)) : null,
+      el("p", {}, m.content),
+      el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, icon("clock", 12), agoLabel(m.created_at))
+    );
+    const atEnd = () => {
+      const sc = scroller();
+      return !sc || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 160;
+    };
+    const toEnd = () => {
+      const sc = scroller();
+      if (sc) sc.scrollTop = sc.scrollHeight;
+    };
     const paint = () => {
-      const msgs = conversationMessages(conv);
+      const all = conversationMessages(conv);
+      let from = anchor ? all.findIndex((m) => m.id === anchor) : -1;
+      if (from < 0) from = Math.max(0, all.length - THREAD_PAGE);
+      const msgs = all.slice(from);
+      anchor = msgs[0]?.id ?? null;
       heading.textContent = label(participants, me3);
-      list.replaceChildren(...msgs.map((m) => el(
-        "li",
-        { class: m.mine ? "dm-msg dm-mine" : "dm-msg" },
-        readOnlyGroup && !m.mine ? el("strong", {}, nameOf3(m.from)) : null,
-        el("p", {}, m.content),
-        el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, icon("clock", 12), agoLabel(m.created_at))
-      )));
-      if (!msgs.length) list.replaceChildren(el("li", { class: "state" }, t("dm.empty")));
+      older.hidden = msgs.length >= all.length;
+      const append = shownIds.length > 0 && msgs.length >= shownIds.length && shownIds.every((id, i) => msgs[i]?.id === id);
+      const stick = first || forceEnd || atEnd();
+      if (!msgs.length) {
+        list.replaceChildren(el("li", { class: "state" }, t("dm.empty")));
+        shownIds = [];
+      } else if (append) {
+        if (msgs.length > shownIds.length) list.append(...msgs.slice(shownIds.length).map(msgNode));
+        shownIds = msgs.map((m) => m.id);
+      } else {
+        list.setAttribute("aria-live", "off");
+        list.replaceChildren(...msgs.map(msgNode));
+        list.setAttribute("aria-live", "polite");
+        shownIds = msgs.map((m) => m.id);
+      }
+      if (msgs.length && stick) {
+        toEnd();
+        if (first) requestAnimationFrame(() => requestAnimationFrame(toEnd));
+      }
+      first = false;
+      forceEnd = false;
       markRead(conv);
     };
-    const parts = [title, ...backNodes("#/messages"), heading, el("div", { class: "dm-banner" }, banner()), list];
+    older.addEventListener("click", () => {
+      const sc = scroller();
+      const before = sc ? sc.scrollHeight - sc.scrollTop : 0;
+      const all = conversationMessages(conv);
+      const at = anchor ? all.findIndex((m) => m.id === anchor) : -1;
+      anchor = all[Math.max(0, (at < 0 ? all.length : at) - THREAD_PAGE)]?.id ?? null;
+      paint();
+      if (sc) sc.scrollTop = sc.scrollHeight - before;
+    });
+    const parts = [title, ...backNodes("#/messages"), heading, el("div", { class: "dm-banner" }, banner()), older, list];
     if (readOnlyGroup) parts.push(el("p", { class: "status" }, t("dm.group")));
     else {
       const ta = el("textarea", { id: "dm-text", rows: 2, maxlength: 2e4, "aria-label": t("dm.input"), placeholder: t("dm.input") });
@@ -13622,6 +13749,7 @@ function renderDms(main2, params) {
           setStatus(result, t(`dm.error.${["NO_DM_RELAYS", "NO_NIP44", "NO_SIGNER", "SIGNER", "INVALID"].includes(code) ? code : "FAILED"}`), "error");
         }
         send.disabled = false;
+        forceEnd = true;
         paint();
       });
       parts.push(form);
@@ -13657,8 +13785,12 @@ function renderDms(main2, params) {
     });
     const banner0 = el("div", { class: "dm-banner" }, banner());
     const diagBox = el("div", {}, diag());
-    const paint = () => {
+    let lastSig = null;
+    const paint = (force = false) => {
       const convs = conversations();
+      const sig = convs.map((c) => `${c.conv}:${c.last.id}:${c.unread}`).join("|");
+      if (!force && sig === lastSig) return;
+      lastSig = sig;
       convs.forEach((c) => c.participants.forEach(requestProfile));
       if (!convs.length) {
         list.replaceChildren(el("li", {}, stateBlock("empty", "dm.empty")));
@@ -13712,7 +13844,7 @@ function renderDms(main2, params) {
       if (!list.contains(document.activeElement)) paint();
     }));
     stops.push(onProfiles(() => {
-      if (!list.contains(document.activeElement)) paint();
+      if (!list.contains(document.activeElement)) paint(true);
     }));
   };
   if (params[0] === "legacy" && params[1]) {
@@ -13788,7 +13920,7 @@ function renderDms(main2, params) {
   openList();
   return () => stops.forEach((s) => s());
 }
-var HEX6423, nameOf3, label, preview;
+var HEX6423, nameOf3, label, preview, THREAD_PAGE;
 var init_dms2 = __esm({
   "js/ui/dms.js"() {
     init_backbutton();
@@ -13804,6 +13936,7 @@ var init_dms2 = __esm({
     init_note();
     init_icons();
     HEX6423 = /^[0-9a-f]{64}$/;
+    THREAD_PAGE = 50;
     nameOf3 = (pk) => {
       const p = getCached(pk);
       return p?.displayName || p?.name || shortNpub(pk);
