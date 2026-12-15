@@ -444,6 +444,7 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .dm-msg:not(.dm-mine) { border-bottom-left-radius: 4px; background: var(--surface); }
 .dm-mine { border-bottom-right-radius: 4px; background: var(--accent); color: var(--accent-ink, #000); }
 .dm-mine time { opacity: .8; }
+.dm-mine p, .dm-mine strong { color: inherit; }   /* le paragraphe global (gris) est illisible sur le fond d'accent */
 .dm-history { margin: .25rem 0 .75rem; }
 .dm-history select { max-width: 100%; }
 .dm-older { display: block; margin: .25rem auto .75rem; }
