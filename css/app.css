@@ -1494,4 +1494,8 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .settings-win .mute > :not(.sheet-people) { padding-inline: var(--sheet-side); }
 .settings-win .settings-body:has(> .mute > .sheet-people) { padding-bottom: 0; margin-bottom: 0; }
 .settings-win .mute-label { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
-.settings-win .mute > .hint:first-child { padding-bottom: 11px; }
+.settings-win .mute { gap: 0; }
+.settings-win .mute > .hint:first-child { margin-bottom: 14.5px; }
+.settings-win .mute > .hint:first-child:has(+ .sheet-people) { margin-bottom: 9px; }
+.settings-win .mute > .hint:first-child:has(+ .form) { margin-bottom: 18px; }
+.settings-win .mute > .form + .sheet-people, .settings-win .mute > .form + .hint { margin-top: .5rem; }
