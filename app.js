@@ -13687,6 +13687,9 @@ async function resolveRecipient(input) {
   if (d.type === "nprofile") return d.data.pubkey;
   throw new Error("invalid");
 }
+function protoPill() {
+  return el("span", { class: "dm-proto", title: t("dm.proto04.hint") }, "NIP-04");
+}
 function renderDms(main2, params) {
   const me3 = state.get("session").pubkey;
   const title = pageTitle("nav.messages");
@@ -13736,7 +13739,8 @@ function renderDms(main2, params) {
       { class: m.mine ? "dm-msg dm-mine" : "dm-msg", "data-id": m.id },
       readOnlyGroup && !m.mine ? el("strong", {}, nameOf3(m.from)) : null,
       el("p", {}, m.content),
-      el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, icon("clock", 12), agoLabel(m.created_at))
+      el("time", { datetime: new Date(m.created_at * 1e3).toISOString() }, icon("clock", 12), agoLabel(m.created_at)),
+      m.proto === "04" ? protoPill() : null
     );
     const atEnd = () => {
       const sc = scroller();
@@ -13875,7 +13879,7 @@ function renderDms(main2, params) {
               "span",
               { class: "dm-body" },
               el("span", { class: "dm-top" }, el("strong", {}, label(c.participants, me3)), el("time", { datetime: new Date(c.last.created_at * 1e3).toISOString() }, icon("clock", 12), agoLabel(c.last.created_at))),
-              el("span", { class: "dm-preview" }, `${c.last.mine ? `${t("dm.me")} : ` : ""}${preview(c.last.content)}`)
+              el("span", { class: "dm-preview" }, c.last.proto === "04" ? protoPill() : null, `${c.last.mine ? `${t("dm.me")} : ` : ""}${preview(c.last.content)}`)
             ),
             c.unread ? el("span", { class: "pill pill-inline", "aria-hidden": "true" }, c.unread > 99 ? "99+" : String(c.unread)) : null
           )
