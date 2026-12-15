@@ -242,6 +242,8 @@
   "dm.status.nosigner": "Ton application de signature ne prend pas en charge le chiffrement NIP-44 : les messages privés ne sont pas disponibles. Reconnecte-toi avec une application compatible.",
   "dm.status.norelays": "Aucun relais de messagerie n'est configuré. Ajoute-en dans les Réglages (relais de messagerie privée).",
   "dm.status.syncing": "Synchronisation des messages…",
+  "dm.status.syncingN": "Synchronisation des messages… {opened} sur {received}",
+  "dm.older": "Messages précédents",
   "dm.status.denied": "L'application de signature a refusé le déchiffrement : les nouveaux messages ne sont pas lus. Autorise le chiffrement NIP-44 dans ton application de signature, puis réessaie.",
   "dm.retry": "Réessayer",
   "dm.empty": "Aucun message.",

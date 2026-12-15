@@ -242,6 +242,8 @@
   "dm.status.nosigner": "Your signer does not support NIP-44 encryption: private messages are unavailable. Sign in again with a compatible signer.",
   "dm.status.norelays": "No messaging relay is configured. Add some in Settings (private messaging relays).",
   "dm.status.syncing": "Syncing messages…",
+  "dm.status.syncingN": "Syncing messages… {opened} of {received}",
+  "dm.older": "Earlier messages",
   "dm.status.denied": "The signer refused decryption: new messages are not being read. Allow NIP-44 encryption in your signer, then retry.",
   "dm.retry": "Retry",
   "dm.empty": "No messages.",
