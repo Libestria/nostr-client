@@ -444,6 +444,7 @@ html[data-kbd] .fab:focus-visible { outline: 3px solid var(--focus); outline-off
 .dm-msg:not(.dm-mine) { border-bottom-left-radius: 4px; background: var(--surface); }
 .dm-mine { border-bottom-right-radius: 4px; background: var(--accent); color: var(--accent-ink, #000); }
 .dm-mine time { opacity: .8; }
+.dm-older { display: block; margin: .25rem auto .75rem; }
 .dm-inputrow { display: flex; align-items: flex-end; gap: .5rem; }
 .dm-inputrow textarea { flex: 1; border-radius: var(--r-sheet); padding: .6rem 1rem; }
 .dm-send { min-width: 44px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
