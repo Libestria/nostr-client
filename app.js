@@ -13766,7 +13766,7 @@ function renderDms(main2, params) {
   const diag = () => {
     const d = dmStats();
     const relays = pool.status().filter((r) => r.dm);
-    const lines = relays.map((r) => `${r.url} \u2014 ${r.state}${r.authenticated ? ", authentifi\xE9" : ""}${r.notice && !(r.authenticated && /^auth-required/i.test(String(r.notice))) ? ` (${String(r.notice).slice(0, 80)})` : ""} \xB7 ${t("dm.diag.relayStats", { n: r.events ?? 0, i: r.invalid ?? 0, d: r.dropped ?? 0 })}`);
+    const lines = relays.map((r) => `${r.url} \u2014 ${r.state}${r.authenticated ? ", authentifi\xE9" : ""}${r.notice ? ` (${String(r.notice).slice(0, 80)})` : ""} \xB7 ${t("dm.diag.relayStats", { n: r.events ?? 0, i: r.invalid ?? 0, d: r.dropped ?? 0 })}`);
     const reasons = Object.entries(d.reasons).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ");
     const dayOf = (ts) => new Date(ts * 1e3).toLocaleDateString(currentLang || void 0);
     return el(
