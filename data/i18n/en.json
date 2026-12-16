@@ -253,6 +253,7 @@
   "dm.history.6m": "6 months",
   "dm.history.1y": "1 year",
   "dm.history.all": "Full history",
+  "dm.status.gap": "Incomplete history: a relay did not respond.",
   "dm.status.nonip04": "Your signer app does not decrypt the NIP-04 format: older messages are not shown.",
   "dm.status.nip04denied": "Your signer app refused to decrypt NIP-04 messages: older messages are not all shown.",
   "dm.status.denied": "The signer refused decryption: new messages are not being read. Allow NIP-44 encryption in your signer, then retry.",

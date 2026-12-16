@@ -253,6 +253,7 @@
   "dm.history.6m": "6 mois",
   "dm.history.1y": "1 an",
   "dm.history.all": "Tout l'historique",
+  "dm.status.gap": "Historique incomplet : un relais n'a pas répondu.",
   "dm.status.nonip04": "Ton application de signature ne déchiffre pas le format NIP-04 : les anciens messages ne sont pas affichés.",
   "dm.status.nip04denied": "Ton application de signature a refusé de déchiffrer des messages NIP-04 : les anciens messages ne sont pas tous affichés.",
   "dm.status.denied": "L'application de signature a refusé le déchiffrement : les nouveaux messages ne sont pas lus. Autorise le chiffrement NIP-44 dans ton application de signature, puis réessaie.",
