@@ -13439,6 +13439,8 @@ function dmStreams(nip04) {
   if (nip04) {
     list.push({ filter: { kinds: [4], "#p": [me] }, scope: "general", kind: 4 });
     list.push({ filter: { kinds: [4], authors: [me] }, scope: "write", kind: 4 });
+    list.push({ filter: { kinds: [4], "#p": [me] }, scope: "dm", kind: 4 });
+    list.push({ filter: { kinds: [4], authors: [me] }, scope: "dm", kind: 4 });
   }
   return list;
 }
@@ -13583,13 +13585,19 @@ async function startDms() {
   nip04Fails = 0;
   set({ status: "syncing", nip04: nip04 ? "ok" : "no", gap: false });
   deaf.clear();
-  const streams = dmStreams(nip04);
-  const tasks = streams.map((st) => openStream(run2, st, since));
+  const all = dmStreams(nip04);
   let reached = wanted;
-  if (wanted < covered - DAY) for (const st of streams) tasks.push(backfill(run2, st, wanted, covered).then((r) => {
-    if (r > reached) reached = r;
-  }));
-  await Promise.all(tasks);
+  const launch = (list) => {
+    const tasks = list.map((st) => openStream(run2, st, since));
+    if (wanted < covered - DAY) for (const st of list) tasks.push(backfill(run2, st, wanted, covered).then((r) => {
+      if (r > reached) reached = r;
+    }));
+    return Promise.all(tasks);
+  };
+  const late = (st) => st.scope === "dm" && st.kind === 4;
+  await launch(all.filter((st) => !late(st)));
+  if (run2 !== runId) return;
+  await launch(all.filter(late));
   if (run2 !== runId) return;
   stats2.eose = true;
   dmNotify();
