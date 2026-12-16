@@ -106,6 +106,8 @@ var init_relay = __esm({
         this.stats = { events: 0, invalid: 0, dropped: 0 };
         this.maxSubs = 8;
         this.authChallenge = null;
+        this.trace = [];
+        this.got = /* @__PURE__ */ new Map();
         this.subs = /* @__PURE__ */ new Map();
         this.pendingOk = /* @__PURE__ */ new Map();
         this.counts = /* @__PURE__ */ new Map();
@@ -178,6 +180,7 @@ var init_relay = __esm({
           this.attempt = 0;
           this.error = null;
           this.active.clear();
+          this._t("connecté");
           this._set("open");
           this._fetchInfo();
           this._pump();
@@ -190,6 +193,7 @@ var init_relay = __esm({
           if (this.ws !== ws) return;
           this.ws = null;
           this.active.clear();
+          this._t("connexion fermée");
           this._failPending("closed");
           this._failCounts();
           if (this.wanted) {
@@ -283,7 +287,16 @@ var init_relay = __esm({
           this._send(["COUNT", id, ...filters]);
         });
       }
+      _t(text2) {
+        const d = /* @__PURE__ */ new Date();
+        this.trace.push(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")} ${String(text2).slice(0, 90)}`);
+        if (this.trace.length > 16) this.trace.shift();
+      }
       _send(msg) {
+        if (msg[0] === "REQ") {
+          const f = msg[2] ?? {};
+          this._t(`REQ ${msg[1]} k${(f.kinds ?? []).join(",")}${f.until ? " until" : ""}${f.since ? " since" : ""}`);
+        } else if (msg[0] === "AUTH") this._t("AUTH envoyé");
         if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(msg));
       }
       _pump() {
@@ -317,10 +330,13 @@ var init_relay = __esm({
               return;
             }
             const sub5 = this.subs.get(msg[1]);
+            this.got.set(msg[1], (this.got.get(msg[1]) ?? 0) + 1);
             if (sub5) this.hooks.onEvent(this, sub5, msg[2]);
             break;
           }
           case "EOSE":
+            this._t(`EOSE ${msg[1]} ${this.got.get(msg[1]) ?? 0} evt`);
+            this.got.delete(msg[1]);
             this.subs.get(msg[1])?.markEose(this.url);
             break;
           case "COUNT": {
@@ -335,6 +351,8 @@ var init_relay = __esm({
               break;
             }
             const sub5 = this.subs.get(msg[1]);
+            this._t(`CLOSED ${msg[1]} ${String(msg[2] ?? "").slice(0, 50)}`);
+            this.got.delete(msg[1]);
             this.active.delete(msg[1]);
             this.notice = String(msg[2] ?? "").slice(0, 200);
             if (sub5 && /^auth-required/i.test(this.notice) && !this.authTried?.has(msg[1])) {
@@ -353,6 +371,7 @@ var init_relay = __esm({
             break;
           }
           case "OK": {
+            this._t(`OK ${msg[2] === true ? "oui" : "non"} ${String(msg[3] ?? "").slice(0, 40)}`);
             const cb = this.pendingOk.get(msg[1]);
             if (cb) {
               this.pendingOk.delete(msg[1]);
@@ -365,6 +384,7 @@ var init_relay = __esm({
             this.hooks.onChange();
             break;
           case "AUTH":
+            this._t("AUTH défi reçu");
             this.authChallenge = typeof msg[1] === "string" ? msg[1] : null;
             break;
           default:
@@ -857,6 +877,7 @@ var init_pool = __esm({
           dm: r.dm,
           scope: r.scope,
           authenticated: r.authenticated,
+          trace: r.trace.slice(),
           name: r.info?.name,
           events: r.stats.events,
           invalid: r.stats.invalid,
@@ -13766,6 +13787,7 @@ function renderDms(main2, params) {
   const diag = () => {
     const d = dmStats();
     const relays = pool.status().filter((r) => r.dm);
+    const traces = new Map(relays.map((r) => [r.url, r.trace ?? []]));
     const lines = relays.map((r) => `${r.url} \u2014 ${r.state}${r.authenticated ? ", authentifi\xE9" : ""}${r.notice ? ` (${String(r.notice).slice(0, 80)})` : ""} \xB7 ${t("dm.diag.relayStats", { n: r.events ?? 0, i: r.invalid ?? 0, d: r.dropped ?? 0 })}`);
     const reasons = Object.entries(d.reasons).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ");
     const dayOf = (ts) => new Date(ts * 1e3).toLocaleDateString(currentLang || void 0);
@@ -13778,7 +13800,7 @@ function renderDms(main2, params) {
       reasons ? el("p", {}, t("dm.diag.skips", { list: reasons })) : null,
       d.oldest ? el("p", {}, t("dm.diag.range", { from: dayOf(d.oldest), to: dayOf(d.newest) })) : null,
       d.error ? el("p", {}, t("dm.diag.error", { code: d.error })) : null,
-      el("ul", {}, ...(lines.length ? lines : [t("dm.diag.norelay")]).map((l) => el("li", {}, l)))
+      el("ul", {}, ...(lines.length ? lines : [t("dm.diag.norelay")]).map((l, i) => el("li", {}, l, ...(traces.get(relays[i]?.url) ?? []).map((x) => el("div", { class: "dm-trace" }, x)))))
     );
   };
   const stops = [];
