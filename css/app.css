@@ -1505,3 +1505,5 @@ html[data-kbd] .note-img[role="button"]:focus-visible { outline: 2px solid var(-
 .settings-win .mute > .hint:first-child:has(+ .sheet-people) { margin-bottom: 9px; }
 .settings-win .mute > .hint:first-child:has(+ .form) { margin-bottom: 18px; }
 .settings-win .mute > .form + .sheet-people, .settings-win .mute > .form + .hint { margin-top: .5rem; }
+
+.dm-trace { font-family: ui-monospace, monospace; font-size: .7rem; opacity: .75; word-break: break-all; }
