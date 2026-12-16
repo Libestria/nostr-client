@@ -13314,6 +13314,7 @@ async function handle04(ev, run2) {
   const parsed = parse04(ev, me);
   if (!parsed) {
     stats2.skipped++;
+    stats2.reasons.nip04 = (stats2.reasons.nip04 ?? 0) + 1;
     await markDmSeen(ev.id);
     dmNotify();
     return;
@@ -13370,6 +13371,7 @@ async function handle(wrap3, run2) {
     stats2.error = e?.code ?? "error";
     if (e instanceof DmError && e.code === "signer") throw e;
     stats2.skipped++;
+    stats2.reasons[stats2.error] = (stats2.reasons[stats2.error] ?? 0) + 1;
     await markDmSeen(wrap3.id);
     dmNotify();
   }
@@ -13419,6 +13421,10 @@ function dmStreams(nip04) {
 function takeEvent(ev, st, run2, tally) {
   if (ev.kind !== st.kind || run2 !== runId) return;
   stats2.received++;
+  if (ev.kind === 1059) {
+    if (!stats2.oldest || ev.created_at < stats2.oldest) stats2.oldest = ev.created_at;
+    if (ev.created_at > stats2.newest) stats2.newest = ev.created_at;
+  }
   if (ev.created_at < tally.oldest) tally.oldest = ev.created_at;
   tally.count++;
   queue5.push(ev);
@@ -13645,9 +13651,9 @@ var init_dms = __esm({
     HEX6422 = /^[0-9a-f]{64}$/;
     set = (patch) => state.set("dm", { ...state.get("dm") ?? { status: "off", version: 0 }, ...patch, version: (state.get("dm")?.version ?? 0) + 1 });
     state.set("dm", { status: "off", version: 0 });
-    stats2 = { received: 0, opened: 0, skipped: 0, pending: 0, eose: false, error: "" };
-    resetStats = () => Object.assign(stats2, { received: 0, opened: 0, skipped: 0, pending: 0, eose: false, error: "" });
-    dmStats = () => ({ ...stats2 });
+    stats2 = { received: 0, opened: 0, skipped: 0, pending: 0, eose: false, error: "", reasons: {}, oldest: 0, newest: 0 };
+    resetStats = () => Object.assign(stats2, { received: 0, opened: 0, skipped: 0, pending: 0, eose: false, error: "", reasons: {}, oldest: 0, newest: 0 });
+    dmStats = () => ({ ...stats2, reasons: { ...stats2.reasons } });
     withTimeout2 = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new DmError("signer")), ms))]);
     me = null;
     sub3 = [];
@@ -13714,13 +13720,17 @@ function renderDms(main2, params) {
   const diag = () => {
     const d = dmStats();
     const relays = pool.status().filter((r) => r.dm);
-    const lines = relays.map((r) => `${r.url} \u2014 ${r.state}${r.authenticated ? ", authentifi\xE9" : ""}${r.notice ? ` (${String(r.notice).slice(0, 80)})` : ""}`);
+    const lines = relays.map((r) => `${r.url} \u2014 ${r.state}${r.authenticated ? ", authentifi\xE9" : ""}${r.notice && !(r.authenticated && /^auth-required/i.test(String(r.notice))) ? ` (${String(r.notice).slice(0, 80)})` : ""} \xB7 ${t("dm.diag.relayStats", { n: r.events ?? 0, i: r.invalid ?? 0, d: r.dropped ?? 0 })}`);
+    const reasons = Object.entries(d.reasons).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ");
+    const dayOf = (ts) => new Date(ts * 1e3).toLocaleDateString(currentLang || void 0);
     return el(
       "details",
       { class: "dm-diag" },
       el("summary", {}, t("dm.diag.title")),
       el("p", {}, t("dm.diag.counts", dmCounts())),
       el("p", {}, t("dm.diag.stats", { received: d.received, opened: d.opened, skipped: d.skipped, pending: d.pending, eose: d.eose ? t("dm.diag.yes") : t("dm.diag.no") })),
+      reasons ? el("p", {}, t("dm.diag.skips", { list: reasons })) : null,
+      d.oldest ? el("p", {}, t("dm.diag.range", { from: dayOf(d.oldest), to: dayOf(d.newest) })) : null,
       d.error ? el("p", {}, t("dm.diag.error", { code: d.error })) : null,
       el("ul", {}, ...(lines.length ? lines : [t("dm.diag.norelay")]).map((l) => el("li", {}, l)))
     );
