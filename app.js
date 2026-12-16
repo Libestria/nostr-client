@@ -486,14 +486,14 @@ var init_subscription = __esm({
       }
       // fermeture (closeOnEose) : quand tous les relais ont répondu, ou à l'échéance générale ; sinon les relais en retard restent écoutés
       _finish() {
-        if (this.closeOnEose && this.eoseFired && !this.closed && (this.timedOut || this.relays.size > 0 && this.eosed.size >= this.relays.size)) this.close();
+        if (this.closeOnEose && this.eoseFired && !this.closed && this.pending === 0 && (this.timedOut || this.relays.size > 0 && this.eosed.size >= this.relays.size)) this.close();
       }
       settle() {
         if (this.eoseWaiting && this.pending === 0) {
           this.eoseWaiting = false;
           this._fireEose();
           this._finish();
-        }
+        } else if (this.pending === 0) this._finish();
       }
       close() {
         if (this.closed) return;
@@ -722,7 +722,10 @@ var init_pool = __esm({
         this.hooks = {
           onChange: () => this._emit(),
           onEvent: (relay, sub5, ev) => this._onEvent(relay, sub5, ev),
-          onClosed: (relay, sub5) => sub5.markEose(relay.url),
+          onClosed: (relay, sub5, notice) => {
+            if (notice) (sub5.failed ||= /* @__PURE__ */ new Set()).add(relay.url);
+            sub5.markEose(relay.url);
+          },
           sign: (tpl) => this.signer ? this.signer(tpl) : null
         };
       }
@@ -13431,6 +13434,29 @@ function takeEvent(ev, st, run2, tally) {
   drain(run2);
   dmNotify();
 }
+function stragglers(sub5) {
+  return [...sub5.relays].filter((u) => !sub5.eosed.has(u) && !deaf.has(u));
+}
+function waitRelays(sub5, isDone) {
+  const t0 = Date.now();
+  return new Promise((resolve) => {
+    const poll = () => {
+      if (isDone()) return resolve();
+      if (sub5.closed) {
+        stragglers(sub5).forEach((u) => deaf.add(u));
+        return resolve();
+      }
+      const late = stragglers(sub5);
+      if (!late.length && sub5.pending === 0) return resolve();
+      if (Date.now() - t0 > STRAGGLER_MS) {
+        late.forEach((u) => deaf.add(u));
+        return resolve();
+      }
+      setTimeout(poll, 100);
+    };
+    poll();
+  });
+}
 function openStream(run2, st, since) {
   const tally = { oldest: Infinity, count: 0 };
   return new Promise((resolve) => {
@@ -13440,6 +13466,7 @@ function openStream(run2, st, since) {
       onevent: (ev) => takeEvent(ev, st, run2, tally),
       oneose: async () => {
         try {
+          await waitRelays(sub5, () => run2 !== runId);
           if (tally.count >= BACKFILL_MIN && Number.isFinite(tally.oldest)) await backfill(run2, st, since, tally.oldest);
         } finally {
           resolve();
@@ -13464,35 +13491,45 @@ function stopDms(clearMemory = true) {
 }
 function fetchPage(run2, st, since, until) {
   return new Promise((resolve) => {
-    const tally = { oldest: Infinity, count: 0 };
+    const tally = { oldest: Infinity, count: 0, ok: true };
     let done3 = false, sub5 = null;
     const finish2 = () => {
       if (done3) return;
       done3 = true;
       clearTimeout(timer);
+      tally.ok = !!sub5 && sub5.relays.size > 0 && !sub5.failed?.size;
       sub5?.close();
       resolve(tally);
     };
-    const timer = setTimeout(finish2, PAGE_TIMEOUT);
+    const timer = setTimeout(finish2, PAGE_TIMEOUT + STRAGGLER_MS);
     sub5 = pool.subscribe([{ ...st.filter, since, until, limit: WRAP_LIMIT }], {
       scope: st.scope,
       closeOnEose: true,
       maxEvents: 2e3,
       onevent: (ev) => takeEvent(ev, st, run2, tally),
-      oneose: finish2
+      oneose: () => waitRelays(sub5, () => done3).then(finish2)
     });
   });
 }
 async function backfill(run2, st, since, oldestSeen) {
-  let until = oldestSeen - 1;
+  let until = oldestSeen, fails = 0;
   for (let page = 0; page < BACKFILL_PAGES && run2 === runId && until > since; page++) {
     const t0 = Date.now();
     const got = await fetchPage(run2, st, since, until);
-    if (run2 !== runId || got.count < BACKFILL_MIN_PAGE || !Number.isFinite(got.oldest)) break;
-    until = got.oldest - 1;
+    if (run2 !== runId) return until;
+    if (!got.ok) {
+      if (++fails > BACKFILL_RETRIES) return until;
+      await new Promise((r) => setTimeout(r, 1500 * 2 ** (fails - 1)));
+      page--;
+      continue;
+    }
+    fails = 0;
+    if (got.count < BACKFILL_MIN_PAGE || !Number.isFinite(got.oldest)) return since;
+    until = got.oldest < until ? got.oldest : got.oldest - 1;
     const wait3 = PAGE_GAP - (Date.now() - t0);
     if (wait3 > 0) await new Promise((r) => setTimeout(r, wait3));
   }
+  return until > since ? until : since;
 }
 async function startDms() {
   stopDms(false);
@@ -13523,10 +13560,14 @@ async function startDms() {
   nip04Off = false;
   nip04Ok = 0;
   nip04Fails = 0;
-  set({ status: "syncing", nip04: nip04 ? "ok" : "no" });
+  set({ status: "syncing", nip04: nip04 ? "ok" : "no", gap: false });
+  deaf.clear();
   const streams = dmStreams(nip04);
   const tasks = streams.map((st) => openStream(run2, st, since));
-  if (wanted < covered - DAY) for (const st of streams) tasks.push(backfill(run2, st, wanted, covered));
+  let reached = wanted;
+  if (wanted < covered - DAY) for (const st of streams) tasks.push(backfill(run2, st, wanted, covered).then((r) => {
+    if (r > reached) reached = r;
+  }));
   await Promise.all(tasks);
   if (run2 !== runId) return;
   stats2.eose = true;
@@ -13534,8 +13575,8 @@ async function startDms() {
   while ((queue5.length || working) && run2 === runId) await new Promise((r) => setTimeout(r, 100));
   if (run2 !== runId || state.get("dm").status === "denied") return;
   lsSet(syncKey(me), startedAt2);
-  lsSet(fromKey(me), Math.min(covered, wanted));
-  set({ status: "ready" });
+  lsSet(fromKey(me), Math.min(covered, reached));
+  set({ status: "ready", gap: reached > wanted });
 }
 function initDms() {
   let owner2 = null;
@@ -13547,6 +13588,7 @@ function initDms() {
         localStorage.removeItem(syncKey(owner2));
         localStorage.removeItem(readKey(owner2));
         localStorage.removeItem(fromKey(owner2));
+        localStorage.removeItem(`nostr-client:dm-from:${owner2}`);
       } catch {
       }
     }
@@ -13617,7 +13659,7 @@ async function sendDm(partner, text2) {
   }
   return { record, partner: partnerRes, self: selfRes, ok };
 }
-var DAY, FIRST_SYNC_DAYS, OVERLAP, HEX6422, set, stats2, resetStats, dmStats, withTimeout2, me, sub3, messages, queue5, working, runId, crypto2, syncKey, readKey, lsGet, lsSet, allMessages, conversationMessages, unreadTotal, dmIdx, nip04Off, nip04Ok, nip04Fails, NIP04_MAX_FAILS, HISTORY_DAYS, DEFAULT_HISTORY, fromKey, notifyTimer, NOTIFY_MS, WRAP_LIMIT, BACKFILL_MIN, BACKFILL_MIN_PAGE, BACKFILL_PAGES, PAGE_TIMEOUT, PAGE_GAP;
+var STRAGGLER_MS, BACKFILL_RETRIES, deaf, DAY, FIRST_SYNC_DAYS, OVERLAP, HEX6422, set, stats2, resetStats, dmStats, withTimeout2, me, sub3, messages, queue5, working, runId, crypto2, syncKey, readKey, lsGet, lsSet, allMessages, conversationMessages, unreadTotal, dmIdx, nip04Off, nip04Ok, nip04Fails, NIP04_MAX_FAILS, HISTORY_DAYS, DEFAULT_HISTORY, fromKey, notifyTimer, NOTIFY_MS, WRAP_LIMIT, BACKFILL_MIN, BACKFILL_MIN_PAGE, BACKFILL_PAGES, PAGE_TIMEOUT, PAGE_GAP;
 var init_dms = __esm({
   "js/dms.js"() {
     init_state();
@@ -13638,7 +13680,7 @@ var init_dms = __esm({
     NIP04_MAX_FAILS = 5;
     HISTORY_DAYS = { "1w": 7, "1m": 30, "3m": 90, "6m": 180, "1y": 365, all: null };
     DEFAULT_HISTORY = "1m";
-    fromKey = (pk) => `nostr-client:dm-from:${pk}`;
+    fromKey = (pk) => `nostr-client:dm-from2:${pk}`;
     notifyTimer = null;
     NOTIFY_MS = 250;
     WRAP_LIMIT = 100;
@@ -13646,6 +13688,9 @@ var init_dms = __esm({
     BACKFILL_MIN_PAGE = 40;
     BACKFILL_PAGES = 300;
     PAGE_TIMEOUT = 15e3;
+    STRAGGLER_MS = 8e3;
+    BACKFILL_RETRIES = 3;
+    deaf = /* @__PURE__ */ new Set();
     PAGE_GAP = 450;
     OVERLAP = 3 * DAY;
     HEX6422 = /^[0-9a-f]{64}$/;
@@ -13713,6 +13758,7 @@ function renderDms(main2, params) {
       }
       return box2;
     }
+    if (state.get("dm").gap) return el("p", { class: "status warn", role: "status", "data-inline": "" }, t("dm.status.gap"));
     const n4 = state.get("dm").nip04;
     if (n4 === "no" || n4 === "denied") return el("p", { class: "status warn", role: "status", "data-inline": "" }, t(n4 === "no" ? "dm.status.nonip04" : "dm.status.nip04denied"));
     return null;
